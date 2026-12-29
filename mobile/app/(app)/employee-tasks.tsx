@@ -19,6 +19,14 @@ import {
   saveTaskProgress,
   triggerDayStatusRefresh,
 } from '../../services/employee.service';
+import {
+  BACKEND_COUNT_FIELDS,
+  ProgressForm,
+  ProgressUpdate,
+  buildProgressUpdate,
+  departmentOf,
+  morningTargetOf,
+} from '../../utils/departmentCommitments';
 
 // Checkpoint windows (Asia/Kolkata / IST):
 // 12PM -> 12:00-15:59, 4PM -> 16:00-17:59, 6PM -> 18:00-23:59
@@ -62,18 +70,135 @@ function istTimeLabel(): string {
   );
 }
 
-interface EditableTask {
-  id: string;
-  bank_name?: string;
-  task_category?: string;
+interface EditableTask extends ProgressForm {
   task_description?: string;
-  committed_count?: number;
-  latest_completed_count?: number;
-  bankInput: string;
-  processInput: string;
-  processDetail: string;
+  commitment_data?: any;
+  progress_history?: any[];
   targetInput: string;
-  completedInput: string;
+}
+
+const onlyDigits = (v: string) => v.replace(/[^0-9]/g, '');
+
+const historyTime = (at?: string) =>
+  at ? ` · ${new Date(at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true })}` : '';
+
+function ExtraTasks({ target, completed }: { target: string; completed: string }) {
+  const { colors } = useTheme();
+  const extra = Number(completed) - Number(target);
+  if (!(extra > 0)) return null;
+  return <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.primary, marginTop: 5 }}>+{extra} Extra Tasks</Text>;
+}
+
+/** Progress form of one department, with the same fields as the website. */
+function DepartmentCard({ task, onChange, onProgress }: {
+  task: EditableTask;
+  onChange: (id: string, field: keyof EditableTask, value: string) => void;
+  onProgress: (id: string, key: string, value: string) => void;
+}) {
+  const { colors, isDark } = useTheme();
+  const dept = task.department;
+  const morning = task.commitment_data || {};
+  const inputStyle = [styles.input, { backgroundColor: isDark ? colors.bg : '#FFFFFF', borderColor: colors.border, color: colors.text }];
+  const note = { fontSize: 12.5, lineHeight: 18, color: colors.textMid };
+
+  const count = (label: string, value: string, set: (v: string) => void, extra?: React.ReactNode) => (
+    <View key={label} style={{ flexGrow: 1, flexBasis: '46%' }}>
+      <Text style={[styles.label, { color: colors.textMid }]}>{label}</Text>
+      <TextInput keyboardType="number-pad" value={value} onChangeText={(v) => set(onlyDigits(v))} accessibilityLabel={label} style={inputStyle} />
+      {extra}
+    </View>
+  );
+  const quantity = (label: string) =>
+    count(label, task.completedInput, (v) => onChange(task.id, 'completedInput', v), <ExtraTasks target={task.targetInput} completed={task.completedInput} />);
+  const part = (label: string, key: string) => count(label, task.progress[key] || '', (v) => onProgress(task.id, key, v));
+  const description = (required: boolean, placeholder: string) => {
+    const label = `Completed Task Description${required ? ' *' : ' (optional)'}`;
+    return (
+      <View style={{ width: '100%' }}>
+        <Text style={[styles.label, { color: colors.textMid }]}>{label}</Text>
+        <TextInput
+          multiline
+          value={task.progress.completed_description || ''}
+          onChangeText={(v) => onProgress(task.id, 'completed_description', v)}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textLight}
+          accessibilityLabel={label}
+          style={[...inputStyle, { height: undefined, minHeight: 72, paddingVertical: 10, textAlignVertical: 'top' }]}
+        />
+      </View>
+    );
+  };
+
+  const committed = BACKEND_COUNT_FIELDS.filter((f) => morning[f.key] !== undefined).map((f) => `${f.label}: ${morning[f.key]}`).join(' · ');
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={[styles.deptHead, { borderBottomColor: colors.border }]}>
+        <View style={[styles.deptLetter, { backgroundColor: colors.primarySoft }]}>
+          <Text style={{ fontSize: 14, fontWeight: '800', color: colors.primary }}>{dept[0]}</Text>
+        </View>
+        <Text style={{ flex: 1, fontSize: 16, fontWeight: '800', color: colors.text }}>{dept}</Text>
+        <View style={[styles.deptTag, { backgroundColor: colors.primarySoft, borderColor: colors.primary + '40' }]}>
+          <Text numberOfLines={1} style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>{task.bankInput || dept}</Text>
+        </View>
+      </View>
+
+      <View style={[styles.morning, { backgroundColor: colors.bg, borderColor: colors.border }]}>
+        {dept === 'HR' ? (
+          <>
+            <Text style={[styles.label, { color: colors.textMid, marginBottom: 0 }]}>Morning Commitments</Text>
+            <Text style={[note, { color: colors.text, fontWeight: '600' }]}>Interviews: {morning.interview_count ?? 0} · Joinings: {morning.joining_count ?? 0}</Text>
+          </>
+        ) : (
+          <>
+            {!['MIS', 'Accounts'].includes(dept) && (
+              <Text style={note}>Total Tasks (Morning Target): <Text style={{ fontWeight: '800', color: colors.primary }}>{task.targetInput}</Text></Text>
+            )}
+            {dept === 'Backend' && <Text style={note}>{committed || 'No process counts committed'}</Text>}
+            <Text style={note}>{task.task_description || 'No description provided'}</Text>
+          </>
+        )}
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        {dept === 'Sales' && quantity('Completed Tasks *')}
+        {dept === 'Backend' && (
+          <>
+            {BACKEND_COUNT_FIELDS.map((f) => part(`${f.label} (optional)`, f.key))}
+            {quantity('Total Completed *')}
+          </>
+        )}
+        {(dept === 'MIS' || dept === 'Accounts') && description(true, `Describe completed ${dept} work`)}
+        {dept === 'IT' && description(true, 'Describe completed IT work')}
+        {(dept === 'IT' || dept === 'Trainer') && quantity('Completed Quantity *')}
+        {dept === 'HR' && (
+          <>
+            {part('Completed Interviews *', 'interview_count')}
+            {part('Completed Joinings *', 'joining_count')}
+          </>
+        )}
+        {dept === 'Other' && (
+          <>
+            {description(false, 'Optional description')}
+            {quantity('Completed Quantity (optional)')}
+          </>
+        )}
+      </View>
+
+      {!!task.progress_history?.length && (
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 14, paddingTop: 12 }}>
+          <Text style={[styles.label, { color: colors.textMid }]}>Submission history</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+            {task.progress_history.map((h, i) => (
+              <View key={`${h.checkpoint}-${i}`} style={[styles.historyChip, { backgroundColor: colors.primarySoft }]}>
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.primary }}>{h.checkpoint} · {h.completed_count} completed{historyTime(h.submitted_at)}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
+  );
 }
 
 export default function EmployeeUpdateTasksScreen() {
@@ -122,14 +247,23 @@ export default function EmployeeUpdateTasksScreen() {
       const commitments = Array.isArray(taskData.commitments) ? taskData.commitments : [];
       setBanks(Array.isArray(bankRes) ? bankRes : []);
       setTasks(
-        commitments.map((task: any) => ({
+        commitments.map((task: any) => {
+          const department = departmentOf(task.department);
+          const history = Array.isArray(task.progress_history) ? task.progress_history : [];
+          const latest = history[history.length - 1]?.progress_data || {};
+          const keys = [...BACKEND_COUNT_FIELDS.map((f) => f.key), 'interview_count', 'joining_count', 'completed_description'];
+          return {
           ...task,
+          department,
+          progress_history: history,
+          progress: Object.fromEntries(keys.map((k) => [k, String(latest[k] ?? '')])),
           bankInput: task.bank_name || '',
           processInput: task.task_category || '',
           processDetail: task.task_description || '',
-          targetInput: String(task.committed_count ?? 0),
+          targetInput: String(morningTargetOf(task, department)),
           completedInput: String(task.latest_completed_count ?? 0),
-        }))
+          };
+        })
       );
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Unable to load tasks.');
@@ -145,6 +279,10 @@ export default function EmployeeUpdateTasksScreen() {
 
   const updateTask = (id: string, field: keyof EditableTask, value: string) => {
     setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, [field]: value } : t)));
+  };
+
+  const updateProgress = (id: string, key: string, value: string) => {
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, progress: { ...t.progress, [key]: value } } : t)));
   };
 
   const handleSubmit = async () => {
@@ -164,42 +302,14 @@ export default function EmployeeUpdateTasksScreen() {
       return;
     }
 
-    const updates: Array<{
-      commitment_id: string;
-      completed_count: number;
-      bank_name: string;
-      process_type: string;
-      process_detail?: string;
-    }> = [];
-
+    const updates: ProgressUpdate[] = [];
     for (const task of tasks) {
-      const target = Number(task.targetInput);
-      const completed = Number(task.completedInput);
-
-      if (!task.bankInput || !task.processInput) {
-        setError('Please select a bank name and process type for every task.');
+      const result = buildProgressUpdate(task);
+      if ('error' in result) {
+        setError(result.error);
         return;
       }
-
-      if (
-        task.completedInput === '' ||
-        !Number.isInteger(completed) ||
-        completed < 0 ||
-        completed > target
-      ) {
-        setError(
-          `Completed Tasks must be between 0 and ${target} (morning target) for ${task.bankInput}.`
-        );
-        return;
-      }
-
-      updates.push({
-        commitment_id: task.id,
-        completed_count: completed,
-        bank_name: task.bankInput,
-        process_type: task.processInput,
-        process_detail: task.processDetail || '',
-      });
+      updates.push(result.update);
     }
 
     if (!updates.length) {
@@ -220,8 +330,13 @@ export default function EmployeeUpdateTasksScreen() {
     }
   };
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const inputBg = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = colors.card;
+  const inputBg = isDark ? colors.bg : '#FFFFFF';
+  const notice = {
+    error: isDark ? { backgroundColor: colors.errorSoft, borderColor: colors.error, color: colors.error } : { backgroundColor: '#FEF2F2', borderColor: '#FECACA', color: '#B91C1C' },
+    success: isDark ? { backgroundColor: colors.successSoft, borderColor: colors.success, color: colors.success } : { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', color: '#065F46' },
+    warn: isDark ? { backgroundColor: colors.warningSoft, borderColor: colors.warning, color: colors.warning } : { backgroundColor: '#FFFBEB', borderColor: '#FCD34D', color: '#78350F' },
+  };
 
   const bankOptions = useMemo(() => {
     const names = banks.map((b) => String(b.name || b.bank_name || '')).filter(Boolean);
@@ -243,29 +358,26 @@ export default function EmployeeUpdateTasksScreen() {
         contentContainerStyle={{ padding: spacing.md, paddingBottom: 120 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={colors.primary} />}
       >
-        <Text style={[styles.title, { color: colors.text }]}>Update Tasks</Text>
-        <Text style={[styles.subtitle, { color: colors.textLight }]}>
-          Update completed tasks against your morning targets ({istTimeLabel()}).
-        </Text>
-
-        {!!error && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{error}</Text>
+        <View style={styles.hero}>
+          <View style={{ flex: 1, minWidth: 180 }}>
+            <Text style={styles.heroTitle}>Update Tasks</Text>
+            <Text style={styles.heroSub}>Update completed tasks against your morning targets.</Text>
           </View>
-        )}
-        {!!message && (
-          <View style={styles.successBox}>
-            <Text style={styles.successText}>{message}</Text>
-          </View>
-        )}
-
-        {!activeCheckpoint && (
-          <View style={styles.warnBox}>
-            <Text style={styles.warnText}>
-              Updates are locked right now ({istTimeLabel()}). The next checkpoint opens at{' '}
-              {nowMins < CHECKPOINT_STARTS['12PM'] ? '12:00 PM' : nowMins < CHECKPOINT_STARTS['4PM'] ? '4:00 PM' : '6:00 PM'} IST.
+          <View style={[styles.heroBadge, !activeCheckpoint && { backgroundColor: 'rgba(251,191,36,0.25)', borderColor: 'rgba(253,230,138,0.5)' }]}>
+            <View style={[styles.heroDot, { backgroundColor: activeCheckpoint ? '#6EE7B7' : '#FCD34D' }]} />
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: activeCheckpoint ? '#FFFFFF' : '#FEF3C7' }}>
+              {activeCheckpoint ? `${CHECKPOINT_LABELS[activeCheckpoint]} Open Now` : 'Checkpoints Locked'}
             </Text>
           </View>
+        </View>
+
+        {!!error && <Text accessibilityRole="alert" style={[styles.notice, notice.error]}>{error}</Text>}
+        {!!message && <Text accessibilityLiveRegion="polite" style={[styles.notice, notice.success]}>{message}</Text>}
+        {!activeCheckpoint && (
+          <Text style={[styles.notice, notice.warn]}>
+            Updates are locked right now ({istTimeLabel()}). The next checkpoint opens at{' '}
+            {nowMins < CHECKPOINT_STARTS['12PM'] ? '12:00 PM' : nowMins < CHECKPOINT_STARTS['4PM'] ? '4:00 PM' : '6:00 PM'} IST.
+          </Text>
         )}
 
         {tasks.length === 0 ? (
@@ -276,8 +388,8 @@ export default function EmployeeUpdateTasksScreen() {
           </View>
         ) : (
           <>
-            <View style={{ marginBottom: 16 }}>
-              <Text style={[styles.label, { color: colors.text }]}>Update Checkpoint</Text>
+            <View style={[styles.card, { backgroundColor: cardBg, borderColor: colors.border }]}>
+              <Text style={[styles.label, { color: colors.textMid }]}>Update Checkpoint</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {CHECKPOINTS.map((cp) => {
                   const isSel = checkpoint === cp;
@@ -296,26 +408,24 @@ export default function EmployeeUpdateTasksScreen() {
                         },
                       ]}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: isSel ? '#fff' : colors.text }}>
-                        {CHECKPOINT_LABELS[cp]} {isOpen ? '• Open' : ''}
+                      <Text style={{ fontSize: 12, textAlign: 'center', fontWeight: '800', color: isSel ? '#fff' : colors.text }}>
+                        {CHECKPOINT_LABELS[cp]}{isOpen ? ' (open now)' : ''}
                       </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
               {activeCheckpoint && checkpoint !== activeCheckpoint && (
-                <Text style={{ fontSize: 11.5, color: '#D97706', marginTop: 6, fontWeight: '700' }}>
+                <Text style={{ fontSize: 11.5, color: isDark ? colors.warning : '#B45309', marginTop: 6, fontWeight: '700' }}>
                   Only the {CHECKPOINT_LABELS[activeCheckpoint]} checkpoint is open right now ({istTimeLabel()}).
                 </Text>
               )}
             </View>
 
-            {tasks.map((task, idx) => (
+            {tasks.map((task, idx) => task.department ? (
+              <DepartmentCard key={task.id || idx} task={task} onChange={updateTask} onProgress={updateProgress} />
+            ) : (
               <View key={task.id || idx} style={[styles.card, { backgroundColor: cardBg, borderColor: colors.border, gap: 10 }]}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>
-                  Task #{idx + 1}
-                </Text>
-
                 <View>
                   <Text style={[styles.label, { color: colors.textMid }]}>Bank Name</Text>
                   <TouchableOpacity
@@ -369,11 +479,11 @@ export default function EmployeeUpdateTasksScreen() {
 
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.label, { color: colors.textMid }]}>Total Tasks (Target)</Text>
+                    <Text style={[styles.label, { color: colors.textMid }]}>Total (Morning Target)</Text>
                     <TextInput
                       value={task.targetInput}
                       editable={false}
-                      style={[styles.input, { backgroundColor: isDark ? '#334155' : '#E2E8F0', borderColor: colors.border, color: colors.textLight }]}
+                      style={[styles.input, { backgroundColor: isDark ? colors.bgSecondary : '#F1F5F9', borderColor: colors.border, color: colors.textLight }]}
                     />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -381,9 +491,10 @@ export default function EmployeeUpdateTasksScreen() {
                     <TextInput
                       keyboardType="number-pad"
                       value={task.completedInput}
-                      onChangeText={(val) => updateTask(task.id, 'completedInput', val.replace(/[^0-9]/g, ''))}
+                      onChangeText={(val) => updateTask(task.id, 'completedInput', onlyDigits(val))}
                       style={[styles.input, { backgroundColor: inputBg, borderColor: colors.border, color: colors.text }]}
                     />
+                    <ExtraTasks target={task.targetInput} completed={task.completedInput} />
                   </View>
                 </View>
               </View>
@@ -445,16 +556,19 @@ export default function EmployeeUpdateTasksScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  title: { fontSize: 22, fontWeight: '900', marginBottom: 4 },
-  subtitle: { fontSize: 13, marginBottom: 16 },
-  errorBox: { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 },
-  errorText: { color: '#B91C1C', fontSize: 13, fontWeight: '600' },
-  successBox: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 },
-  successText: { color: '#047857', fontSize: 13, fontWeight: '600' },
-  warnBox: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1, borderRadius: 10, padding: 12, marginBottom: 12 },
-  warnText: { color: '#92400E', fontSize: 13, fontWeight: '600' },
+  hero: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, backgroundColor: '#047857', borderRadius: 16, padding: 16, marginBottom: 16 },
+  heroTitle: { fontSize: 20, fontWeight: '900', color: '#FFFFFF' },
+  heroSub: { fontSize: 12.5, color: '#ECFDF5', marginTop: 4 },
+  heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 5 },
+  heroDot: { width: 8, height: 8, borderRadius: 4 },
+  notice: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 12, fontSize: 13, lineHeight: 18, fontWeight: '600', overflow: 'hidden' },
+  deptHead: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, paddingBottom: 12, marginBottom: 14 },
+  deptLetter: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  deptTag: { maxWidth: '50%', borderRadius: 99, borderWidth: 1, paddingHorizontal: 11, paddingVertical: 4 },
+  morning: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 5, marginBottom: 14 },
+  historyChip: { borderRadius: 99, paddingHorizontal: 11, paddingVertical: 5 },
   card: { borderRadius: 14, borderWidth: 1, padding: 16, marginBottom: 14 },
-  label: { fontSize: 12, fontWeight: '700', marginBottom: 6 },
+  label: { fontSize: 11.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.3, marginBottom: 6 },
   cpChip: { flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, alignItems: 'center' },
   selectBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 42 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, height: 42, fontSize: 13, fontWeight: '600' },

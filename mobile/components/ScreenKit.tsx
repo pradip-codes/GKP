@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, KeyboardTypeOptions, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
 import { Icon } from './Icon';
@@ -26,8 +27,8 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
   );
 }
 
-export function KitButton({ title, onPress, icon, color, outline, busy, disabled, flex }: {
-  title: string; onPress: () => void; icon?: string; color?: string; outline?: boolean; busy?: boolean; disabled?: boolean; flex?: boolean;
+export function KitButton({ title, onPress, icon, color, outline, busy, disabled, flex, large }: {
+  title: string; onPress: () => void; icon?: string; color?: string; outline?: boolean; busy?: boolean; disabled?: boolean; flex?: boolean; large?: boolean;
 }) {
   const { colors } = useTheme();
   const tint = color || colors.primary;
@@ -38,42 +39,49 @@ export function KitButton({ title, onPress, icon, color, outline, busy, disabled
       disabled={busy || disabled}
       accessibilityRole="button"
       style={{
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, paddingVertical: 9,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: large ? 50 : 40, paddingHorizontal: 14, paddingVertical: 9,
         borderRadius: 10, borderWidth: 1, borderColor: tint, backgroundColor: outline ? 'transparent' : tint, opacity: busy || disabled ? 0.55 : 1, ...(flex ? { flex: 1 } : {}),
       }}
     >
       {busy ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={15} color={fg} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: 13 }}>{title}</Text>
+      <Text style={{ color: fg, fontWeight: '700', fontSize: large ? 15 : 13 }}>{title}</Text>
     </TouchableOpacity>
   );
 }
 
-export function Field({ label, value, onChange, placeholder, keyboard, multiline, maxLength, caps, secure, hint, error, editable = true }: {
+export function Field({ label, value, onChange, placeholder, keyboard, multiline, maxLength, caps, secure, hint, error, editable = true, icon, prefix }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; keyboard?: KeyboardTypeOptions; multiline?: boolean;
-  maxLength?: number; caps?: 'none' | 'characters' | 'words' | 'sentences'; secure?: boolean; hint?: string; error?: string; editable?: boolean;
+  maxLength?: number; caps?: 'none' | 'characters' | 'words' | 'sentences'; secure?: boolean; hint?: string; error?: string; editable?: boolean; icon?: string; prefix?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View style={{ marginBottom: 12 }}>
       <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textMid, marginBottom: 5 }}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor={colors.textLight}
-        keyboardType={keyboard}
-        multiline={multiline}
-        maxLength={maxLength}
-        autoCapitalize={caps}
-        autoCorrect={false}
-        secureTextEntry={secure}
-        editable={editable}
-        accessibilityLabel={label}
-        style={{
-          borderWidth: 1, borderColor: error ? colors.error : colors.inputBorder, backgroundColor: colors.inputBg, color: colors.text, borderRadius: 10,
-          paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, minHeight: multiline ? 80 : 44, textAlignVertical: multiline ? 'top' : 'center', opacity: editable ? 1 : 0.6,
-        }}
-      />
+      <View style={{
+        flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: error ? colors.error : colors.inputBorder, backgroundColor: colors.inputBg,
+        borderRadius: 10, opacity: editable ? 1 : 0.6,
+      }}>
+        {!!icon && <View style={{ paddingLeft: 12 }}><Icon name={icon} size={17} color={error ? colors.error : colors.textLight} /></View>}
+        {!!prefix && <Text style={{ paddingLeft: 10, fontSize: 14, fontWeight: '700', color: colors.textMid }}>{prefix}</Text>}
+        <TextInput
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textLight}
+          keyboardType={keyboard}
+          multiline={multiline}
+          maxLength={maxLength}
+          autoCapitalize={caps}
+          autoCorrect={false}
+          secureTextEntry={secure}
+          editable={editable}
+          accessibilityLabel={label}
+          style={{
+            flex: 1, color: colors.text, paddingHorizontal: icon || prefix ? 10 : 12, paddingVertical: 10, fontSize: 14,
+            minHeight: multiline ? 78 : 42, textAlignVertical: multiline ? 'top' : 'center',
+          }}
+        />
+      </View>
       {!!(error || hint) && <Text style={{ fontSize: 11, color: error ? colors.error : colors.textLight, marginTop: 4 }}>{error || hint}</Text>}
     </View>
   );
@@ -131,6 +139,8 @@ export function Sheet({ visible, title, onClose, children, footer }: {
   visible: boolean; title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode;
 }) {
   const { colors } = useTheme();
+  // Keeps the last button above the phone's navigation bar
+  const bottom = Math.max(spacing.md, useSafeAreaInsets().bottom + 8);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
@@ -141,8 +151,8 @@ export function Sheet({ visible, title, onClose, children, footer }: {
               <Icon name="x" size={20} color={colors.textMid} />
             </TouchableOpacity>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.md }}>{children}</ScrollView>
-          {footer && <View style={{ flexDirection: 'row', gap: 10, padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border }}>{footer}</View>}
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.md, paddingBottom: footer ? spacing.md : bottom }}>{children}</ScrollView>
+          {footer && <View style={{ flexDirection: 'row', gap: 10, padding: spacing.md, paddingBottom: bottom, borderTopWidth: 1, borderTopColor: colors.border }}>{footer}</View>}
         </View>
       </KeyboardAvoidingView>
     </Modal>

@@ -30,7 +30,6 @@ import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const ACCENT = '#0F766E';
 
 type TabId = 'account' | 'security' | 'notifications' | 'privacy' | 'kyc' | 'employment' | 'appearance' | 'preferences' | 'help' | 'legal' | 'danger';
 
@@ -175,8 +174,8 @@ export default function EmployeeSettingsScreen() {
   const empCode = emp.employee_id || emp.emp_code || emp.id || 'EMP10001';
   const managerName = hierarchy.manager_name || jDetails.reporting_manager || 'Super Admin';
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = colors.card;
+  const bgSecondary = isDark ? colors.bg : '#F8FAFC';
   const borderCol = colors.border;
 
   const handlePasswordChange = async () => {
@@ -264,7 +263,7 @@ export default function EmployeeSettingsScreen() {
 
   const SectionTitle = ({ n, title, icon, danger }: { n: number; title: string; icon: IconName; danger?: boolean }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-      <Icon name={icon} size={16} color={danger ? '#EF4444' : ACCENT} />
+      <Icon name={icon} size={16} color={danger ? '#EF4444' : colors.primary} />
       <Text style={{ fontSize: 16, fontWeight: '900', color: danger ? '#EF4444' : colors.text }}>
         {n}. {title}
       </Text>
@@ -275,7 +274,7 @@ export default function EmployeeSettingsScreen() {
     <View style={{ flex: 1 }}>
       <Text style={[styles.fieldLabel, { color: colors.textMid }]}>{label}</Text>
       <View style={[styles.fieldBox, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
-        <Text style={[styles.fieldValue, { color: accent ? ACCENT : colors.text }]} numberOfLines={2}>{value}</Text>
+        <Text style={[styles.fieldValue, { color: accent ? colors.primary : colors.text }]} numberOfLines={2}>{value}</Text>
       </View>
     </View>
   );
@@ -317,7 +316,7 @@ export default function EmployeeSettingsScreen() {
               <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_settings.current_password','Current Password')} placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.current_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, current_password: t }))} />
               <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_settings.new_password','New Password')} placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.new_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, new_password: t }))} />
               <TextInput style={[styles.input, { backgroundColor: cardBg, borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_settings.confirm_new_password','Confirm New Password')} placeholderTextColor={colors.textLight} secureTextEntry value={passwordForm.confirm_password} onChangeText={(t) => setPasswordForm(p => ({ ...p, confirm_password: t }))} />
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: ACCENT }]} onPress={handlePasswordChange} disabled={passwordLoading}>
+              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary }]} onPress={handlePasswordChange} disabled={passwordLoading}>
                 {passwordLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>{i18n.t('employee_settings.update_password','Update Password')} </Text>}
               </TouchableOpacity>
             </View>
@@ -352,12 +351,12 @@ export default function EmployeeSettingsScreen() {
               </View>
 
               {devicesLoading ? (
-                <ActivityIndicator size="small" color={ACCENT} style={{ marginVertical: 12 }} />
+                <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 12 }} />
               ) : devicesError ? (
                 <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}>
                   <Text style={{ fontSize: 12, color: '#DC2626', fontWeight: '600' }}>{devicesError}</Text>
                   <TouchableOpacity onPress={fetchDevices}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_settings.retry','Retry')} </Text>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_settings.retry','Retry')} </Text>
                   </TouchableOpacity>
                 </View>
               ) : devices.length === 0 ? (
@@ -415,7 +414,7 @@ export default function EmployeeSettingsScreen() {
                     <Text style={{ fontSize: 13.5, fontWeight: '700', color: colors.text }}>{label}</Text>
                     <Text style={{ fontSize: 11.5, color: colors.textMid, marginTop: 2 }}>{sub}</Text>
                   </View>
-                  <Switch value={!!notifSettings[key]} onValueChange={(v) => handleNotifChange(key, v)} disabled={notifSaving} trackColor={{ true: ACCENT }} />
+                  <Switch value={!!notifSettings[key]} onValueChange={(v) => handleNotifChange(key, v)} disabled={notifSaving} trackColor={{ true: colors.primary }} />
                 </View>
               ))}
             </View>
@@ -426,7 +425,7 @@ export default function EmployeeSettingsScreen() {
         return (
           <View>
             <SectionTitle n={4} title={i18n.t('employee_settings.customer_data_privacy_compliance','Customer Data Privacy & Compliance')} icon="shield-checkmark" />
-            <View style={[styles.infoBox, { backgroundColor: `${ACCENT}10`, borderColor: `${ACCENT}30` }]}>
+            <View style={[styles.infoBox, { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}30` }]}>
               <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text, marginBottom: 6 }}>{i18n.t('employee_settings.strict_data_masking_enforced','🔒 Strict Data Masking Enforced')} </Text>
               <Text style={{ fontSize: 12.5, color: colors.text, lineHeight: 19 }}>
                 Customer PII (Personal Identifiable Information) including full mobile numbers and financial account numbers are masked per Yohesa security guidelines.
@@ -460,7 +459,7 @@ export default function EmployeeSettingsScreen() {
                   </Text>
                 </View>
               ))}
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: ACCENT, marginTop: 16 }]} onPress={() => router.push('/(app)/employee-onboarding' as any)}>
+              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: colors.primary, marginTop: 16 }]} onPress={() => router.push('/(app)/employee-onboarding' as any)}>
                 <Text style={styles.primaryBtnText}>{i18n.t('employee_settings.open_onboarding_wizard','Open Onboarding Wizard →')} </Text>
               </TouchableOpacity>
             </View>
@@ -492,14 +491,14 @@ export default function EmployeeSettingsScreen() {
               <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.theme_interface_mode','Theme Interface Mode')} </Text>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <TouchableOpacity
-                  style={[styles.themeBtn, { borderColor: !isDark ? ACCENT : borderCol, backgroundColor: '#FFFFFF' }]}
+                  style={[styles.themeBtn, { borderColor: !isDark ? colors.primary : borderCol, backgroundColor: '#FFFFFF' }]}
                   onPress={() => !isDark && toggleTheme()}
                 >
                   <Text style={{ fontSize: 16 }}>☀️</Text>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>{i18n.t('employee_settings.light','Light')} </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.themeBtn, { borderColor: isDark ? ACCENT : borderCol, backgroundColor: '#0F172A' }]}
+                  style={[styles.themeBtn, { borderColor: isDark ? colors.primary : borderCol, backgroundColor: '#0F1D18' }]}
                   onPress={() => isDark && toggleTheme()}
                 >
                   <Text style={{ fontSize: 16 }}>🌙</Text>
@@ -514,8 +513,8 @@ export default function EmployeeSettingsScreen() {
                 <TouchableOpacity style={[styles.scaleBtn, { borderColor: borderCol, backgroundColor: cardBg }]} onPress={() => Alert.alert('Standard scaling active (100%)')}>
                   <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_settings.100_standard','100% Standard')} </Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.scaleBtn, { borderColor: ACCENT, backgroundColor: `${ACCENT}15` }]} onPress={() => Alert.alert('Compact scaling active (85%)')}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_settings.85_compact_recommended','85% Compact (Recommended)')} </Text>
+                <TouchableOpacity style={[styles.scaleBtn, { borderColor: colors.primary, backgroundColor: `${colors.primary}15` }]} onPress={() => Alert.alert('Compact scaling active (85%)')}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_settings.85_compact_recommended','85% Compact (Recommended)')} </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -538,9 +537,9 @@ export default function EmployeeSettingsScreen() {
                     <TouchableOpacity
                       key={opt}
                       onPress={() => setDashboardRange(opt)}
-                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: sel ? ACCENT : borderCol, backgroundColor: sel ? `${ACCENT}15` : cardBg }}
+                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: sel ? colors.primary : borderCol, backgroundColor: sel ? `${colors.primary}15` : cardBg }}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '600', color: sel ? ACCENT : colors.text }}>{opt}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '600', color: sel ? colors.primary : colors.text }}>{opt}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -553,9 +552,9 @@ export default function EmployeeSettingsScreen() {
                     <TouchableOpacity
                       key={opt}
                       onPress={() => setExportFormat(opt)}
-                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: sel ? ACCENT : borderCol, backgroundColor: sel ? `${ACCENT}15` : cardBg }}
+                      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1.5, borderColor: sel ? colors.primary : borderCol, backgroundColor: sel ? `${colors.primary}15` : cardBg }}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '600', color: sel ? ACCENT : colors.text }}>{opt}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: sel ? '800' : '600', color: sel ? colors.primary : colors.text }}>{opt}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -564,7 +563,7 @@ export default function EmployeeSettingsScreen() {
             <View style={[styles.formCard, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
               <Text style={[styles.formTitle, { color: colors.text }]}>{i18n.t('employee_settings.data_sync_live_auto_refresh','Data Sync & Live Auto-Refresh')} </Text>
               <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }} onPress={() => setAutoRefresh(v => !v)}>
-                <View style={[styles.checkbox, { borderColor: autoRefresh ? ACCENT : colors.textLight, backgroundColor: autoRefresh ? ACCENT : 'transparent' }]}>
+                <View style={[styles.checkbox, { borderColor: autoRefresh ? colors.primary : colors.textLight, backgroundColor: autoRefresh ? colors.primary : 'transparent' }]}>
                   {autoRefresh && <Icon name="check" size={12} color="#fff" />}
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text, flex: 1, lineHeight: 18 }}>
@@ -595,7 +594,7 @@ export default function EmployeeSettingsScreen() {
                     Alert.alert('Export Failed', e?.message || 'Could not export summary');
                   }
                 }}
-                style={[styles.primaryBtn, { backgroundColor: ACCENT, marginTop: 14, flexDirection: 'row', gap: 6 }]}
+                style={[styles.primaryBtn, { backgroundColor: colors.primary, marginTop: 14, flexDirection: 'row', gap: 6 }]}
               >
                 <Icon name="download" size={14} color="#fff" />
                 <Text style={styles.primaryBtnText}>Export My Profile & Preferences (CSV)</Text>
@@ -611,7 +610,7 @@ export default function EmployeeSettingsScreen() {
             <SectionTitle n={9} title={i18n.t('employee_settings.help_desk_support_desk','Help Desk & Support Desk')} icon="headset" />
             <View style={{ gap: 10 }}>
               <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => setShowTicketModal(true)}>
-                <View style={styles.helpIconWrap}><Icon name="headset" size={20} color={ACCENT} /></View>
+                <View style={styles.helpIconWrap}><Icon name="headset" size={20} color={colors.primary} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.raise_ticket','Raise Ticket')} </Text>
                   <Text style={{ fontSize: 11, color: colors.textMid }}>{i18n.t('employee_settings.submit_support_request','Submit support request')} </Text>
@@ -619,7 +618,7 @@ export default function EmployeeSettingsScreen() {
                 <Icon name="chevron-right" size={16} color={colors.textLight} />
               </TouchableOpacity>
               <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => Alert.alert(i18n.t('app_app_employee_settings.alert_hr_contact','HR Contact'), i18n.t('app_app_employee_settings.alertmsg_hr_gharkapaisa_in_91_98765','hr@gharkapaisa.in | +91 98765 43210'))}>
-                <View style={styles.helpIconWrap}><Icon name="person" size={20} color={ACCENT} /></View>
+                <View style={styles.helpIconWrap}><Icon name="person" size={20} color={colors.primary} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.contact_hr','Contact HR')} </Text>
                   <Text style={{ fontSize: 11, color: colors.textMid }}>{i18n.t('employee_settings.hr_gharkapaisa_in','hr@gharkapaisa.in')} </Text>
@@ -627,7 +626,7 @@ export default function EmployeeSettingsScreen() {
                 <Icon name="chevron-right" size={16} color={colors.textLight} />
               </TouchableOpacity>
               <TouchableOpacity style={[styles.helpCard, { backgroundColor: bgSecondary, borderColor: borderCol }]} onPress={() => Alert.alert('Manager Contact', managerName)}>
-                <View style={styles.helpIconWrap}><Icon name="business" size={20} color={ACCENT} /></View>
+                <View style={styles.helpIconWrap}><Icon name="business" size={20} color={colors.primary} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_settings.contact_manager','Contact Manager')} </Text>
                   <Text style={{ fontSize: 11, color: colors.textMid }}>{managerName}</Text>
@@ -655,11 +654,11 @@ export default function EmployeeSettingsScreen() {
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text, marginBottom: 4 }}>{item.title}</Text>
                   <Text style={{ fontSize: 11.5, color: colors.textMid, lineHeight: 17, marginBottom: 8 }}>{item.desc}</Text>
                   <TouchableOpacity onPress={() => Linking.openURL(item.url).catch(() => {})}>
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_settings.view_full_policy','View Full Policy ↗')} </Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_settings.view_full_policy','View Full Policy ↗')} </Text>
                   </TouchableOpacity>
                 </View>
               ))}
-              <View style={[styles.infoBox, { backgroundColor: `${ACCENT}10`, borderColor: `${ACCENT}30`, marginTop: 4 }]}>
+              <View style={[styles.infoBox, { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}30`, marginTop: 4 }]}>
                 <Text style={{ fontSize: 11.5, color: colors.text }}>
                   <Text style={{ fontWeight: '800' }}>{i18n.t('employee_settings.gharkapaisa_enterprise_platform_version','Yohesa Enterprise Platform Version:')} </Text> v2.4.0 (Production Release)
                 </Text>
@@ -692,7 +691,7 @@ export default function EmployeeSettingsScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
-        <View style={styles.center}><ActivityIndicator size="large" color={ACCENT} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
       </View>
     );
   }
@@ -708,7 +707,7 @@ export default function EmployeeSettingsScreen() {
               <TouchableOpacity
                 key={t.id}
                 style={[styles.tabPill, {
-                  backgroundColor: isActive ? ACCENT : (isDark ? '#1E293B' : '#F8FAFC'),
+                  backgroundColor: isActive ? colors.primary : (isDark ? colors.bg : '#F8FAFC'),
                   borderColor: isDark ? borderCol : borderCol,
                   borderWidth: isActive ? 0 : 1,
                 }]}
@@ -760,7 +759,7 @@ export default function EmployeeSettingsScreen() {
               <TouchableOpacity style={[styles.modalBtn, { borderColor: borderCol }]} onPress={() => setShowTicketModal(false)}>
                 <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_settings.cancel','Cancel')} </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: ACCENT, borderColor: 'transparent' }]} onPress={handleSupportTicket}>
+              <TouchableOpacity style={[styles.modalBtn, { backgroundColor: colors.primary, borderColor: 'transparent' }]} onPress={handleSupportTicket}>
                 <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{i18n.t('employee_settings.submit_ticket','Submit Ticket')} </Text>
               </TouchableOpacity>
             </View>
@@ -840,7 +839,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 14, borderWidth: 1, padding: 16, marginBottom: 16,
   },
   avatar: {
-    width: 56, height: 56, borderRadius: 28, backgroundColor: ACCENT,
+    width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary,
     alignItems: 'center', justifyContent: 'center',
   },
   avatarText: { color: '#fff', fontSize: 24, fontWeight: '900' },
@@ -848,9 +847,9 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   profileSub: { fontSize: 12, fontWeight: '700', marginTop: 2 },
   idChip: {
     alignSelf: 'flex-start', marginTop: 6,
-    backgroundColor: `${ACCENT}15`, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
+    backgroundColor: `${colors.primary}15`, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
   },
-  idChipText: { fontSize: 11, fontWeight: '800', color: ACCENT },
+  idChipText: { fontSize: 11, fontWeight: '800', color: colors.primary },
   // Fields
   fieldGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   fieldLabel: { fontSize: 10.5, fontWeight: '800', textTransform: 'uppercase', marginBottom: 4, letterSpacing: 0.4 },
@@ -900,7 +899,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 14, borderWidth: 1, padding: 14,
   },
   helpIconWrap: {
-    width: 42, height: 42, borderRadius: 12, backgroundColor: `${ACCENT}15`,
+    width: 42, height: 42, borderRadius: 12, backgroundColor: `${colors.primary}15`,
     alignItems: 'center', justifyContent: 'center',
   },
   // Info box

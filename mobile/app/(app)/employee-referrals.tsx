@@ -459,7 +459,7 @@ export default function EmployeeReferralsScreen() {
                   <TouchableOpacity
                     key={String(n)}
                     onPress={() => { setRefPageSize(n); setRefPage(1); }}
-                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: refPageSize === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0') }}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: refPageSize === n ? colors.primary : (isDark ? colors.bg : '#E2E8F0') }}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '700', color: refPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
                   </TouchableOpacity>
@@ -471,14 +471,14 @@ export default function EmployeeReferralsScreen() {
                   <TouchableOpacity
                     disabled={refSafePage <= 1}
                     onPress={() => setRefPage((p) => Math.max(1, p - 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage <= 1 ? (isDark ? colors.bg : '#E2E8F0') : colors.primary }}
                   >
                     <Text style={{ color: refSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     disabled={refSafePage >= refTotalPages}
                     onPress={() => setRefPage((p) => Math.min(refTotalPages, p + 1))}
-                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage >= refTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}
+                    style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: refSafePage >= refTotalPages ? (isDark ? colors.bg : '#E2E8F0') : colors.primary }}
                   >
                     <Text style={{ color: refSafePage >= refTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
                   </TouchableOpacity>
@@ -728,7 +728,7 @@ export default function EmployeeReferralsScreen() {
 
       {referrals.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Icon name="people" size={28} color="#94A3B8" />
+          <Icon name="people" size={28} color={colors.textLight} />
           <Text style={styles.emptyTitle}>{i18n.t('employee_referrals.no_referrals_found','No referrals found')} </Text>
           <Text style={styles.emptyDesc}>{i18n.t('employee_referrals.candidates_you_refer_will_appear_here_with_their','Candidates you refer will appear here with their registration and bonus status.')} </Text>
         </View>
@@ -776,7 +776,7 @@ export default function EmployeeReferralsScreen() {
       {/* Employee Code Card - Website Style */}
       <View style={styles.codeCard}>
         <View style={styles.codeIconBg}>
-          <Icon name="gift" size={24} color="#0F766E" />
+          <Icon name="gift" size={24} color={colors.primary} />
         </View>
         <View style={styles.codeLeft}>
           <Text style={styles.codeLabel}>{i18n.t('employee_referrals.my_unique_employee_referral_code','My Unique Employee Referral Code')} </Text>
@@ -807,7 +807,7 @@ export default function EmployeeReferralsScreen() {
           <View style={[styles.iconCircle, { backgroundColor: '#ECFDF5' }]}>
             <Icon name="file-text" size={18} color="#10B981" />
           </View>
-          <Text style={[styles.statValue, { color: '#0F766E' }]}>{totalApps}</Text>
+          <Text style={[styles.statValue, { color: colors.primary }]}>{totalApps}</Text>
           <Text style={styles.statLabel}>{i18n.t('employee_referrals.applications','Applications')} </Text>
           <Text style={styles.statSublabel}>{i18n.t('employee_referrals.this_month','This Month')} </Text>
         </TouchableOpacity>
@@ -816,7 +816,7 @@ export default function EmployeeReferralsScreen() {
           <View style={[styles.iconCircle, { backgroundColor: '#DCFCE7' }]}>
             <Icon name="check-circle" size={18} color={colors.primary} />
           </View>
-          <Text style={[styles.statValue, { color: '#166534' }]}>{approvedApps}</Text>
+          <Text style={[styles.statValue, { color: colors.primary }]}>{approvedApps}</Text>
           <Text style={styles.statLabel}>{i18n.t('employee_referrals.approved_cards','Approved Cards')} </Text>
           <Text style={styles.statSublabel}>{i18n.t('employee_referrals.this_month','This Month')} </Text>
         </TouchableOpacity>
@@ -829,8 +829,8 @@ export default function EmployeeReferralsScreen() {
 
       {productLinks.length === 0 ? (
         <View style={styles.emptyCard}>
-          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9', width: 60, height: 60, borderRadius: 30 }]}>
-            <Icon name="link-2" size={28} color="#94A3B8" />
+          <View style={[styles.iconCircle, { backgroundColor: colors.bg, width: 60, height: 60, borderRadius: 30 }]}>
+            <Icon name="link-2" size={28} color={colors.textLight} />
           </View>
           <Text style={styles.emptyTitle}>{i18n.t('employee_referrals.no_product_links_available','No Product Links Available')} </Text>
           <Text style={styles.emptyDesc}>{i18n.t('employee_referrals.active_credit_card_loan_referral_links_will_appe','Active credit card & loan referral links will appear here once assigned.')} </Text>
@@ -839,8 +839,8 @@ export default function EmployeeReferralsScreen() {
         productLinks.map((item) => (
           <View key={item.product_id} style={styles.productCard}>
             <View style={styles.productTop}>
-              <View style={[styles.iconCircle, { backgroundColor: '#CCFBF1', width: 44, height: 44, borderRadius: 8 }]}>
-                <Icon name="credit-card" size={22} color="#0F766E" />
+              <View style={[styles.iconCircle, { backgroundColor: colors.primarySoft, width: 44, height: 44, borderRadius: 8 }]}>
+                <Icon name="credit-card" size={22} color={colors.primary} />
               </View>
               <View style={styles.productMeta}>
                 <Text style={styles.productName}>{item.product_name}</Text>
@@ -864,7 +864,7 @@ export default function EmployeeReferralsScreen() {
                 style={[styles.actionBtn, styles.copyBtn]}
                 onPress={() => handleCopyLink(item.referral_url, item.product_id)}
               >
-                <Icon name={copiedId === item.product_id ? 'check' : 'copy'} size={14} color="#0F766E" />
+                <Icon name={copiedId === item.product_id ? 'check' : 'copy'} size={14} color={colors.primary} />
                 <Text style={styles.copyBtnText}>
                   {copiedId === item.product_id ? 'Copied' : 'Copy Link'}
                 </Text>
@@ -983,7 +983,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.primary,
-    backgroundColor: '#04785715',
+    backgroundColor: `${colors.primary}15`,
   },
   saAssignBtnText: {
     fontSize: 12,
@@ -1051,10 +1051,10 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   loadingText: {
     marginTop: spacing.sm,
     fontSize: typography.sizes.sm,
-    color: '#64748B',
+    color: colors.textLight,
   },
   headerCard: {
-    backgroundColor: '#0F766E',
+    backgroundColor: colors.navyMid,
     borderRadius: 8,
     padding: spacing.md,
     flexDirection: 'row',
@@ -1068,7 +1068,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#99F6E4',
+    color: '#A7F3D0',
     letterSpacing: 1,
   },
   headerTitle: {
@@ -1079,7 +1079,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   designationText: {
     fontSize: 12,
-    color: '#CCFBF1',
+    color: '#D1FAE5',
     marginTop: 2,
   },
   backButton: {
@@ -1112,7 +1112,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   sectionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#172B43',
+    color: colors.text,
     marginBottom: spacing.xs,
     marginTop: spacing.xs,
   },
@@ -1120,7 +1120,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: spacing.sm,
   },
   codeCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderRadius: 8,
     padding: spacing.md,
     flexDirection: 'row',
@@ -1128,13 +1128,13 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   codeIconBg: {
     width: 48,
     height: 48,
     borderRadius: 8,
-    backgroundColor: '#CCFBF1',
+    backgroundColor: colors.primarySoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1144,27 +1144,27 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   codeLabel: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textLight,
     fontWeight: '500',
   },
   codeValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F766E',
+    color: colors.primary,
     marginTop: 2,
     letterSpacing: 1,
   },
   copyCodeButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F766E',
+    backgroundColor: colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
     gap: 6,
   },
   copiedButton: {
-    backgroundColor: '#166534',
+    backgroundColor: colors.primaryDark,
   },
   copyCodeText: {
     fontSize: 12,
@@ -1190,7 +1190,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   statValue: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#172B43',
+    color: colors.text,
     marginTop: 4,
   },
   statLabel: {
@@ -1200,37 +1200,37 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   statSublabel: {
     fontSize: 9.5,
-    color: '#64748B',
+    color: colors.textLight,
     marginTop: 2,
   },
   emptyCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderRadius: 8,
     padding: spacing.lg,
     alignItems: 'center',
     marginTop: spacing.xs,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   emptyTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#64748B',
+    color: colors.textLight,
     marginTop: spacing.sm,
   },
   emptyDesc: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textLight,
     textAlign: 'center',
     marginTop: 4,
   },
   productCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   productTop: {
     flexDirection: 'row',
@@ -1244,14 +1244,14 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   productName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#172B43',
+    color: colors.text,
   },
   bankName: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textLight,
   },
   incentiveBadge: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1259,10 +1259,10 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   incentiveBadgeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#15803D',
+    color: colors.primary,
   },
   urlBox: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.bg,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 8,
@@ -1270,7 +1270,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   urlText: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textLight,
     fontFamily: 'monospace',
   },
   cardActions: {
@@ -1287,17 +1287,17 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     gap: 6,
   },
   copyBtn: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: `${colors.primary}40`,
   },
   copyBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F766E',
+    color: colors.primary,
   },
   shareBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: colors.primary,
   },
   shareBtnText: {
     fontSize: 12,
@@ -1306,16 +1306,16 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   // Invite card — website EmployeeLayout invite modal styles
   inviteCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.card,
     borderRadius: 8,
     padding: spacing.md,
     marginBottom: spacing.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   inviteToggleRow: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.bg,
     borderRadius: 8,
     padding: 4,
     marginBottom: spacing.md,
@@ -1327,7 +1327,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   inviteToggleEmployee: {
-    backgroundColor: '#0F766E',
+    backgroundColor: colors.primary,
   },
   inviteTogglePartner: {
     backgroundColor: '#F59E0B',
@@ -1335,17 +1335,17 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   inviteToggleText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textLight,
   },
   inviteTitle: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#172B43',
+    color: colors.text,
     marginBottom: 4,
   },
   inviteDesc: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textLight,
     lineHeight: 18,
     marginBottom: spacing.md,
   },
@@ -1353,9 +1353,9 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F0FDFA',
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: `${colors.primary}40`,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 8,
@@ -1364,17 +1364,17 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   inviteRefLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#64748B',
+    color: colors.textLight,
   },
   inviteRefValue: {
     fontSize: 15,
     fontWeight: '900',
-    color: '#0F766E',
+    color: colors.primary,
   },
   inviteLinkLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#172B43',
+    color: colors.text,
     marginBottom: 6,
   },
   inviteLinkRow: {
@@ -1383,9 +1383,9 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   inviteLinkBox: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 11,
@@ -1394,13 +1394,13 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   inviteLinkText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#172B43',
+    color: colors.text,
   },
   inviteCopyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#0F766E',
+    backgroundColor: colors.primary,
     paddingHorizontal: 16,
     borderRadius: 8,
   },
@@ -1434,15 +1434,15 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   inviteShareBtn: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: 'center',
   },
   inviteShareText: {
-    color: '#64748B',
+    color: colors.textLight,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -1454,8 +1454,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 8,
     padding: 12,
   },
-  refStatLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 },
-  refStatValue: { fontSize: 22, fontWeight: '900', color: '#172B43', marginTop: 6 },
+  refStatLabel: { fontSize: 10.5, fontWeight: '700', color: colors.textLight, textTransform: 'uppercase', letterSpacing: 0.4 },
+  refStatValue: { fontSize: 22, fontWeight: '900', color: colors.text, marginTop: 6 },
   refCard: {
     borderWidth: 1,
     borderRadius: 8,
@@ -1464,14 +1464,14 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   refAddHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   refAddTitle: { flex: 1, fontSize: 14, fontWeight: '800' },
-  refInputLabel: { fontSize: 11.5, fontWeight: '700', color: '#64748B', marginTop: 10, marginBottom: 4 },
+  refInputLabel: { fontSize: 11.5, fontWeight: '700', color: colors.textLight, marginTop: 10, marginBottom: 4 },
   refInput: {
     borderWidth: 1,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.bg,
   },
   refChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   refChip: {
@@ -1479,14 +1479,14 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
   },
-  refChipActive: { backgroundColor: '#0F766E', borderColor: '#0F766E' },
-  refChipText: { fontSize: 11.5, fontWeight: '700', color: '#64748B' },
+  refChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  refChipText: { fontSize: 11.5, fontWeight: '700', color: colors.textLight },
   refChipTextActive: { color: '#FFFFFF' },
   refSubmitBtn: {
-    backgroundColor: '#0F766E',
+    backgroundColor: colors.primary,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: 'center',
@@ -1514,8 +1514,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   refItemName: { fontSize: 14, fontWeight: '800' },
   refItemMeta: { fontSize: 11.5, marginTop: 2 },
   refItemGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  refItemLabel: { fontSize: 9.5, fontWeight: '700', color: '#94A3B8', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 3 },
-  refItemValue: { fontSize: 12, fontWeight: '700', color: '#172B43' },
-  refItemSub: { fontSize: 10.5, color: '#64748B', marginTop: 2 },
-  refFootnote: { fontSize: 10.5, color: '#94A3B8', lineHeight: 15, marginTop: 4, marginBottom: spacing.sm },
+  refItemLabel: { fontSize: 9.5, fontWeight: '700', color: colors.textLight, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 3 },
+  refItemValue: { fontSize: 12, fontWeight: '700', color: colors.text },
+  refItemSub: { fontSize: 10.5, color: colors.textLight, marginTop: 2 },
+  refFootnote: { fontSize: 10.5, color: colors.textLight, lineHeight: 15, marginTop: 4, marginBottom: spacing.sm },
 });

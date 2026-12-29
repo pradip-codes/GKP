@@ -25,7 +25,6 @@ import { canExportData } from '../../utils/subAdminUtils';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const ACCENT = '#0F766E';
 const CHECKPOINT_TAGS: Record<string, string> = { '12PM': '12 PM', '4PM': '4 PM', '6PM': '6 PM' };
 const LEVEL_LABELS: Record<string, string> = {
   BRANCH_HEAD: 'Branch Head',
@@ -127,8 +126,8 @@ export default function EmployeeTeamScreen() {
     return () => clearInterval(interval);
   }, [load]);
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const subCardBg = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = colors.card;
+  const subCardBg = isDark ? colors.bg : '#F8FAFC';
   const borderCol = colors.border;
 
   const isTcView = Boolean(teamData?.is_tc_view);
@@ -219,7 +218,7 @@ export default function EmployeeTeamScreen() {
       <View key={m.id || i} style={{ padding: 15, borderBottomWidth: i < filteredMembers.length - 1 ? 1 : 0, borderBottomColor: borderCol }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '900', color: ACCENT }}>
+            <Text style={{ fontSize: 11.5, fontWeight: '900', color: colors.primary }}>
               {empCode(m)} · {LEVEL_LABELS[normalizeLevel(m)] || m.designation || 'Member'}
             </Text>
             <Text style={{ fontSize: 14.5, fontWeight: '800', color: colors.text, marginTop: 2 }}>{m.full_name}</Text>
@@ -235,7 +234,7 @@ export default function EmployeeTeamScreen() {
           {!!m.mobile_number && <Text style={{ fontSize: 11.5, color: colors.textMid }}>📱 {m.mobile_number}</Text>}
           {!!m.check_in_time && <Text style={{ fontSize: 11.5, color: colors.textMid }}>🟢 In: {formatTime(m.check_in_time)}</Text>}
           {!!m.check_out_time && <Text style={{ fontSize: 11.5, color: colors.textMid }}>🔴 Out: {formatTime(m.check_out_time)}</Text>}
-          <Text style={{ fontSize: 11.5, fontWeight: '800', color: ACCENT }}>
+          <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
             Tasks: {updatedCompleted}/{updatedTotal}
           </Text>
         </View>
@@ -253,9 +252,9 @@ export default function EmployeeTeamScreen() {
               else if (isSeniorManagerView) setSelectedSmTl(m);
               else setSelectedTl(m);
             }}
-            style={{ marginTop: 8, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: ACCENT + '15' }}
+            style={{ marginTop: 8, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.primary + '15' }}
           >
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: ACCENT }}>
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.primary }}>
               {canDrillManager ? 'View Team Leaders →' : 'View Telecallers →'}
             </Text>
           </TouchableOpacity>
@@ -268,12 +267,12 @@ export default function EmployeeTeamScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
         contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={ACCENT} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={colors.primary} />}
       >
         {/* Header */}
         <View style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <View style={{ flex: 1, minWidth: 180 }}>
-            <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, textTransform: 'uppercase', letterSpacing: 0.5 }}>
               {i18n.t('employee_team.hierarchy_control', 'Daily Team Performance')}
             </Text>
             <Text style={{ fontSize: isTablet ? 26 : 21, fontWeight: '900', color: colors.text }}>
@@ -306,7 +305,7 @@ export default function EmployeeTeamScreen() {
                   Alert.alert('Export Failed', e?.message || 'Could not export team data');
                 }
               }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: ACCENT, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}
             >
               <Icon name="download" size={14} color="#fff" />
               <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff' }}>CSV</Text>
@@ -345,7 +344,7 @@ export default function EmployeeTeamScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setSelectedDate(istTodayDate())}
-              style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: ACCENT }}
+              style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.primary }}
             >
               <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#fff' }}>Today</Text>
             </TouchableOpacity>
@@ -361,10 +360,10 @@ export default function EmployeeTeamScreen() {
                 else if (selectedSmManager) setSelectedSmManager(null);
                 else setSelectedTl(null);
               }}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: ACCENT + '15', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.primary + '15', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8 }}
             >
-              <Icon name="arrow-left" size={14} color={ACCENT} />
-              <Text style={{ fontSize: 12, fontWeight: '800', color: ACCENT }}>
+              <Icon name="arrow-left" size={14} color={colors.primary} />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary }}>
                 Back ({selectedSmTl?.full_name || selectedSmManager?.full_name || selectedTl?.full_name})
               </Text>
             </TouchableOpacity>
@@ -374,7 +373,7 @@ export default function EmployeeTeamScreen() {
         {/* Reporting Supervisors Cards */}
         {(teamData?.reporting_branch_head || teamData?.reporting_manager || teamData?.team_leader) && (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol, padding: 14, marginBottom: 14, gap: 6 }]}>
-            <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase' }}>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, textTransform: 'uppercase' }}>
               Reporting Leadership
             </Text>
             {teamData?.reporting_branch_head && (
@@ -400,7 +399,7 @@ export default function EmployeeTeamScreen() {
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol, padding: 14, marginBottom: 14 }]}>
             <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text, marginBottom: 6 }}>Your Performance ({selectedDate})</Text>
             <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-              <Text style={{ fontSize: 12, color: colors.textMid }}>Status: <Text style={{ fontWeight: '800', color: ACCENT }}>{teamData.today.attendance_status || 'NOT MARKED'}</Text></Text>
+              <Text style={{ fontSize: 12, color: colors.textMid }}>Status: <Text style={{ fontWeight: '800', color: colors.primary }}>{teamData.today.attendance_status || 'NOT MARKED'}</Text></Text>
               <Text style={{ fontSize: 12, color: colors.textMid }}>Tasks: <Text style={{ fontWeight: '800', color: colors.text }}>{teamData.today.updated_completed_tasks ?? teamData.today.completed_tasks ?? 0}/{teamData.today.updated_total_tasks ?? teamData.today.assigned_tasks ?? 0}</Text></Text>
             </View>
             {renderCommitmentDetails(teamData.today)}
@@ -419,8 +418,8 @@ export default function EmployeeTeamScreen() {
                   paddingVertical: 6,
                   borderRadius: 16,
                   borderWidth: 1,
-                  borderColor: levelFilter === lvl ? ACCENT : borderCol,
-                  backgroundColor: levelFilter === lvl ? ACCENT : cardBg,
+                  borderColor: levelFilter === lvl ? colors.primary : borderCol,
+                  backgroundColor: levelFilter === lvl ? colors.primary : cardBg,
                 }}
               >
                 <Text style={{ fontSize: 11, fontWeight: '700', color: levelFilter === lvl ? '#fff' : colors.textMid }}>
@@ -441,7 +440,7 @@ export default function EmployeeTeamScreen() {
 
           {loading ? (
             <View style={{ paddingVertical: 50, alignItems: 'center' }}>
-              <ActivityIndicator size="large" color={ACCENT} />
+              <ActivityIndicator size="large" color={colors.primary} />
               <Text style={{ fontSize: 13, color: colors.textMid, marginTop: 10 }}>
                 {i18n.t('employee_team.loading_team_data', 'Loading team data...')}
               </Text>
@@ -450,7 +449,7 @@ export default function EmployeeTeamScreen() {
             <View style={{ paddingVertical: 40, alignItems: 'center' }}>
               <Text style={{ fontSize: 13, color: '#EF4444', marginBottom: 8 }}>{error}</Text>
               <TouchableOpacity onPress={() => load()}>
-                <Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_team.retry', 'Retry')}</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_team.retry', 'Retry')}</Text>
               </TouchableOpacity>
             </View>
           ) : filteredMembers.length === 0 ? (

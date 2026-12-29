@@ -12,7 +12,6 @@ import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const ACCENT = '#0F766E';
 
 const statusBadge = (status?: string, isDark?: boolean) => {
   const s = String(status || 'Submitted');
@@ -35,8 +34,8 @@ export default function EmployeeSalesReportScreen() {
   const { width, height } = useWindowDimensions();
   const isTablet = width >= 768;
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = colors.card;
+  const bgSecondary = isDark ? colors.bg : '#F8FAFC';
   const borderCol = colors.border;
 
   const [loading, setLoading] = useState(true);
@@ -180,7 +179,7 @@ export default function EmployeeSalesReportScreen() {
       <View style={styles.chipWrap}>
         {(banks || []).map((b: any, i: number) => (
           <View key={i} style={[styles.bankChip, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>{b.bank_name}: <Text style={{ color: ACCENT }}>{b.cards_sold} Cards</Text></Text>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>{b.bank_name}: <Text style={{ color: colors.primary }}>{b.cards_sold} Cards</Text></Text>
           </View>
         ))}
       </View>
@@ -194,7 +193,7 @@ export default function EmployeeSalesReportScreen() {
           {isTeam ? (
             <>
               <Text style={{ fontSize: 15, fontWeight: '900', color: colors.text }}>{report.employee_name}</Text>
-              <Text style={{ fontSize: 12, color: ACCENT, fontWeight: '800', marginTop: 2 }}>ID: {report.emp_code} | {report.employee_designation || 'TC'}</Text>
+              <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '800', marginTop: 2 }}>ID: {report.emp_code} | {report.employee_designation || 'TC'}</Text>
             </>
           ) : (
             <Text style={{ fontSize: 12, color: colors.textMid, display: 'flex' }}>
@@ -202,7 +201,7 @@ export default function EmployeeSalesReportScreen() {
             </Text>
           )}
           <Text style={{ fontSize: isTeam ? 13 : 17, fontWeight: '900', color: colors.text, marginTop: 4 }}>
-            Total Sold: <Text style={{ color: ACCENT }}>{report.total_cards} Cards</Text>
+            Total Sold: <Text style={{ color: colors.primary }}>{report.total_cards} Cards</Text>
           </Text>
           {!isTeam && report.report_date && (
             <Text style={{ fontSize: 11, color: colors.textMid, marginTop: 2 }}>
@@ -221,20 +220,20 @@ export default function EmployeeSalesReportScreen() {
       <BankChips banks={report.banks || []} />
 
       {!!report.remark && (
-        <Text style={{ fontSize: 12.5, color: colors.textMid, fontStyle: 'italic', backgroundColor: `${ACCENT}10`, padding: 10, borderRadius: 10 }}>
+        <Text style={{ fontSize: 12.5, color: colors.textMid, fontStyle: 'italic', backgroundColor: `${colors.primary}10`, padding: 10, borderRadius: 10 }}>
           "{report.remark}"
         </Text>
       )}
 
       {!!report.photo_url && (
         <TouchableOpacity onPress={() => Alert.alert('Photo Proof', report.photo_url)}>
-          <Text style={{ fontSize: 12, color: ACCENT, fontWeight: '800' }}>{i18n.t('employee_sales_report.view_uploaded_photo_proof','📷 View Uploaded Photo Proof ↗')} </Text>
+          <Text style={{ fontSize: 12, color: colors.primary, fontWeight: '800' }}>{i18n.t('employee_sales_report.view_uploaded_photo_proof','📷 View Uploaded Photo Proof ↗')} </Text>
         </TouchableOpacity>
       )}
 
       {!!report.review_remark && (
         <View style={{ backgroundColor: report.status === 'Rejected' ? '#FEE2E2' : '#D1FAE5', padding: 10, borderRadius: 10 }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: report.status === 'Rejected' ? '#991B1B' : ACCENT }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: report.status === 'Rejected' ? '#991B1B' : colors.primary }}>
             Reviewer Remark ({report.reviewed_by_name || 'Supervisor'}): "{report.review_remark}"
           </Text>
         </View>
@@ -245,7 +244,7 @@ export default function EmployeeSalesReportScreen() {
           style={[styles.reviewBtn, { backgroundColor: bgSecondary, borderColor: borderCol }]}
           onPress={() => { setSelectedReport(report); setReviewStatus(report.status === 'Submitted' ? 'Reviewed' : report.status); setReviewRemark(report.review_remark || ''); }}
         >
-          <Icon name="user-check" size={14} color={ACCENT} />
+          <Icon name="user-check" size={14} color={colors.primary} />
           <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.text }}>{i18n.t('employee_sales_report.review_add_remark','Review & Add Remark')} </Text>
         </TouchableOpacity>
       )}
@@ -289,11 +288,11 @@ export default function EmployeeSalesReportScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={styles.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchReports(true)} tintColor={ACCENT} />}>
+      <ScrollView contentContainerStyle={styles.container} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchReports(true)} tintColor={colors.primary} />}>
         {/* Header */}
         <View style={[styles.headerRow, { flexWrap: 'wrap' }]}>
           <View style={{ flex: 1, minWidth: 180 }}>
-            <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_sales_report.employee_portal','Employee Portal')} </Text>
+            <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_sales_report.employee_portal','Employee Portal')} </Text>
             <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>{i18n.t('employee_sales_report.sales_reports_portal','📊 Sales Reports Portal')} </Text>
             <Text style={{ fontSize: 12.5, color: colors.textMid, marginTop: 2 }}>{i18n.t('employee_sales_report.submit_daily_bank_wise_credit_card_sales_upload_','Submit daily bank-wise credit card sales, upload proof, and track team progress')} </Text>
           </View>
@@ -302,10 +301,10 @@ export default function EmployeeSalesReportScreen() {
               style={[styles.createBtn, { backgroundColor: bgSecondary, borderWidth: 1, borderColor: borderCol }]}
               onPress={handleExportSalesCSV}
             >
-              <Icon name="download" size={14} color={ACCENT} />
-              <Text style={[styles.createBtnText, { color: ACCENT }]}>CSV</Text>
+              <Icon name="download" size={14} color={colors.primary} />
+              <Text style={[styles.createBtnText, { color: colors.primary }]}>CSV</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.createBtn, { backgroundColor: ACCENT }]} onPress={() => setShowCreateModal(true)}>
+            <TouchableOpacity style={[styles.createBtn, { backgroundColor: colors.primary }]} onPress={() => setShowCreateModal(true)}>
               <Icon name="add" size={14} color="#fff" />
               <Text style={styles.createBtnText}>{i18n.t('employee_sales_report.create','Create')} </Text>
             </TouchableOpacity>
@@ -317,31 +316,31 @@ export default function EmployeeSalesReportScreen() {
           {kpi('MY TOTAL REPORTS', stats.my_total_reports, colors.text, 'Lifetime Submissions')}
           {kpi('MY CARDS SOLD', stats.my_total_cards, '#10B981', 'Total Approved Cards')}
           {kpi("THIS MONTH'S CARDS", stats.my_this_month_cards, colors.primary, 'Current Month Progress')}
-          {hasDownline && kpi('TEAM CARDS SOLD', stats.team_total_cards, ACCENT, 'From Assigned Downline')}
+          {hasDownline && kpi('TEAM CARDS SOLD', stats.team_total_cards, colors.primary, 'From Assigned Downline')}
         </View>
 
         {/* Tabs */}
         <View style={[styles.tabBar, { borderBottomColor: borderCol }]}>
-          <TouchableOpacity onPress={() => setActiveTab('my')} style={[styles.tabItem, { borderBottomColor: activeTab === 'my' ? ACCENT : 'transparent' }]}>
-            <Icon name="document-text" size={14} color={activeTab === 'my' ? ACCENT : colors.textMid} />
-            <Text style={{ fontSize: 13.5, fontWeight: '900', color: activeTab === 'my' ? ACCENT : colors.textMid }}>My Sales Reports ({myReports.length})</Text>
+          <TouchableOpacity onPress={() => setActiveTab('my')} style={[styles.tabItem, { borderBottomColor: activeTab === 'my' ? colors.primary : 'transparent' }]}>
+            <Icon name="document-text" size={14} color={activeTab === 'my' ? colors.primary : colors.textMid} />
+            <Text style={{ fontSize: 13.5, fontWeight: '900', color: activeTab === 'my' ? colors.primary : colors.textMid }}>My Sales Reports ({myReports.length})</Text>
           </TouchableOpacity>
           {hasDownline && (
-            <TouchableOpacity onPress={() => setActiveTab('team')} style={[styles.tabItem, { borderBottomColor: activeTab === 'team' ? ACCENT : 'transparent' }]}>
-              <Icon name="user-check" size={14} color={activeTab === 'team' ? ACCENT : colors.textMid} />
-              <Text style={{ fontSize: 13.5, fontWeight: '900', color: activeTab === 'team' ? ACCENT : colors.textMid }}>Team Sales Reports ({teamReports.length})</Text>
+            <TouchableOpacity onPress={() => setActiveTab('team')} style={[styles.tabItem, { borderBottomColor: activeTab === 'team' ? colors.primary : 'transparent' }]}>
+              <Icon name="user-check" size={14} color={activeTab === 'team' ? colors.primary : colors.textMid} />
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: activeTab === 'team' ? colors.primary : colors.textMid }}>Team Sales Reports ({teamReports.length})</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {activeTab === 'my' ? (
-          loading ? <ActivityIndicator size="large" color={ACCENT} style={{ marginVertical: 50 }} /> :
+          loading ? <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 50 }} /> :
           myReports.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
               <Icon name="document-text" size={44} color={colors.textLight} />
               <Text style={{ fontSize: 17, fontWeight: '900', color: colors.text, marginTop: 12 }}>{i18n.t('employee_sales_report.no_sales_reports_submitted_yet','No Sales Reports Submitted Yet')} </Text>
               <Text style={{ fontSize: 13, color: colors.textMid, marginTop: 6, textAlign: 'center' }}>{i18n.t('employee_sales_report.click_below_to_submit_your_daily_bank_wise_credi','Click below to submit your daily bank-wise credit card sales report.')} </Text>
-              <TouchableOpacity style={[styles.createBtn, { backgroundColor: ACCENT, marginTop: 16, paddingHorizontal: 22 }]} onPress={() => setShowCreateModal(true)}>
+              <TouchableOpacity style={[styles.createBtn, { backgroundColor: colors.primary, marginTop: 16, paddingHorizontal: 22 }]} onPress={() => setShowCreateModal(true)}>
                 <Icon name="add" size={14} color="#fff" />
                 <Text style={styles.createBtnText}>{i18n.t('employee_sales_report.submit_first_sales_report','Submit First Sales Report')} </Text>
               </TouchableOpacity>
@@ -359,8 +358,8 @@ export default function EmployeeSalesReportScreen() {
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {['', 'Submitted', 'Reviewed', 'Rejected'].map((s) => (
-                  <TouchableOpacity key={s} style={[styles.filterChip, { borderColor: filterStatus === s ? ACCENT : borderCol, backgroundColor: filterStatus === s ? `${ACCENT}15` : 'transparent' }]} onPress={() => setFilterStatus(s)}>
-                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: filterStatus === s ? ACCENT : colors.textMid }}>{s || 'All Statuses'}</Text>
+                  <TouchableOpacity key={s} style={[styles.filterChip, { borderColor: filterStatus === s ? colors.primary : borderCol, backgroundColor: filterStatus === s ? `${colors.primary}15` : 'transparent' }]} onPress={() => setFilterStatus(s)}>
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: filterStatus === s ? colors.primary : colors.textMid }}>{s || 'All Statuses'}</Text>
                   </TouchableOpacity>
                 ))}
                 <TextInput style={[styles.dateInput, { borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_sales_report.from','From')} placeholderTextColor={colors.textLight} value={filterStartDate} onChangeText={setFilterStartDate} />
@@ -396,8 +395,8 @@ export default function EmployeeSalesReportScreen() {
                     <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         {banksList.map((b: any) => (
-                          <TouchableOpacity key={b.id} style={[styles.bankOpt, { borderColor: row.bank_id === String(b.id) ? ACCENT : borderCol, backgroundColor: row.bank_id === String(b.id) ? `${ACCENT}15` : bgSecondary }]} onPress={() => handleBankRowChange(i, 'bank_id', String(b.id))}>
-                            <Text style={{ fontSize: 10.5, fontWeight: '700', color: row.bank_id === String(b.id) ? ACCENT : colors.textMid }}>{b.name}</Text>
+                          <TouchableOpacity key={b.id} style={[styles.bankOpt, { borderColor: row.bank_id === String(b.id) ? colors.primary : borderCol, backgroundColor: row.bank_id === String(b.id) ? `${colors.primary}15` : bgSecondary }]} onPress={() => handleBankRowChange(i, 'bank_id', String(b.id))}>
+                            <Text style={{ fontSize: 10.5, fontWeight: '700', color: row.bank_id === String(b.id) ? colors.primary : colors.textMid }}>{b.name}</Text>
                           </TouchableOpacity>
                         ))}
                       </View>
@@ -410,8 +409,8 @@ export default function EmployeeSalesReportScreen() {
                 </View>
               ))}
               <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, marginBottom: 12 }} onPress={() => setBankRows([...bankRows, { bank_id: '', bank_name: '', cards_sold: '' }])}>
-                <Icon name="add" size={14} color={ACCENT} />
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_sales_report.add_bank_row','Add Bank Row')} </Text>
+                <Icon name="add" size={14} color={colors.primary} />
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_sales_report.add_bank_row','Add Bank Row')} </Text>
               </TouchableOpacity>
 
               <Text style={[styles.fieldLabel, { color: colors.textMid }]}>{i18n.t('employee_sales_report.photo_proof_optional','PHOTO PROOF (Optional)')} </Text>
@@ -429,7 +428,7 @@ export default function EmployeeSalesReportScreen() {
               <Text style={[styles.fieldLabel, { color: colors.textMid, marginTop: 12 }]}>{i18n.t('employee_sales_report.remark_optional','REMARK (Optional)')} </Text>
               <TextInput style={[styles.input, styles.textArea, { backgroundColor: bgSecondary, borderColor: borderCol, color: colors.text }]} placeholder={i18n.t('employee_sales_report.any_remarks','Any remarks...')} placeholderTextColor={colors.textLight} multiline value={remark} onChangeText={setRemark} />
             </ScrollView>
-            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: ACCENT, opacity: submitting ? 0.6 : 1 }]} onPress={handleSubmitReport} disabled={submitting}>
+            <TouchableOpacity style={[styles.submitBtn, { backgroundColor: colors.primary, opacity: submitting ? 0.6 : 1 }]} onPress={handleSubmitReport} disabled={submitting}>
               {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontSize: 14, fontWeight: '900' }}>{i18n.t('employee_sales_report.submit_sales_report','Submit Sales Report')} </Text>}
             </TouchableOpacity>
           </View>
@@ -448,8 +447,8 @@ export default function EmployeeSalesReportScreen() {
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                   {['Submitted', 'Reviewed', 'Rejected'].map((s) => (
-                    <TouchableOpacity key={s} style={[styles.filterChip, { borderColor: reviewStatus === s ? ACCENT : borderCol, backgroundColor: reviewStatus === s ? `${ACCENT}15` : 'transparent' }]} onPress={() => setReviewStatus(s)}>
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: reviewStatus === s ? ACCENT : colors.textMid }}>{s}</Text>
+                    <TouchableOpacity key={s} style={[styles.filterChip, { borderColor: reviewStatus === s ? colors.primary : borderCol, backgroundColor: reviewStatus === s ? `${colors.primary}15` : 'transparent' }]} onPress={() => setReviewStatus(s)}>
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: reviewStatus === s ? colors.primary : colors.textMid }}>{s}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -458,7 +457,7 @@ export default function EmployeeSalesReportScreen() {
                   <TouchableOpacity style={[styles.filterChip, { borderColor: borderCol }]} onPress={() => setSelectedReport(null)}>
                     <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.textMid }}>{i18n.t('employee_sales_report.cancel','Cancel')} </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[styles.submitBtn, { backgroundColor: ACCENT, paddingHorizontal: 24, opacity: reviewing ? 0.6 : 1 }]} onPress={handleReviewSubmit} disabled={reviewing}>
+                  <TouchableOpacity style={[styles.submitBtn, { backgroundColor: colors.primary, paddingHorizontal: 24, opacity: reviewing ? 0.6 : 1 }]} onPress={handleReviewSubmit} disabled={reviewing}>
                     {reviewing ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontSize: 13, fontWeight: '900' }}>{i18n.t('employee_sales_report.submit_review','Submit Review')} </Text>}
                   </TouchableOpacity>
                 </View>

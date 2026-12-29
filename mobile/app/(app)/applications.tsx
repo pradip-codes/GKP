@@ -20,6 +20,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
+import EmployeeApplicationsView from '../../components/EmployeeApplicationsView';
+import { isOperatorDesignation } from '../../components/PanelChrome';
 import { useAuth } from '../../contexts/AuthContext';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
@@ -91,6 +93,13 @@ const fmtDate = (d: any) => {
 const appKey = (a: any) => String(a.id || a._id || a.app_number || a.application_no || '');
 
 export default function ApplicationsScreen() {
+  const { userRole, userDesignation } = useAuth();
+  // Operators work on a queue of other people's applications, so they keep the full page
+  const isOwnList = String(userRole || '').toUpperCase() === 'EMPLOYEE' && !isOperatorDesignation(userDesignation || '', 'EMPLOYEE');
+  return isOwnList ? <EmployeeApplicationsView /> : <StaffApplicationsScreen />;
+}
+
+function StaffApplicationsScreen() {
   const { isDark } = useTheme();
   const C = isDark ? darkColors : colors;
   const { user } = useAuth();

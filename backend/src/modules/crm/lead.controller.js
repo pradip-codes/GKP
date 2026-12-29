@@ -1,6 +1,6 @@
 const { query, getClient } = require('../../config/database');
 const { success, created, error, notFound, forbidden, paginate } = require('../../utils/response/response');
-const { getPaginationParams, isEmployeeOrStaffUser } = require('../../utils/helpers/helpers');
+const { getPaginationParams, isEmployeeOrStaffUser, isOperationsStaff } = require('../../utils/helpers/helpers');
 const logger = require('../../config/logger');
 const { sendLeadApplicationCreatedEmail } = require('../../services/email/email.service');
 const { calculatePartnerCommission, ensureApplicationCommission } = require('../partner/commission.service.js');
@@ -21,6 +21,66 @@ const isUuid = (str) => typeof str === 'string' && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{
  * Enterprise Lead Orchestration Controller
  */
 
+/**
+ * The leads (alias l) a user may see, as a condition whose parameters start at $idx; null means all leads.
+ * Partners: their own and their team's. Admin, HR and operator accounts: all. Everyone else: their own.
+ */
+const leadScope = async (user, idx) => {
+  if (['PARTNER', 'TEAM_MEMBER'].includes(String(user?.role || '').toUpperCase())) {
+    const { rows: [partner] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [user.id]);
+    const partnerParam = `$${idx}::uuid`;
+    const userParam = `$${idx + 1}::uuid`;
+    return {
+      sql: `(
+        l.partner_id IN (
+          SELECT ${partnerParam}
+          UNION SELECT ${userParam}
+          UNION SELECT id FROM partner_profiles WHERE parent_partner_id = ${partnerParam} OR referred_by_id = ${partnerParam} OR parent_partner_id = ${userParam} OR referred_by_id = ${userParam}
+          UNION SELECT child_partner_id FROM partner_team_relationships WHERE parent_partner_id = ${partnerParam} OR sponsor_id = ${partnerParam} OR parent_partner_id = ${userParam} OR sponsor_id = ${userParam}
+          UNION SELECT id FROM partner_profiles WHERE user_id = ${userParam}
+        )
+        OR l.created_by = ${userParam}
+        OR l.created_by IN (
+          SELECT user_id FROM partner_profiles WHERE parent_partner_id = ${partnerParam} OR referred_by_id = ${partnerParam}
+          UNION SELECT u.id FROM users u WHERE u.created_by = ${userParam}
+        )
+      )`,
+      values: [partner ? partner.id : null, user.id]
+    };
+  }
+  if (isOperationsStaff(user)) return null;
+
+  // Created by them, on their own partner profile, assigned to them, or behind their own application
+  const userParam = `$${idx}::uuid`;
+  return {
+    sql: `(
+      l.created_by = ${userParam}
+      OR l.partner_id IN (SELECT id FROM partner_profiles WHERE user_id = ${userParam})
+      OR l.id IN (SELECT lead_id FROM lead_assignments WHERE assigned_to = ${userParam})
+      OR l.id IN (
+        SELECT lead_id FROM applications
+        WHERE submitted_by = ${userParam}
+           OR employee_id IN (SELECT id FROM employees WHERE user_id = ${userParam})
+      )
+    )`,
+    values: [user.id]
+  };
+};
+
+/** Routes with a lead :id: only leads the user can see in GET /leads. Others answer 404, like a missing lead. */
+const requireLeadAccess = async (req, res, next) => {
+  try {
+    const scope = await leadScope(req.user, 2);
+    if (!scope) return next();
+    if (!isUuid(req.params.id)) return notFound(res, 'Lead not found');
+    const { rows } = await query(`SELECT 1 FROM leads l WHERE l.id = $1::uuid AND ${scope.sql}`, [req.params.id, ...scope.values]);
+    if (rows.length === 0) return notFound(res, 'Lead not found');
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+};
+
 // GET /leads — List leads with search, filters, and priority/SLA badges
 const listLeads = async (req, res, next) => {
   try {
@@ -31,25 +91,11 @@ const listLeads = async (req, res, next) => {
     const values = [];
     let idx = 1;
 
-    if (['PARTNER', 'TEAM_MEMBER'].includes(req.user?.role)) {
-      const { rows: [partner] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-      const partnerId = partner ? partner.id : null;
-      whereClause += ` AND (
-        l.partner_id IN (
-          SELECT $${idx}::uuid
-          UNION SELECT $${idx + 1}::uuid
-          UNION SELECT id FROM partner_profiles WHERE parent_partner_id = $${idx}::uuid OR referred_by_id = $${idx}::uuid OR parent_partner_id = $${idx + 1}::uuid OR referred_by_id = $${idx + 1}::uuid
-          UNION SELECT child_partner_id FROM partner_team_relationships WHERE parent_partner_id = $${idx}::uuid OR sponsor_id = $${idx}::uuid OR parent_partner_id = $${idx + 1}::uuid OR sponsor_id = $${idx + 1}::uuid
-          UNION SELECT id FROM partner_profiles WHERE user_id = $${idx + 1}::uuid
-        )
-        OR l.created_by = $${idx + 1}::uuid
-        OR l.created_by IN (
-          SELECT user_id FROM partner_profiles WHERE parent_partner_id = $${idx}::uuid OR referred_by_id = $${idx}::uuid
-          UNION SELECT u.id FROM users u WHERE u.created_by = $${idx + 1}::uuid
-        )
-      )`;
-      values.push(partnerId, req.user.id);
-      idx += 2;
+    const scope = await leadScope(req.user, idx);
+    if (scope) {
+      whereClause += ` AND ${scope.sql}`;
+      values.push(...scope.values);
+      idx += scope.values.length;
     }
 
     const isSuperAdminLeads = ['SUPER_ADMIN', 'ADMIN'].includes(req.user?.role) &&
@@ -1401,6 +1447,7 @@ const convertLeadToApplication = async (req, res, next) => {
 };
 
 module.exports = {
+  requireLeadAccess,
   listLeads,
   get360LeadDetails,
   createLead,

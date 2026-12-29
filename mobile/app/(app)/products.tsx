@@ -15,12 +15,17 @@ import {
   ScrollView,
   Dimensions,
   Keyboard,
+  BackHandler,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { ProductGroupGrid } from '../../components/ProductGroupGrid';
+import { ProductApplyForm } from '../../components/ProductApplyForm';
+import { CompareBar, CompareItem, CompareSheet } from '../../components/ProductCompare';
+import { GROUP_PAGES, companyKey, groupByCompany, isOfType, typeName } from '../../utils/productGroups';
 import {
   fetchProductsList,
   fetchEmployeeProducts,
@@ -37,15 +42,34 @@ import { getDisplayPayoutValue } from '../../utils/employeeIncentive';
 const CATEGORY_GROUPS: Record<string, string> = {
   credit_card: 'credit_card',
   card: 'credit_card',
+  co_branded_card: 'credit_card',
+  fd_card: 'credit_card',
   loan_on_credit_card: 'loan_on_credit_card',
   loc_eoc: 'loan_on_credit_card',
   loc: 'loan_on_credit_card',
-  eoc: 'loan_on_credit_card',
+  card_on_loan: 'loan_on_credit_card',
+  eoc: 'smart_emi',
   smart_emi: 'smart_emi',
   loans: 'loans',
   personal_loan: 'loans',
   loan: 'loans',
+  home_loan: 'loans',
+  business_loan: 'loans',
+  instant_loan: 'loans',
+  used_car_loan: 'loans',
+  education_loan: 'loans',
+  gold_loan: 'loans',
+  lac: 'loans',
+  loan_against_property: 'loans',
+  car_loan: 'loans',
+  vehicle_loan: 'loans',
   insurance: 'insurance',
+  health_insurance: 'insurance',
+  life_insurance: 'insurance',
+  general_insurance: 'insurance',
+  term_insurance: 'insurance',
+  motor_insurance: 'insurance',
+  car_insurance: 'insurance',
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -62,6 +86,14 @@ const categoryGroupOf = (cat?: string) => {
   return CATEGORY_GROUPS[c] || c || 'all';
 };
 
+const rawCategory = (p: any) => String(p.category || p.product_category || '').toLowerCase().trim();
+
+// EOC products share the loc_eoc category; only their sub_category marks them as Smart EMI
+const productGroupOf = (p: any) => {
+  const isEoc = /^eoc$|smart.*emi/i.test(String(p.sub_category || '').trim());
+  return rawCategory(p) === 'loc_eoc' && isEoc ? 'smart_emi' : categoryGroupOf(rawCategory(p));
+};
+
 const categoryLabel = (group: string) =>
   CATEGORY_LABELS[group] ||
   group.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
@@ -73,7 +105,7 @@ const getPayout = (p: any) =>
 const getImage = (p: any) =>
   resolveMediaUrl(p.image_url || p.logo || p.image || p.bank_logo || p.card_image);
 
-const getFeatures = (p: any): string[] => {
+const getFeatures = (p: any, max = 3): string[] => {
   const raw =
     (Array.isArray(p.features) && p.features) ||
     (Array.isArray(p.features_list) && p.features_list) ||
@@ -85,19 +117,20 @@ const getFeatures = (p: any): string[] => {
     return raw
       .map((f: any) => (typeof f === 'string' ? f : f?.title || f?.label || f?.description || ''))
       .filter(Boolean)
-      .slice(0, 3);
+      .slice(0, max);
   }
   const desc = String(p.description || '');
   if (desc.includes('•')) {
-    return desc.split('•').map((s) => s.trim()).filter(Boolean).slice(0, 3);
+    return desc.split('•').map((s) => s.trim()).filter(Boolean).slice(0, max);
   }
   return desc ? [desc] : [];
 };
 
-export default function ProductsScreen() {
+/** Also rendered by the employee Credit Cards, Loans and Insurance pages, each with its own first category. */
+export default function ProductsScreen({ defaultCategory }: { defaultCategory?: string }) {
   useTranslation(); // subscribe to language changes
   const router = useRouter();
-  const { category } = useLocalSearchParams<{ category?: string }>();
+  const { category, company, type, tab } = useLocalSearchParams<{ category?: string; company?: string; type?: string; tab?: string }>();
   const { user } = useAuth();
   const { colors, isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -109,21 +142,44 @@ export default function ProductsScreen() {
 
   // Website-style filters
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<string>(() => categoryGroupOf(category));
+  // The route decides the category, so every link here (View All, cards, bottom bar) opens the right list
+  const activeCategory = categoryGroupOf(category || defaultCategory);
+  const setActiveCategory = (group: string) => router.setParams({ category: group, company: undefined, type: undefined });
   const [activeBank, setActiveBank] = useState<string>('All Banks');
   const [sortBy, setSortBy] = useState<'featured' | 'payout' | 'name'>('featured');
+
+  // Cards, loans and insurance start with tiles; the route holds the company or product type that was opened
+  const groupPage = GROUP_PAGES[activeCategory];
+  const openGroup = groupPage ? company || type : undefined;
+  const showTiles = !!groupPage && !openGroup;
+  const openGroupList = (kind: 'company' | 'type', key: string) => {
+    setSearch('');
+    setActiveBank('All Banks');
+    router.setParams({ company: undefined, type: undefined, [kind]: key });
+  };
+  const closeGroupList = useCallback(() => {
+    setSearch('');
+    setActiveBank('All Banks');
+    router.setParams({ company: undefined, type: undefined });
+  }, [router]);
+
+  // Android back returns to the tiles first
+  useFocusEffect(useCallback(() => {
+    if (!openGroup) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { closeGroupList(); return true; });
+    return () => sub.remove();
+  }, [openGroup, closeGroupList]));
 
   // Compare (up to 2) + benefits modal state
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
   const [benefitsProduct, setBenefitsProduct] = useState<any | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [applyProduct, setApplyProduct] = useState<any | null>(null);
 
-  const isEmployee = user?.role === 'TEAM_MEMBER' || user?.role === 'EMPLOYEE';
-  const isPartnerPanel = user?.role === 'PARTNER' || user?.role === 'TEAM_MEMBER';
+  const isEmployee = user?.role === 'EMPLOYEE';
   // Employees see a flat ₹200 incentive on credit card / co-brand card products (website parity)
-  const isEmployeeView = user?.role === 'EMPLOYEE';
-  const payoutOf = useCallback((p: any) => getDisplayPayoutValue(p, isEmployeeView, getPayout(p)), [isEmployeeView]);
+  const payoutOf = useCallback((p: any) => getDisplayPayoutValue(p, isEmployee, getPayout(p)), [isEmployee]);
 
   const loadProducts = useCallback(async (isRefresh = false) => {
     try {
@@ -132,11 +188,18 @@ export default function ProductsScreen() {
       setError(null);
 
       // Fetch the full catalog once — filtering is client-side like the website
-      const res = isEmployee
-        ? await fetchEmployeeProducts()
-        : await fetchProductsList({ is_active: 'true', limit: 1000 });
-      const list = Array.isArray(res) ? res : res?.data || res?.products || [];
-      setProducts(Array.isArray(list) ? list : []);
+      // The full list has the bank links and policy options the apply form needs; for an employee the server
+      // already puts their own incentive in it. The employee list only adds the personal referral links.
+      const [res, own] = await Promise.all([
+        fetchProductsList({ is_active: 'true', limit: 1000 }),
+        isEmployee ? fetchEmployeeProducts().catch(() => null) : null,
+      ]);
+      const raw = Array.isArray(res) ? res : res?.data || res?.products || [];
+      const list: any[] = Array.isArray(raw) ? raw : [];
+      const links = new Map<string, string>(
+        (Array.isArray(own?.data) ? own.data : []).map((p: any) => [String(p.product_id), p.referral_url])
+      );
+      setProducts(links.size ? list.map((p) => ({ ...p, referral_url: links.get(String(p.id)) || p.referral_url })) : list);
     } catch (err: any) {
       setError(err?.message || 'Failed to load products list');
     } finally {
@@ -149,15 +212,10 @@ export default function ProductsScreen() {
     loadProducts();
   }, [loadProducts]);
 
-  // Re-apply deep-linked category when params change
-  useEffect(() => {
-    if (category) setActiveCategory(categoryGroupOf(category));
-  }, [category]);
-
   // Unique category chips present in the catalog
   const categoryChips = useMemo(() => {
     const groups = new Set<string>();
-    products.forEach((p) => groups.add(categoryGroupOf(p.category || p.product_category)));
+    products.forEach((p) => groups.add(productGroupOf(p)));
     // Always include the deep-linked group even if catalog is still loading
     if (activeCategory !== 'all') groups.add(activeCategory);
     const ordered = ['credit_card', 'loan_on_credit_card', 'smart_emi', 'loans', 'insurance'];
@@ -178,8 +236,10 @@ export default function ProductsScreen() {
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     let list = products.filter((p) => {
-      if (activeCategory !== 'all' && categoryGroupOf(p.category || p.product_category) !== activeCategory) return false;
-      if (activeBank !== 'All Banks') {
+      if (activeCategory !== 'all' && productGroupOf(p) !== activeCategory) return false;
+      if (groupPage && company && companyKey(activeCategory, p) !== company) return false;
+      if (groupPage && !company && type && !isOfType(activeCategory, p, type)) return false;
+      if (!showTiles && activeBank !== 'All Banks') {
         const b = String(getBank(p)).toLowerCase();
         const sel = activeBank.toLowerCase();
         if (!(b === sel || b.includes(sel) || sel.includes(b))) return false;
@@ -197,7 +257,7 @@ export default function ProductsScreen() {
       list = [...list].sort((a, b) => getName(a).localeCompare(getName(b)));
     }
     return list;
-  }, [products, search, activeCategory, activeBank, sortBy, payoutOf]);
+  }, [products, search, activeCategory, activeBank, sortBy, payoutOf, groupPage, showTiles, company, type]);
 
   const handleShareProduct = async (item: any) => {
     try {
@@ -206,7 +266,11 @@ export default function ProductsScreen() {
         const genRes = await generatePartnerShareLink(item.id || item.product_id);
         if (genRes?.success && genRes.shareUrl) shareUrl = genRes.shareUrl;
       }
-      if (!shareUrl) shareUrl = `https://gharkapaisa.in/apply/${item.id || item.product_id}`;
+      if (!shareUrl) {
+        // Without the employee code the customer's application would not be credited to anyone
+        const code = isEmployee ? (user as any)?.employee_id || (user as any)?.emp_code : '';
+        shareUrl = `https://gharkapaisa.in/apply/${item.id || item.product_id}${code ? `?emp=${encodeURIComponent(code)}` : ''}`;
+      }
       await Share.share({
         title: getName(item),
         message: `Apply for ${getName(item)} on GharKaPaisa: ${shareUrl}`,
@@ -219,19 +283,21 @@ export default function ProductsScreen() {
 
   const toggleCompare = (item: any) => {
     const id = String(item.id || item.product_id);
-    setCompareIds((prev) => {
-      if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= 2) {
-        Alert.alert(i18n.t('app_app_products.alert_compare','Compare'), i18n.t('app_app_products.alertmsg_you_can_select_up_to_2_product','You can select up to 2 products to compare.'));
-        return prev;
-      }
-      return [...prev, id];
-    });
+    if (compareItems.length === 2 && !compareIds.includes(id)) {
+      Alert.alert(`2 ${compareNoun}s already selected`, `Compare ${getName(item)} in place of ${compareItems[1].name}?`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Replace', onPress: () => setCompareIds([compareItems[0].id, id]) },
+      ]);
+      return;
+    }
+    setCompareIds(compareIds.includes(id) ? compareIds.filter((x) => x !== id) : [...compareItems.map((x) => x.id), id]);
   };
 
   const handleApply = (item: any) => {
-    const pId = item.id || item.product_id;
-    router.push(`/add-lead?product_id=${pId}` as any);
+    const id = item.id || item.product_id;
+    // Admin and operator accounts keep their own lead form
+    if (!isEmployee) router.push(`/add-lead?product_id=${id}` as any);
+    else setApplyProduct({ ...item, id, name: getName(item) });
   };
 
   const renderProductCard = ({ item }: { item: any }) => {
@@ -287,7 +353,7 @@ export default function ProductsScreen() {
             {isEmployee ? 'INCENTIVES' : 'PARTNER PAYOUT'}
           </Text>
           <Text style={[styles.payoutValue, { color: '#059669' }]}>
-            ₹{payout.toLocaleString('en-IN')}
+            {payout > 0 || !isEmployee ? `₹${payout.toLocaleString('en-IN')}` : 'Not announced yet'}
           </Text>
         </View>
 
@@ -310,10 +376,12 @@ export default function ProductsScreen() {
             ]}
             onPress={() => toggleCompare(item)}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isComparing }}
           >
-            <Icon name="swap-vertical" size={12} color={isComparing ? '#FFFFFF' : colors.primary} />
+            <Icon name={isComparing ? 'check' : 'swap-vertical'} size={12} color={isComparing ? '#FFFFFF' : colors.primary} />
             <Text style={[styles.actionBtnText, { color: isComparing ? '#FFFFFF' : colors.primary }]} numberOfLines={1}>
-              {i18n.t('products.compare','Compare')}
+              {isComparing ? i18n.t('products.selected','Selected') : i18n.t('products.compare','Compare')}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -337,24 +405,53 @@ export default function ProductsScreen() {
     );
   };
 
-  const compareProducts = products.filter((p) =>
-    compareIds.includes(String(p.id || p.product_id))
-  );
+  const groupProducts = useMemo(() => products.filter((p) => productGroupOf(p) === activeCategory), [products, activeCategory]);
+  const groupTitle = company
+    ? groupByCompany(activeCategory, groupProducts).find((t) => t.key === company)?.name || groupPage?.title
+    : typeName(activeCategory, type || '') || groupPage?.title;
+
+  // In the order they were chosen
+  const compareProducts = compareIds.map((id) => products.find((p) => String(p.id || p.product_id) === id)).filter(Boolean);
+  const compareNoun = compareProducts.length > 0 && compareProducts.every((p) => productGroupOf(p) === 'credit_card') ? 'card' : 'product';
+  const minIncome = (p: any) => (Number(p.min_income) > 0 ? `₹${Number(p.min_income).toLocaleString('en-IN')}` : '');
+  const compareItems: CompareItem[] = compareProducts.map((p) => ({
+    id: String(p.id || p.product_id),
+    name: getName(p),
+    bank: getBank(p),
+    image: getImage(p),
+    rows: [
+      { label: isEmployee ? 'Incentive' : 'Your payout', value: payoutOf(p) > 0 || !isEmployee ? `₹${payoutOf(p).toLocaleString('en-IN')}` : 'Not announced yet', strong: true },
+      { label: 'Joining fee', value: String(p.joining_fee || '') },
+      { label: 'Annual fee', value: String(p.annual_fee || '') },
+      { label: 'Interest rate', value: compareNoun === 'card' ? '' : String(p.interest_rate || '') },
+      { label: 'Lounge access', value: String(p.lounge_access || '') },
+      { label: 'Fuel surcharge', value: String(p.fuel_surcharge || '') },
+      { label: 'Minimum income', value: minIncome(p) },
+    ],
+    features: getFeatures(p, 6),
+  }));
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      {/* Header */}
+      {/* Header: the company boxes start straight at the search box */}
+      {!showTiles && (
       <View style={[styles.header, { borderBottomColor: colors.border, backgroundColor: isDark ? colors.card : '#FFFFFF' }]}>
+        {!!openGroup && (
+          <TouchableOpacity onPress={closeGroupList} hitSlop={8} style={{ padding: 6, marginRight: 8 }} accessibilityRole="button" accessibilityLabel={`Back to ${groupPage?.title}`}>
+            <Icon name="chevron-left" size={22} color={colors.text} />
+          </TouchableOpacity>
+        )}
         <View style={{ flex: 1, paddingRight: 8 }}>
           <Text style={[styles.title, { color: colors.text }]}>
-            {activeCategory !== 'all' ? `${categoryLabel(activeCategory)} Products` : 'Products Catalog'}
+            {openGroup ? groupTitle : activeCategory !== 'all' ? `${categoryLabel(activeCategory)} Products` : 'Products Catalog'}
           </Text>
           <Text style={[styles.subtitle, { color: colors.textLight }]}>
-            {filteredProducts.length} products • Share links & punch leads
+            {`${filteredProducts.length} products • Share links & punch leads`}
           </Text>
         </View>
-        {!isPartnerPanel && <ThemeToggle size="sm" />}
+        <ThemeToggle size="sm" />
       </View>
+      )}
 
       {/* Search + Filter */}
       <View style={styles.searchWrap}>
@@ -376,6 +473,7 @@ export default function ProductsScreen() {
               </TouchableOpacity>
             )}
           </View>
+          {!showTiles && (
           <TouchableOpacity
             style={[
               styles.filterBtn,
@@ -390,6 +488,7 @@ export default function ProductsScreen() {
           >
             <Icon name="options" size={17} color={(activeBank !== 'All Banks' || sortBy !== 'featured') ? '#FFFFFF' : colors.text} />
           </TouchableOpacity>
+          )}
         </View>
       </View>
 
@@ -435,7 +534,16 @@ export default function ProductsScreen() {
         </View>
       ) : (
         <FlatList
-          data={filteredProducts}
+          // On the tiles page, products are listed only while searching
+          data={showTiles && !search.trim() ? [] : filteredProducts}
+          ListHeaderComponent={showTiles ? (
+            <View>
+              <ProductGroupGrid key={`${activeCategory}-${tab || ''}`} initialKind={tab === 'cobrand' ? 'type' : 'company'} group={activeCategory} products={groupProducts} search={search} onOpen={openGroupList} />
+              {!!search.trim() && filteredProducts.length > 0 && (
+                <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text, marginBottom: 10 }}>Matching Products ({filteredProducts.length})</Text>
+              )}
+            </View>
+          ) : undefined}
           keyExtractor={(item, index) => String(item.id || item.product_id || index)}
           renderItem={renderProductCard}
           contentContainerStyle={styles.listContent}
@@ -443,7 +551,7 @@ export default function ProductsScreen() {
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => loadProducts(true)} colors={[colors.primary]} />
           }
-          ListEmptyComponent={
+          ListEmptyComponent={showTiles ? undefined : (
             <View style={styles.emptyBox}>
               <Icon name="search" size={30} color={colors.textLight} />
               <Text style={[styles.emptyTitle, { color: colors.text }]}>{i18n.t('products.no_products_found','No products found')} </Text>
@@ -460,146 +568,32 @@ export default function ProductsScreen() {
                 <Text style={[styles.clearFiltersText, { color: colors.primary }]}>{i18n.t('products.clear_all_filters','Clear all filters')} </Text>
               </TouchableOpacity>
             </View>
-          }
-          ListFooterComponent={compareIds.length > 0 ? (
-            <View style={[styles.compareBarWrap, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.compareBarTop}>
-                <Text style={[styles.compareBarTitle, { color: colors.textLight }]}>
-                  {i18n.t('products.comparing','Comparing')} ({compareIds.length}/2)
-                </Text>
-                <TouchableOpacity onPress={() => setCompareIds([])} hitSlop={8}>
-                  <Icon name="x" size={16} color={colors.textLight} />
-                </TouchableOpacity>
-              </View>
-              <View style={styles.compareBarNames}>
-                {compareIds.map((id) => {
-                  const p = products.find((x) => String(x.id || x.product_id) === id);
-                  return (
-                    <View key={id} style={[styles.compareChip, { backgroundColor: colors.primary + '12', borderColor: colors.primary }]}>
-                      <Text style={[styles.compareChipText, { color: colors.primary }]} numberOfLines={1}>
-                        {p ? getName(p) : id}
-                      </Text>
-                    </View>
-                  );
-                })}
-                {compareIds.length < 2 && (
-                  <Text style={[styles.compareHint, { color: colors.textLight }]}>
-                    {i18n.t('products.select_one_more','Select 1 more to compare')}
-                  </Text>
-                )}
-              </View>
-              <TouchableOpacity
-                style={[styles.compareBar, { backgroundColor: compareIds.length === 2 ? colors.primary : colors.primary + '55' }]}
-                onPress={() => compareIds.length === 2 && setCompareOpen(true)}
-                activeOpacity={0.9}
-                disabled={compareIds.length !== 2}
-              >
-                <Icon name="swap-vertical" size={16} color="#FFFFFF" />
-                <Text style={styles.compareBarText}>
-                  {compareIds.length === 2
-                    ? i18n.t('products.compare_2_products', 'Compare 2 Products')
-                    : `${compareIds.length}/2 ${i18n.t('products.selected','selected')}`}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : undefined}
+          )}
         />
       )}
 
-      {/* Compare modal */}
-      <Modal visible={compareOpen} transparent animationType="slide" onRequestClose={() => setCompareOpen(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: isDark ? colors.card : '#FFFFFF' }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('products.compare_products','Compare Products')} </Text>
-              <TouchableOpacity onPress={() => setCompareOpen(false)}>
-                <Icon name="x" size={20} color={colors.textLight} />
-              </TouchableOpacity>
-            </View>
-            {/* Selected products with remove buttons */}
-            <View style={styles.compareSelRow}>
-              {compareProducts.map((p) => {
-                const id = String(p.id || p.product_id);
-                return (
-                  <View key={id} style={[styles.compareSelChip, { backgroundColor: colors.primary + '12', borderColor: colors.primary }]}>
-                    <Text style={[styles.compareSelChipText, { color: colors.primary }]} numberOfLines={1}>
-                      {getName(p)}
-                    </Text>
-                    <TouchableOpacity onPress={() => setCompareIds((prev) => prev.filter((x) => x !== id))} hitSlop={6}>
-                      <Icon name="x" size={12} color={colors.primary} />
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View>
-                <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.product','Product')} </Text>
-                  {compareProducts.map((p) => (
-                    <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]} numberOfLines={2}>
-                      {getName(p)}
-                    </Text>
-                  ))}
-                </View>
-                <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.bank','Bank')} </Text>
-                  {compareProducts.map((p) => (
-                    <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]}>
-                      {getBank(p)}
-                    </Text>
-                  ))}
-                </View>
-                <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.category','Category')} </Text>
-                  {compareProducts.map((p) => (
-                    <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]}>
-                      {categoryLabel(categoryGroupOf(p.category || p.product_category))}
-                    </Text>
-                  ))}
-                </View>
-                <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.payout','Payout')} </Text>
-                  {compareProducts.map((p) => (
-                    <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: '#059669' }]}>
-                      ₹{payoutOf(p).toLocaleString('en-IN')}
-                    </Text>
-                  ))}
-                </View>
-                <View style={styles.compareRow}>
-                  <Text style={[styles.compareCellLabel, { color: colors.textLight }]}>{i18n.t('products.top_feature','Top Feature')} </Text>
-                  {compareProducts.map((p) => (
-                    <Text key={String(p.id)} style={[styles.compareCell, styles.compareCellValue, { color: colors.text }]} numberOfLines={2}>
-                      {getFeatures(p)[0] || '—'}
-                    </Text>
-                  ))}
-                </View>
-              </View>
-            </ScrollView>
-            <View style={styles.modalActions}>
-              {compareProducts.map((p) => (
-                <TouchableOpacity
-                  key={String(p.id)}
-                  style={[styles.modalApplyBtn, { backgroundColor: colors.primary }]}
-                  onPress={() => {
-                    setCompareOpen(false);
-                    handleApply(p);
-                  }}
-                >
-                  <Text style={styles.modalApplyText}>Apply: {getName(p).slice(0, 18)}{getName(p).length > 18 ? '…' : ''}</Text>
-                </TouchableOpacity>
-              ))}
-              <TouchableOpacity
-                style={[styles.modalClearBtn, { borderColor: colors.border }]}
-                onPress={() => { setCompareIds([]); setCompareOpen(false); }}
-              >
-                <Icon name="x-circle" size={14} color={colors.textLight} />
-                <Text style={[styles.modalClearText, { color: colors.textLight }]}>{i18n.t('products.clear','Clear')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <CompareBar
+        items={compareItems}
+        noun={compareNoun}
+        onRemove={(id) => setCompareIds((prev) => prev.filter((x) => x !== id))}
+        onClear={() => setCompareIds([])}
+        onCompare={() => { Keyboard.dismiss(); setCompareOpen(true); }}
+      />
+
+      <ProductApplyForm product={applyProduct} image={applyProduct ? getImage(applyProduct) : null} payout={applyProduct ? payoutOf(applyProduct) : 0} incentive={isEmployee} onClose={() => setApplyProduct(null)} />
+
+      <CompareSheet
+        visible={compareOpen}
+        items={compareItems}
+        noun={compareNoun}
+        onClose={() => setCompareOpen(false)}
+        onClear={() => { setCompareIds([]); setCompareOpen(false); }}
+        onApply={(id) => {
+          setCompareOpen(false);
+          const p = compareProducts.find((x) => String(x.id || x.product_id) === id);
+          if (p) handleApply(p);
+        }}
+      />
 
       {/* Filter popup */}
       <Modal visible={filterOpen} transparent animationType="slide" onRequestClose={() => setFilterOpen(false)}>
@@ -862,50 +856,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   emptyTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 12, marginBottom: 4 },
   emptyText: { fontSize: 12.5, color: '#64748B', textAlign: 'center' },
   clearFiltersText: { fontSize: 13, fontWeight: '700', marginTop: 14 },
-  compareBarWrap: {
-    margin: spacing.md,
-    marginTop: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 10,
-    gap: 8,
-  },
-  compareBarTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  compareBarTitle: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
-  compareBarNames: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
-  compareChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1,
-    maxWidth: 200,
-  },
-  compareChipText: { fontSize: 11, fontWeight: '700', flexShrink: 1 },
-  compareHint: { fontSize: 11, fontWeight: '600' },
-  compareBar: {
-    borderRadius: 10,
-    paddingVertical: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  compareBarText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  compareSelRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  compareSelChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    maxWidth: 220,
-  },
-  compareSelChipText: { fontSize: 11.5, fontWeight: '700', flexShrink: 1 },
   modalClearBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -936,17 +886,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginBottom: 14,
   },
   modalTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A', flex: 1, marginRight: 10 },
-  compareRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12, minWidth: 260 },
-  compareCellLabel: {
-    width: 90,
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#94A3B8',
-    textTransform: 'uppercase',
-    paddingTop: 2,
-  },
-  compareCell: { width: 150, fontSize: 12, fontWeight: '600', color: '#1E293B', paddingHorizontal: 6 },
-  compareCellValue: { fontWeight: '700' },
   modalActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   modalApplyBtn: {
     flex: 1,

@@ -33,6 +33,7 @@ import apiClient from '../../services/api';
 import PerformanceSummary from '../../components/PerformanceSummary';
 import ContestAnnouncementModal from '../../components/ContestAnnouncementModal';
 import i18n from '../../i18n';
+import { OfferBanners } from '../../components/OfferBanners';
 import { RechargeTravel } from '../../components/RechargeTravel';
 import { useTranslation } from 'react-i18next';
 
@@ -154,9 +155,8 @@ export default function EmployeeDashboardScreen() {
   const [, setOnboardingChecklist] = useState<OnboardingChecklist | null>(null);
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null);
 
-  // Banner carousel — API banners (/banners?page=offer) with static fallback, like the website
+  // Banner carousel — from /banners?page=offer; OfferBanners has the fallback
   const [apiBanners, setApiBanners] = useState<any[]>([]);
-  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
 
   // Monthly Performance — mirrors website EmployeeDashboardRedesigned
   const now = new Date();
@@ -166,21 +166,8 @@ export default function EmployeeDashboardScreen() {
   const [monthlyApps, setMonthlyApps] = useState<any[]>([]);
   const [monthlyPerfLoading, setMonthlyPerfLoading] = useState(true);
   const [monthlyPerfError, setMonthlyPerfError] = useState(false);
+  const [perfRetry, setPerfRetry] = useState(0);
   const [hrOpen, setHrOpen] = useState(false);
-
-  const STATIC_BANNERS = [
-    { id: 1, title: 'Credit Card Bonus', subtitle: 'Earn up to ₹3,500 per card', color: '#0F766E' },
-    { id: 2, title: 'Loan Contest', subtitle: 'Top performers win rewards', color: '#7C3AED' },
-    { id: 3, title: 'Smart EMI', subtitle: 'Convert spends to EMIs', color: colors.primary },
-  ];
-  const banners = apiBanners.length > 0
-    ? apiBanners.map((b: any, i: number) => ({
-        id: b.id ?? i,
-        title: b.title || b.name || 'Offer',
-        subtitle: b.subtitle || b.description || '',
-        color: b.theme_color || b.color || ['#0F766E', '#7C3AED', colors.primary, '#B45309'][i % 4],
-      }))
-    : STATIC_BANNERS;
 
   const loadDashboardData = async () => {
     try {
@@ -270,23 +257,13 @@ export default function EmployeeDashboardScreen() {
     };
     fetchMonthly();
     return () => { cancelled = true; };
-  }, [performanceMonth]);
+  }, [performanceMonth, perfRetry]);
 
   const onRefresh = async () => {
     setRefreshing(true);
     await reloadUser();
     await loadDashboardData();
   };
-
-  // Auto-scroll banner
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (banners.length > 0) {
-        setCurrentBannerIndex((prev) => (prev + 1) % banners.length);
-      }
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [banners.length]);
 
   const totalApps = profileData?.total_applications ?? applications.length;
 
@@ -317,7 +294,12 @@ export default function EmployeeDashboardScreen() {
   const missingItems = verificationStatus?.missing_items || [];
   const isVideoRejected = verificationStatus?.video_status?.toUpperCase() === 'REJECTED' ||
                           missingItems.some(i => (i.type === 'video' || i.type === 'terms_video') && String(i.status || '').toUpperCase() === 'REJECTED');
-  const needsOnboarding = !isVerified || isVideoRejected;
+  const account = profileData?.employee;
+  const isActivated = String(account?.activation_status || '').toUpperCase() === 'APPROVED' || String(account?.employee_status || '').toUpperCase() === 'ACTIVE';
+  // The status is missing only when its request failed. That says nothing about the employee, so an
+  // activated account still gets its dashboard, and otherwise we ask to retry.
+  const statusUnknown = !verificationStatus;
+  const needsOnboarding = !statusUnknown && (!isVerified || isVideoRejected);
 
   // Monthly performance aggregation — identical logic to the website dashboard
   const monthlyStatusCounts = { approved: 0, pending: 0, rejected: 0 };
@@ -375,7 +357,7 @@ export default function EmployeeDashboardScreen() {
   const maxDailyCount = Math.max(1, ...Object.values(dailyCounts));
 
   const renderPerfTable = (title: string, rows: { label: string; count: number }[]) => (
-    <View key={title} style={[styles.perfTable, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: colors.border }]}>
+    <View key={title} style={[styles.perfTable, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: colors.border }]}>
       <Text style={[styles.perfTableTitle, { color: colors.text }]}>{title}</Text>
       {rows.map((row) => (
         <View key={row.label} style={[styles.perfTableRow, { borderBottomColor: colors.border }]}>
@@ -386,65 +368,21 @@ export default function EmployeeDashboardScreen() {
     </View>
   );
 
-  const renderBannerCarousel = () => {
-    return (
-      <View style={styles.bannerContainer}>
-        <ScrollView
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(e) => {
-            const cardW = Math.max(240, screenWidth - spacing.md * 2);
-            const index = Math.round(e.nativeEvent.contentOffset.x / cardW);
-            setCurrentBannerIndex(index);
-          }}
-          style={styles.bannerScroll}
-        >
-          {banners.map((banner, index) => (
-            <TouchableOpacity
-              key={banner.id}
-              style={[styles.bannerCard, { width: Math.max(240, screenWidth - spacing.md * 2), backgroundColor: banner.color }]}
-              onPress={() => {
-                // Navigate to relevant page based on banner
-                if (banner.title.includes('Credit Card')) {
-                  router.push('/(app)/employee-credit-cards');
-                } else if (banner.title.includes('Loan')) {
-                  router.push('/(app)/employee-loan-on-card');
-                } else if (banner.title.includes('EMI')) {
-                  router.push('/(app)/employee-smart-emi');
-                }
-              }}
-            >
-              <View style={styles.bannerContent}>
-                <Text style={styles.bannerTitle}>{banner.title}</Text>
-                <Text style={styles.bannerSubtitle}>{banner.subtitle}</Text>
-                <View style={styles.bannerAction}>
-                  <Text style={styles.bannerActionText}>{i18n.t('employee_dashboard.explore','Explore →')} </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-        <View style={styles.bannerDots}>
-          {banners.map((_, index) => (
-            <View
-              key={index}
-              style={[
-                styles.bannerDot,
-                index === currentBannerIndex && styles.bannerDotActive,
-              ]}
-            />
-          ))}
-        </View>
-      </View>
-    );
-  };
-
   if (loading && !refreshing) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>{i18n.t('employee_dashboard.loading_personal_performance_workspace','Loading Personal Performance Workspace...')} </Text>
+      </View>
+    );
+  }
+
+  if (statusUnknown && !isActivated) {
+    return (
+      <View style={styles.centerContainer}>
+        <Icon name="alert-circle" size={40} color={colors.textLight} />
+        <Text style={[styles.loadingText, { textAlign: 'center', marginBottom: spacing.md }]}>Could not load your dashboard. Please check your internet connection and try again.</Text>
+        <Button title="Try Again" onPress={() => { setLoading(true); loadDashboardData(); }} />
       </View>
     );
   }
@@ -574,7 +512,7 @@ export default function EmployeeDashboardScreen() {
       </View>
 
       {/* Banner Carousel */}
-      {renderBannerCarousel()}
+      <OfferBanners banners={apiBanners} />
 
       {/* Performance worked out by the server from the bank dumps */}
       <PerformanceSummary />
@@ -610,7 +548,7 @@ export default function EmployeeDashboardScreen() {
         ) : monthlyPerfError ? (
           <View style={styles.perfLoading}>
             <Text style={[styles.perfLoadingText, { color: '#EF4444' }]}>{i18n.t('employee_dashboard.could_not_load_monthly_performance','Could not load monthly performance.')} </Text>
-            <TouchableOpacity onPress={() => setPerformanceMonth((p) => p)}>
+            <TouchableOpacity onPress={() => setPerfRetry((n) => n + 1)}>
               <Text style={{ color: colors.primary, fontWeight: '700', marginTop: 4 }}>{i18n.t('employee_dashboard.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
@@ -801,7 +739,7 @@ export default function EmployeeDashboardScreen() {
             {HR_MODULES.map((mod) => (
               <TouchableOpacity
                 key={mod.id}
-                style={[styles.hrModule, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: colors.border }]}
+                style={[styles.hrModule, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: colors.border }]}
                 onPress={() => router.push(mod.route as any)}
                 activeOpacity={0.7}
               >
@@ -1146,68 +1084,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   onboardingButton: {
     marginTop: spacing.md,
-  },
-  // Banner Carousel Styles
-  bannerContainer: {
-    marginBottom: spacing.md,
-  },
-  bannerScroll: {
-    flexDirection: 'row',
-  },
-  bannerCard: {
-    height: 140,
-    borderRadius: 8,
-    marginHorizontal: spacing.md,
-    padding: spacing.lg,
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  bannerContent: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  bannerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  bannerSubtitle: {
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.9)',
-    marginBottom: spacing.sm,
-  },
-  bannerAction: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  bannerActionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  bannerDots: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: spacing.sm,
-  },
-  bannerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.border,
-    marginHorizontal: 3,
-  },
-  bannerDotActive: {
-    backgroundColor: colors.primary,
-    width: 20,
   },
   // Website-parity dashboard styles
   welcomeRow: {

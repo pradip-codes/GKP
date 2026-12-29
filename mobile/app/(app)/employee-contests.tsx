@@ -22,7 +22,6 @@ import { resolveMediaUrl } from '../../services/messenger.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const ACCENT = '#0F766E';
 const DEFAULT_CONTEST_BANNER = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
 
 interface ContestProgress {
@@ -193,7 +192,7 @@ export default function EmployeeContestsScreen() {
     { id: 'COMPLETED', label: 'Completed Contests', icon: 'checkmark-circle', color: '#10B981' },
   ];
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
+  const cardBg = colors.card;
   const borderCol = colors.border;
 
   const renderContestCard = (contest: Contest) => {
@@ -225,7 +224,7 @@ export default function EmployeeContestsScreen() {
 
         <View style={styles.cardBody}>
           <Text style={[styles.contestTitle, { color: colors.text }]}>{contest.title}</Text>
-          <Text style={[styles.contestDesc, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={3}>
+          <Text style={[styles.contestDesc, { color: colors.textLight }]} numberOfLines={3}>
             {contest.short_description || contest.description}
           </Text>
 
@@ -248,7 +247,7 @@ export default function EmployeeContestsScreen() {
             <View style={{ marginBottom: 14 }}>
               <View style={styles.progressHeader}>
                 <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_contests.your_target_progress','Your Target Progress:')} </Text>
-                <Text style={{ fontSize: 12.5, fontWeight: '700', color: ACCENT }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.primary }}>
                   {progress.current_value} / {progress.target_value} {contest.target_unit || 'Apps'}
                 </Text>
               </View>
@@ -257,13 +256,13 @@ export default function EmployeeContestsScreen() {
                   styles.progressFill,
                   {
                     width: `${Math.min(100, progress.percentage)}%`,
-                    backgroundColor: progress.qualified ? '#10B981' : ACCENT,
+                    backgroundColor: progress.qualified ? '#10B981' : colors.primary,
                   },
                 ]} />
               </View>
               <Text style={{
                 fontSize: 11.5, fontWeight: '600', marginTop: 6,
-                color: progress.qualified ? '#10B981' : (isDark ? '#94A3B8' : '#64748B'),
+                color: progress.qualified ? '#10B981' : colors.textLight,
               }}>
                 {progress.qualified
                   ? '🎉 Target Achieved! Reward Qualified.'
@@ -273,7 +272,7 @@ export default function EmployeeContestsScreen() {
           )}
 
           <TouchableOpacity
-            style={[styles.detailsBtn, { backgroundColor: isDark ? '#334155' : '#F1F5F9' }]}
+            style={[styles.detailsBtn, { backgroundColor: colors.borderLight }]}
             onPress={() => { setDescExpanded(false); setSelectedContest(contest); }}
           >
             <Icon name="information-circle" size={15} color={colors.text} />
@@ -359,11 +358,11 @@ export default function EmployeeContestsScreen() {
             return (
               <TouchableOpacity
                 key={tab.id}
-                style={[styles.tabBtn, isActive && { backgroundColor: ACCENT }]}
+                style={[styles.tabBtn, isActive && { backgroundColor: colors.primary }]}
                 onPress={() => setActiveTab(tab.id)}
               >
                 <Icon name={tab.icon} size={15} color={isActive ? '#fff' : tab.color} />
-                <Text style={[styles.tabBtnText, { color: isActive ? '#fff' : (isDark ? '#94A3B8' : '#64748B') }]}>
+                <Text style={[styles.tabBtnText, { color: isActive ? '#fff' : colors.textLight }]}>
                   {tab.label}
                 </Text>
               </TouchableOpacity>
@@ -374,20 +373,20 @@ export default function EmployeeContestsScreen() {
         {/* Contests grid (single column on mobile like website isMobile) */}
         {loading ? (
           <View style={styles.stateWrap}>
-            <ActivityIndicator size="large" color={ACCENT} />
-            <Text style={{ fontSize: 14, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B', marginTop: 10 }}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textLight, marginTop: 10 }}>
               Loading active contests...
             </Text>
           </View>
         ) : filteredContests.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Icon name="trophy" size={44} color={isDark ? '#94A3B8' : '#64748B'} />
+            <Icon name="trophy" size={44} color={colors.textLight} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{loadError ? 'Unable to load contests' : `No ${activeTab.toLowerCase()} contests found`}</Text>
-            <Text style={[styles.emptySub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+            <Text style={[styles.emptySub, { color: colors.textLight }]}>
               {loadError || 'Check back soon for new contests and reward opportunities.'}
             </Text>
             {loadError && (
-              <TouchableOpacity style={{ marginTop: 10, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 8, backgroundColor: ACCENT }} onPress={() => loadContests(true)}>
+              <TouchableOpacity style={{ marginTop: 10, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 8, backgroundColor: colors.primary }} onPress={() => loadContests(true)}>
                 <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Retry</Text>
               </TouchableOpacity>
             )}
@@ -407,7 +406,7 @@ export default function EmployeeContestsScreen() {
                 <View>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
                     <Text style={{ flex: 1, fontSize: 19, fontWeight: '900', color: colors.text }}>{sel.title}</Text>
-                    <TouchableOpacity style={[styles.modalCloseBtn, { position: 'relative', top: 0, right: 0, backgroundColor: isDark ? '#334155' : '#F1F5F9' }]} onPress={() => setSelectedContest(null)}>
+                    <TouchableOpacity style={[styles.modalCloseBtn, { position: 'relative', top: 0, right: 0, backgroundColor: colors.borderLight }]} onPress={() => setSelectedContest(null)}>
                       <Icon name="close" size={16} color={colors.text} />
                     </TouchableOpacity>
                   </View>
@@ -429,7 +428,7 @@ export default function EmployeeContestsScreen() {
                 </View>
 
                 <View>
-                  <Text style={[styles.modalSectionLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>{i18n.t('employee_contests.contest_description_rules','Contest Description & Rules')} </Text>
+                  <Text style={[styles.modalSectionLabel, { color: colors.textLight }]}>{i18n.t('employee_contests.contest_description_rules','Contest Description & Rules')} </Text>
                   <Text
                     style={{ fontSize: 14, color: colors.text, lineHeight: 22 }}
                     numberOfLines={selDescLong && !descExpanded ? 5 : undefined}
@@ -446,29 +445,29 @@ export default function EmployeeContestsScreen() {
                 </View>
 
                 {/* Details grid */}
-                <View style={[styles.detailsGrid, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: borderCol }]}>
+                <View style={[styles.detailsGrid, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol }]}>
                   <View>
-                    <Text style={[styles.detailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>{i18n.t('employee_contests.target_goal','Target Goal:')} </Text>
+                    <Text style={[styles.detailLabel, { color: colors.textLight }]}>{i18n.t('employee_contests.target_goal','Target Goal:')} </Text>
                     <Text style={[styles.detailValue, { color: colors.text }]}>{sel.target_value} {sel.target_unit || 'Approved Apps'}</Text>
                   </View>
                   <View>
-                    <Text style={[styles.detailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>{i18n.t('employee_contests.reward_prize','Reward Prize:')} </Text>
+                    <Text style={[styles.detailLabel, { color: colors.textLight }]}>{i18n.t('employee_contests.reward_prize','Reward Prize:')} </Text>
                     <Text style={[styles.detailValue, { color: '#10B981' }]}>{rewardLabel(sel)}</Text>
                   </View>
                   <View>
-                    <Text style={[styles.detailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>{i18n.t('employee_contests.department_category','Department / Category:')} </Text>
+                    <Text style={[styles.detailLabel, { color: colors.textLight }]}>{i18n.t('employee_contests.department_category','Department / Category:')} </Text>
                     <Text style={[styles.detailValue, { color: colors.text, fontSize: 13.5 }]}>{sel.department_id || 'All'}</Text>
                   </View>
                   <View>
-                    <Text style={[styles.detailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>{i18n.t('employee_contests.eligible_employees','Eligible Employees:')} </Text>
+                    <Text style={[styles.detailLabel, { color: colors.textLight }]}>{i18n.t('employee_contests.eligible_employees','Eligible Employees:')} </Text>
                     <Text style={[styles.detailValue, { color: colors.text, fontSize: 13.5 }]}>{sel.eligible_employees || 'All'}</Text>
                   </View>
                 </View>
 
                 {/* Duration */}
-                <View style={[styles.durationBox, { backgroundColor: `${ACCENT}15`, borderColor: `${ACCENT}30` }]}>
-                  <Icon name="calendar" size={16} color={ACCENT} />
-                  <Text style={[styles.durationText, { color: ACCENT }]}>
+                <View style={[styles.durationBox, { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}30` }]}>
+                  <Icon name="calendar" size={16} color={colors.primary} />
+                  <Text style={[styles.durationText, { color: colors.primary }]}>
                     Valid From: {new Date(sel.start_date).toLocaleDateString('en-IN')} to {new Date(sel.end_date).toLocaleDateString('en-IN')}
                   </Text>
                 </View>
@@ -478,14 +477,14 @@ export default function EmployeeContestsScreen() {
                   <View style={{ gap: 6 }}>
                     <View style={styles.progressHeader}>
                       <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_contests.your_target_progress','Your Target Progress:')} </Text>
-                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: ACCENT }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.primary }}>
                         {selProgress.current_value} / {selProgress.target_value} {sel.target_unit || 'Apps'}
                       </Text>
                     </View>
                     <View style={[styles.progressTrack, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                      <View style={[styles.progressFill, { width: `${Math.min(100, selProgress.percentage)}%`, backgroundColor: selProgress.qualified ? '#10B981' : ACCENT }]} />
+                      <View style={[styles.progressFill, { width: `${Math.min(100, selProgress.percentage)}%`, backgroundColor: selProgress.qualified ? '#10B981' : colors.primary }]} />
                     </View>
-                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: selProgress.qualified ? '#10B981' : (isDark ? '#94A3B8' : '#64748B') }}>
+                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: selProgress.qualified ? '#10B981' : colors.textLight }}>
                       {selProgress.qualified
                         ? '🎉 Target Achieved! Reward Qualified.'
                         : `${selProgress.remaining} more needed to reach target! (${selProgress.percentage}% completed)`}
@@ -494,7 +493,7 @@ export default function EmployeeContestsScreen() {
                 )}
 
                 <TouchableOpacity
-                  style={[styles.backBtn, { borderColor: borderCol, backgroundColor: isDark ? '#334155' : '#F1F5F9' }]}
+                  style={[styles.backBtn, { borderColor: borderCol, backgroundColor: colors.borderLight }]}
                   onPress={() => setSelectedContest(null)}
                 >
                   <Icon name="arrow-left" size={16} color={colors.text} />
@@ -535,12 +534,12 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 20,
     paddingVertical: 22,
-    backgroundColor: '#0F766E',
+    backgroundColor: colors.navyMid,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 14,
-    shadowColor: '#0F766E',
+    shadowColor: colors.navyMid,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
     shadowRadius: 16,
@@ -571,7 +570,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   bannerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 1 },
   dotsRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 8, gap: 4 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#CBD5E1' },
-  dotActive: { width: 18, backgroundColor: ACCENT },
+  dotActive: { width: 18, backgroundColor: colors.primary },
   // Tabs
   tabsRow: { paddingHorizontal: spacing.md, gap: 8, paddingBottom: 14 },
   tabBtn: {

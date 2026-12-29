@@ -1,4 +1,5 @@
 import apiClient from './api';
+import type { ProgressUpdate } from '../utils/departmentCommitments';
 
 export interface EmployeeProfileData {
   employee: {
@@ -250,13 +251,7 @@ export const saveDailyTaskCommitments = async (tasks: Array<{
 
 export const saveTaskProgress = async (
   checkpoint: string,
-  updates: Array<{
-    commitment_id: string;
-    completed_count: number;
-    bank_name: string;
-    process_type: string;
-    process_detail?: string;
-  }>
+  updates: ProgressUpdate[]
 ) => {
   const res = await apiClient.post('/employee/tasks/progress', { checkpoint, updates });
   return res.data;
