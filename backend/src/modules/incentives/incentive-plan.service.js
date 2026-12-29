@@ -23,7 +23,7 @@ const LABELS = { TC: 'TC', TL: 'TL', MANAGER: 'Manager', SENIOR_MANAGER: 'Senior
 // Dates are sent as plain 'YYYY-MM-DD' text: a DATE turned into a JS Date moves back one day in India.
 const PERIOD_SQL = `TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to`;
 const PLANS_SQL = `
-  SELECT p.id, p.designation, p.applies_to, p.updated_at, ${PERIOD_SQL}, ${PLAN_ITEMS_SQL},
+  SELECT p.id, p.designation, p.applies_to, to_jsonb(p)->>'description' AS description, p.updated_at, ${PERIOD_SQL}, ${PLAN_ITEMS_SQL},
     (SELECT COALESCE(json_agg(json_build_object('id', e.id, 'name', e.full_name, 'code', e.employee_id) ORDER BY e.full_name), '[]'::json)
       FROM incentive_plan_employees pe JOIN employees e ON e.id = pe.employee_id WHERE pe.plan_id = p.id) AS employees
   FROM incentive_plans p WHERE p.status = 'ACTIVE'`;
@@ -150,12 +150,12 @@ const savePlan = async (body, userId) => {
     await assertNoClash(db, plan, people);
 
     if (plan.id) {
-      await db(`UPDATE incentive_plans SET designation = $2, applies_to = $3, effective_from = $4, effective_to = $5, updated_at = NOW() WHERE id = $1`,
-        [plan.id, plan.designation, plan.applies_to, plan.effective_from, plan.effective_to]);
+      await db(`UPDATE incentive_plans SET designation = $2, applies_to = $3, effective_from = $4, effective_to = $5, description = $6, updated_at = NOW() WHERE id = $1`,
+        [plan.id, plan.designation, plan.applies_to, plan.effective_from, plan.effective_to, plan.description]);
       for (const table of ['incentive_plan_products', 'incentive_plan_cross_sales', 'incentive_plan_employees']) await db(`DELETE FROM ${table} WHERE plan_id = $1`, [plan.id]);
     } else {
-      const { rows: [created] } = await db(`INSERT INTO incentive_plans (designation, applies_to, effective_from, effective_to, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-        [plan.designation, plan.applies_to, plan.effective_from, plan.effective_to, userId]);
+      const { rows: [created] } = await db(`INSERT INTO incentive_plans (designation, applies_to, effective_from, effective_to, created_by, description) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [plan.designation, plan.applies_to, plan.effective_from, plan.effective_to, userId, plan.description]);
       plan.id = created.id;
     }
     for (const p of plan.products) {

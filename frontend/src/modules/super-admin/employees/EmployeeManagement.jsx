@@ -29,12 +29,21 @@ const SuperAdminAttendanceDashboard = lazy(() => import('../attendance/SuperAdmi
 const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
 const IncentivePlansTab = lazy(() => import('./IncentivePlansTab'));
 
+/** 'YYYY-MM-DD' of a saved date, for a date input. The server sends midnight of the day, so the local day is the right one. */
+const toDateInput = (value) => {
+  if (!value) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export default function EmployeeManagement() {
   const { C } = useTheme();
   const user = useAuthStore((s) => s.user);
   const canExport = canExportData(user);
   const userRole = String(user?.role || '').toUpperCase();
   const isSuperAdmin = ['SUPER_ADMIN', 'SUPERADMIN', 'SUB_ADMIN'].includes(userRole);
+  const canEditJoiningDate = ['SUPER_ADMIN', 'SUPERADMIN'].includes(userRole);
 
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
   useEffect(() => {
@@ -340,6 +349,7 @@ export default function EmployeeManagement() {
         work_location: drawerEmp.work_location || '',
         employment_type: drawerEmp.employment_type || 'Full-time',
         offered_salary: drawerEmp.offered_salary || '',
+        joining_date: toDateInput(drawerEmp.joining_date),
         manager_name: drawerEmp.manager_name || drawerEmp.reporting_manager || drawerEmp.team_leader_name || '',
         date_of_birth: drawerEmp.date_of_birth ? String(drawerEmp.date_of_birth).split('T')[0] : '',
         gender: drawerEmp.gender || 'Male',
@@ -718,7 +728,9 @@ Generated On        : ${new Date().toLocaleString()}
       if (selectedBranch && selectedBranch !== currentBranch) {
         await api.patch(`/employees/${drawerEmp.id}/branch`, { branch_office: editEmpForm.branch_office });
       }
-      await api.put(`/employees/${drawerEmp.id}`, editEmpForm);
+      const { joining_date: joiningDate, ...details } = editEmpForm;
+      const dateChanged = canEditJoiningDate && joiningDate && joiningDate !== toDateInput(drawerEmp.joining_date);
+      const saved = await api.put(`/employees/${drawerEmp.id}`, dateChanged ? editEmpForm : details);
       const updatedEmp = {
         ...drawerEmp,
         full_name: editEmpForm.full_name,
@@ -731,7 +743,8 @@ Generated On        : ${new Date().toLocaleString()}
         whatsapp_number: editEmpForm.whatsapp_number,
         work_location: editEmpForm.work_location,
         employment_type: editEmpForm.employment_type,
-        offered_salary: editEmpForm.offered_salary,
+        offered_salary: saved.data?.data?.offered_salary ?? editEmpForm.offered_salary,
+        joining_date: dateChanged ? joiningDate : drawerEmp.joining_date,
         date_of_birth: editEmpForm.date_of_birth,
         gender: editEmpForm.gender,
         emergency_contact_name: editEmpForm.emergency_contact_name,
@@ -744,35 +757,10 @@ Generated On        : ${new Date().toLocaleString()}
       setEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
       setAllEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
       setIsEditingEmpInfo(false);
-      alert('✓ Employee details updated successfully!');
+      alert(`✓ ${saved.data?.message || 'Employee details updated successfully!'}`);
     } catch (err) {
-      console.warn('API update fallback:', err);
-      const updatedEmp = {
-        ...drawerEmp,
-        full_name: editEmpForm.full_name,
-        mobile_number: editEmpForm.mobile_number,
-        email_id: editEmpForm.email_id,
-        email: editEmpForm.email_id,
-        designation: editEmpForm.designation,
-        department: editEmpForm.department,
-        manager_name: editEmpForm.manager_name,
-        whatsapp_number: editEmpForm.whatsapp_number,
-        work_location: editEmpForm.work_location,
-        employment_type: editEmpForm.employment_type,
-        offered_salary: editEmpForm.offered_salary,
-        date_of_birth: editEmpForm.date_of_birth,
-        gender: editEmpForm.gender,
-        emergency_contact_name: editEmpForm.emergency_contact_name,
-        emergency_contact_number: editEmpForm.emergency_contact_number,
-        current_address: editEmpForm.current_address,
-        permanent_address: editEmpForm.permanent_address,
-        company_name: editEmpForm.company_name
-      };
-      setDrawerEmp(updatedEmp);
-      setEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
-      setAllEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
-      setIsEditingEmpInfo(false);
-      alert('✓ Employee details saved successfully!');
+      console.warn('Employee update failed:', err);
+      alert(`Not saved: ${err.response?.data?.message || err.message}`);
     } finally {
       setSavingEmpDetails(false);
     }
@@ -6483,9 +6471,22 @@ Generated On        : ${new Date().toLocaleString()}
                               placeholder="e.g. 25000"
                               value={editEmpForm.offered_salary || ''} 
                               onChange={(e) => setEditEmpForm({ ...editEmpForm, offered_salary: e.target.value })}
-                              style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }} 
+                              style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }}
                             />
                           </div>
+
+                          {canEditJoiningDate && (
+                            <div>
+                              <label htmlFor="edit-joining-date" style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Joining Date (salary starts here)</label>
+                              <input
+                                id="edit-joining-date"
+                                type="date"
+                                value={editEmpForm.joining_date || ''}
+                                onChange={(e) => setEditEmpForm({ ...editEmpForm, joining_date: e.target.value })}
+                                style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }}
+                              />
+                            </div>
+                          )}
 
                           <div>
                             <label style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Reporting Manager</label>

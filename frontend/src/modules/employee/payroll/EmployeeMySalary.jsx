@@ -66,6 +66,7 @@ export default function EmployeeMySalary() {
   const grossEarnings = comp?.grossEarnings || 0;
   const totalDeductions = comp?.totalDeductions || 0;
   const netSalary = comp?.netPay || 0;
+  const notes = view?.notes || [];
 
   const employeePF = deductions.find((d) => /provident/i.test(d.label))?.amount || 0;
   const employeeESI = deductions.find((d) => /esi/i.test(d.label))?.amount || 0;
@@ -73,6 +74,7 @@ export default function EmployeeMySalary() {
   const employerESI = (comp?.employerContributions || []).find((e) => /esi/i.test(e.label))?.amount || 0;
 
   const summaryCards = [
+    { title: 'Offered Salary (monthly)', amount: view?.offered_salary || 0, icon: <FaRupeeSign />, color: '#7C3AED', background: 'rgba(124,58,237,0.10)' },
     { title: 'Gross Earnings', amount: grossEarnings, icon: <FaArrowUp />, color: '#008A60', background: 'rgba(0,138,96,0.10)' },
     { title: 'Total Deductions', amount: totalDeductions, icon: <FaArrowDown />, color: '#DC5555', background: 'rgba(220,85,85,0.10)' },
     { title: 'Net Salary', amount: netSalary, icon: <FaWallet />, color: '#2875D0', background: 'rgba(40,117,208,0.10)' }
@@ -154,7 +156,7 @@ export default function EmployeeMySalary() {
           </div>
 
           {/* Summary Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, minmax(0, 1fr))', gap: '14px', marginBottom: '18px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', marginBottom: '18px' }}>
             {summaryCards.map((item) => (
               <div key={item.title} style={{ ...cardStyle, padding: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
                 <div>
@@ -165,6 +167,13 @@ export default function EmployeeMySalary() {
               </div>
             ))}
           </div>
+
+          {/* Why the net salary differs from the offered salary */}
+          {notes.length > 0 && (
+            <div role="note" style={{ ...cardStyle, padding: '14px 16px', borderColor: 'rgba(217,119,6,0.45)', marginBottom: '18px', fontSize: '13px', lineHeight: 1.6 }}>
+              {notes.map((text) => <p key={text} style={{ margin: 0 }}>{text}</p>)}
+            </div>
+          )}
 
           {/* Earnings / Deductions */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))', gap: '16px', marginBottom: '18px' }}>
@@ -243,7 +252,7 @@ export default function EmployeeMySalary() {
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px', padding: '14px 16px', background: C.bgSecondary, borderRadius: '12px', border: `1px solid ${C.border}` }}>
             <FaInfoCircle style={{ color: C.textMid, fontSize: '14px', marginTop: '2px', flexShrink: 0 }} />
             <p style={{ margin: 0, fontSize: '12px', color: C.textMid, lineHeight: 1.6 }}>
-              Salary is computed from your salary structure (or offered salary), monthly incentives, attendance, leaves and late marks.
+              Salary is computed from your offered salary, monthly incentives, attendance, leaves and late marks.
               Figures marked "estimated" are live calculations — the final payslip is available after HR approves the monthly payroll.
             </p>
           </div>

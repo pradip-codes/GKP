@@ -9,13 +9,15 @@
  *    unlocks all cross-sale products of the plan. The plan's banks count without a bank assignment.
  *    Only cards dated inside the plan's From / To dates count. A plan for part of a month keeps its full monthly target.
  *  - Reports only read. Team rows and shortfall recoveries are written by settleIncentiveMonth after the month ends.
- *  - An approved or paid payroll freezes that person's incentives and deductions of the month.
+ *  - An approved or paid payroll freezes what it paid or deducted. A card approved, or an incentive released, after that
+ *    keeps its own month (incentive_month: targets and reports) and is paid with the next open salary (payout_month).
  */
 const { query, getClient } = require('../../config/database');
 const logger = require('../../config/logger');
 const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const { matchBankIdsByDepartment } = require('../../utils/helpers/departmentBank');
 const calc = require('../../utils/helpers/designationIncentiveCalc');
+const { payrollProfile } = require('../../utils/helpers/salaryProfile');
 
 const { money, monthKey, isGoLiveMonth } = calc;
 const SETTLEMENT_MAX_AGE_MS = 60 * 60 * 1000;
@@ -31,10 +33,20 @@ const OUTSIDE_DATES_REASON = 'Outside your plan dates';
 const payrollLocked = (employee, month) => `EXISTS (
   SELECT 1 FROM payroll_records pr WHERE pr.employee_id = ${employee} AND MAKE_DATE(pr.year, pr.month, 1) = ${month}
     AND UPPER(pr.status::text) IN ('APPROVED', 'PAID'))`;
-/** SQL: a transaction that can no longer change: paid, in a wallet, released before go-live, or in a final payroll. */
+/** SQL: the first month from `month` on whose salary is still open for `employee`. */
+const openSalaryMonth = (employee, month) => `(SELECT g.m::date FROM generate_series(${month}::timestamp, ${month}::timestamp + INTERVAL '5 years', INTERVAL '1 month') AS g(m)
+  WHERE NOT ${payrollLocked(employee, 'g.m::date')} ORDER BY g.m LIMIT 1)`;
+/** SQL: a transaction that can no longer change: paid, in a wallet, released before go-live, or released into a final payroll. */
 const txLocked = (t) => `(${t}.wallet_ledger_id IS NOT NULL OR UPPER(${t}.status::text) IN ('PAID', 'COMPLETED')
-  OR (${t}.incentive_month IS NULL AND UPPER(${t}.status::text) IN ${RELEASED})
-  OR (${t}.incentive_month IS NOT NULL AND ${payrollLocked(`${t}.employee_id`, `${t}.incentive_month`)}))`;
+  OR (UPPER(${t}.status::text) IN ${RELEASED}
+    AND (${t}.incentive_month IS NULL OR ${payrollLocked(`${t}.employee_id`, `COALESCE(${t}.payout_month, ${t}.incentive_month)`)})))`;
+
+/**
+ * Approving a payroll waits for incentive changes of that person that are being saved, and the other way round.
+ * Changes do not block each other (shared); only an approval is alone (exclusive). Held until the transaction ends.
+ */
+const lockSalary = (db, employeeId, { exclusive = false } = {}) =>
+  db(`SELECT pg_advisory_xact_lock${exclusive ? '' : '_shared'}(hashtext('salary-incentive:' || $1::text))`, [employeeId]);
 
 // card_sources: everything that can describe the card, best source first: dump columns, then the product
 const DESIGNATION_APPS_SQL = incentiveRules.buildMonthAppsSql(`,
@@ -55,26 +67,15 @@ let ready = false;
 /** The migration has run. Without its tables nothing here may write, or an application update would fail. */
 const isReady = async (db = query) => {
   if (!ready) {
-    const { rows: [r] } = await db(`SELECT to_regclass('public.incentive_month_settlements') IS NOT NULL AS ok`);
+    const { rows: [r] } = await db(`SELECT to_regclass('public.ux_emp_incentive_tx_team_part') IS NOT NULL AS ok`);
     ready = r?.ok === true;
   }
   return ready;
 };
-
-/** The profile of a person that gets the salary: same order as the payroll screens. */
-const payrollProfile = async (ids, year, month, db) => {
-  if (ids.length === 1) return ids[0];
-  const { rows: [row] } = await db(`
-    SELECT e.id FROM employees e
-    LEFT JOIN payroll_records pr ON pr.employee_id = e.id AND pr.year = $2 AND pr.month = $3
-    WHERE e.id = ANY($1::uuid[])
-    ORDER BY CASE WHEN UPPER(pr.status::text) IN ('APPROVED', 'PAID') THEN 0 WHEN pr.status IS NOT NULL THEN 1 ELSE 2 END,
-      (COALESCE(e.employee_status::text, 'ACTIVE') = 'ACTIVE') DESC,
-      EXISTS (SELECT 1 FROM employee_salary_structures s WHERE s.employee_id = e.id AND s.is_active) DESC,
-      (e.user_id IS NOT NULL) DESC, e.created_at ASC NULLS LAST, e.id
-    LIMIT 1
-  `, [ids, year, month]);
-  return String(row?.id || ids[0]);
+/** For money of a go-live month: stops instead of paying it a different way (wallet) or leaving it out. */
+const requireReady = async () => {
+  if (await isReady()) return;
+  throw Object.assign(new Error('The incentive tables are not up to date. Restart the server so the database update can run, then try again.'), { statusCode: 409 });
 };
 
 const loadProfile = async (employeeId, linkedIds, db) => {
@@ -123,8 +124,9 @@ const loadPlan = async (linkedIds, designation, start, end, db) => {
     plansReady = r?.ok === true;
     if (!plansReady) return null;
   }
+  // to_jsonb: works also while the description column has not been created yet
   const { rows: [plan] } = await db(`
-    SELECT p.id, p.applies_to, TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to, ${PLAN_ITEMS_SQL}
+    SELECT p.id, p.applies_to, to_jsonb(p)->>'description' AS description, TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to, ${PLAN_ITEMS_SQL}
     FROM incentive_plans p
     WHERE p.status = 'ACTIVE' AND p.designation = $2 AND p.effective_from <= $4::date AND p.effective_to >= $3::date
       AND (p.applies_to = 'ALL' OR EXISTS (SELECT 1 FROM incentive_plan_employees pe WHERE pe.plan_id = p.id AND pe.employee_id = ANY($1::uuid[])))
@@ -245,19 +247,54 @@ const calculateEmployeeMonth = async (employeeId, year, month, db = query, { app
   for (const bank of banks) {
     if (absconded) bank.lines.forEach((line) => { line.amount = 0; });
     bank.gross = money(bank.lines.reduce((sum, line) => sum + line.amount, 0));
+    if (bank.team) continue;
+    // A late card can move the target to other cards. What a final salary already paid is part of the bank's total,
+    // so the other cards only get the rest of it and nothing is paid twice.
+    const paid = bank.apps.filter((a) => a.tx_final);
+    if (!paid.length) continue;
+    const paidIds = new Set(paid.map((a) => String(a.id)));
+    let rest = money(bank.gross - paid.reduce((sum, a) => sum + Number(a.tx_amount || 0), 0));
+    for (const line of bank.lines) {
+      if (paidIds.has(String(line.card.id))) continue;
+      line.amount = money(Math.max(0, Math.min(line.amount, rest)));
+      rest = money(rest - line.amount);
+    }
   }
   return { employeeId: String(employeeId), year: Number(year), month: Number(month), start, end, profile, role, absconded, linkedIds: base.linkedEmployeeIds, monthlyGross: base.monthlyGross, plan, banks, crossTargets };
+};
+
+/** Team rows of the month per bank: `paid` = in a final salary, `carryNo` = the row that takes the rest. */
+const loadTeamRows = async (linkedIds, employeeId, start, db) => {
+  const { rows } = await db(`
+    SELECT t.bank_id, t.employee_id, t.carry_no, t.amount::float AS amount, t.status::text AS status, t.payout_month, ${txLocked('t')} AS final
+    FROM employee_incentive_transactions t
+    WHERE t.employee_id = ANY($1::uuid[]) AND t.incentive_month = $2::date AND t.transaction_type = 'TEAM'
+    ORDER BY t.carry_no
+  `, [linkedIds, start]);
+  return (bankId) => {
+    const own = rows.filter((r) => String(r.bank_id).toLowerCase() === bankId);
+    const mine = own.filter((r) => String(r.employee_id) === String(employeeId));
+    const open = mine.find((r) => !r.final);
+    return {
+      rows: own, paid: money(own.filter((r) => r.final).reduce((sum, r) => sum + r.amount, 0)),
+      carryNo: open ? open.carry_no : mine.length ? Math.max(...mine.map((r) => r.carry_no)) + 1 : 0
+    };
+  };
 };
 
 /** Saves the calculated amounts. Rows that no longer earn are removed, final rows are never touched. */
 const storeEmployeeMonth = async (db, result, { includeTeam, extraAppIds = [] }) => {
   const { year, month, start, end, linkedIds, banks } = result;
   const employeeId = await payrollProfile(linkedIds, year, month, db);
-  const { rows: [state] } = await db(`SELECT ${payrollLocked('$1::uuid', '$2::date')} AS locked`, [employeeId, start]);
-  if (state.locked) return { employeeId, locked: true };
+  await lockSalary(db, employeeId);
+  const { rows: [state] } = await db(`SELECT ${payrollLocked('$1::uuid', '$2::date')} AS locked, TO_CHAR(${openSalaryMonth('$1::uuid', '$2::date')}, 'YYYY-MM-DD') AS open_month`, [employeeId, start]);
 
   const cards = banks.filter((b) => !b.team).flatMap((b) => b.lines.filter((l) => l.amount > 0).map((l) => ({ bankId: b.bankId, app: l.card.app, amount: l.amount })));
-  const teamBanks = includeTeam ? banks.filter((b) => b.team && b.gross > 0) : [];
+  const teamRowsOf = includeTeam ? await loadTeamRows(linkedIds, employeeId, start, db) : null;
+  const teamBanks = !includeTeam ? [] : banks.filter((b) => b.team).map((bank) => {
+    const { paid, carryNo } = teamRowsOf(bank.bankId);
+    return { bank, carryNo, amount: money(bank.gross - paid) };
+  }).filter((t) => t.amount > 0);
   const ownAppIds = [...new Set([...banks.filter((b) => !b.team).flatMap((b) => b.apps.map((a) => String(a.id))), ...extraAppIds.map(String)])];
 
   await db(`
@@ -266,10 +303,13 @@ const storeEmployeeMonth = async (db, result, { includeTeam, extraAppIds = [] })
       AND NOT ${txLocked('t')}
       AND (CASE WHEN t.transaction_type = 'TEAM' THEN $6::boolean AND NOT (t.employee_id = $7 AND t.bank_id = ANY($5::uuid[]))
            ELSE t.application_id IS NOT NULL AND NOT (t.application_id = ANY($4::uuid[])) END)
-  `, [linkedIds, start, ownAppIds, cards.map((c) => c.app.id), teamBanks.map((b) => b.bankId), includeTeam, employeeId]);
+  `, [linkedIds, start, ownAppIds, cards.map((c) => c.app.id), teamBanks.map((t) => t.bank.bankId), includeTeam, employeeId]);
 
   // A release stays valid while the amount follows the cards. A hold set by an admin stays too.
+  // A release is always for an open salary: $8 = the first open one from this month on.
   const onConflict = `DO UPDATE SET
+      payout_month = CASE WHEN t.employee_id = EXCLUDED.employee_id AND UPPER(t.status::text) IN ${RELEASED}
+          AND GREATEST(t.payout_month, $8::date) > EXCLUDED.incentive_month THEN GREATEST(t.payout_month, $8::date) END,
       amount = EXCLUDED.amount, bank_id = EXCLUDED.bank_id, incentive_month = EXCLUDED.incentive_month, employee_id = EXCLUDED.employee_id,
       status = CASE WHEN t.employee_id = EXCLUDED.employee_id
           AND (UPPER(t.status::text) IN ${RELEASED} OR (UPPER(t.status::text) = 'HOLD' AND t.processed_by IS NOT NULL)) THEN t.status ELSE 'PENDING' END,
@@ -281,17 +321,17 @@ const storeEmployeeMonth = async (db, result, { includeTeam, extraAppIds = [] })
       INSERT INTO employee_incentive_transactions AS t (employee_id, product_id, application_id, transaction_type, amount, status, customer_name, bank_id, incentive_month)
       VALUES ($1, $2, $3, 'DIRECT', $4, 'PENDING', $5, $6, $7::date)
       ON CONFLICT (application_id) WHERE application_id IS NOT NULL ${onConflict}
-    `, [employeeId, app.product_id, app.id, amount, String(app.customer_name || 'Customer').slice(0, 100), bankId, start]);
+    `, [employeeId, app.product_id, app.id, amount, String(app.customer_name || 'Customer').slice(0, 100), bankId, start, state.open_month]);
   }
-  for (const bank of teamBanks) {
+  for (const { bank, carryNo, amount } of teamBanks) {
     // Dated inside its month, so the month filters of the incentive screens find it
     await db(`
-      INSERT INTO employee_incentive_transactions AS t (employee_id, transaction_type, amount, status, customer_name, bank_id, incentive_month, created_at)
-      VALUES ($1, 'TEAM', $2, 'PENDING', $3, $4, $5::date, LEAST(NOW(), ($6::date + TIME '12:00') AT TIME ZONE 'Asia/Kolkata'))
-      ON CONFLICT (employee_id, bank_id, incentive_month) WHERE transaction_type = 'TEAM' ${onConflict}
-    `, [employeeId, bank.gross, `Team incentive: ${bank.count} cards`, bank.bankId, start, end]);
+      INSERT INTO employee_incentive_transactions AS t (employee_id, transaction_type, amount, status, customer_name, bank_id, incentive_month, created_at, carry_no)
+      VALUES ($1, 'TEAM', $2, 'PENDING', $3, $4, $5::date, LEAST(NOW(), ($6::date + TIME '12:00') AT TIME ZONE 'Asia/Kolkata'), $7)
+      ON CONFLICT (employee_id, bank_id, incentive_month, carry_no) WHERE transaction_type = 'TEAM' ${onConflict}
+    `, [employeeId, amount, `Team incentive: ${bank.count} cards${carryNo > 0 ? ' (late cards)' : ''}`, bank.bankId, start, end, carryNo, state.open_month]);
   }
-  return { employeeId, locked: false };
+  return { employeeId, locked: state.locked };
 };
 
 /** Called when an application changes. Keeps the owner's card transactions of the month up to date. */
@@ -309,6 +349,10 @@ const syncApplicationMonth = async (db, application, employeeId, appFileValue = 
   const [year, month] = application.incentive_month.split('-').map(Number);
   const result = await calculateEmployeeMonth(employeeId, year, month, db, { appFile: { id: application.id, value: appFile } });
   await storeEmployeeMonth(db, result, { includeTeam: false, extraAppIds: [application.id] });
+  // Month already calculated: the team incentives and recoveries have to follow (settleOpenMonths). Outside the caller's
+  // transaction and not awaited, so saving an application never waits for it.
+  query(`UPDATE incentive_month_settlements SET dirty_at = NOW() WHERE incentive_month = $1::date`, [result.start])
+    .catch((err) => logger.error(`[INCENTIVE] Could not mark ${application.incentive_month} for recalculation: ${err.message}`));
 };
 
 /** The rule a supervisor is deducted by: their own plan (null when the bank is not a main product of it), else the older rule. */
@@ -356,6 +400,7 @@ const storeRecoveries = async (db, result, sourceId, profileOf, supervisorRules)
     charged.add(`${bank.bankId}:${deductedId}`);
     const reference = `${sourceId}:${bank.bankId}:${start.slice(0, 7)}:${designation}`;
     references.push(reference);
+    await lockSalary(db, deductedId);
     await db(`
       INSERT INTO incentive_shortfall_recoveries AS r (recovery_reference, incentive_month, source_employee_id, bank_id, deducted_employee_id, designation,
         recovery_type, target_cards, eligible_cards, shortfall_cards, rate, amount)
@@ -397,29 +442,21 @@ const isMonthEnded = async (start, db = query) => {
   return r.ended;
 };
 
-/** Salary-relevant totals per employee, to find the payrolls a settlement changed. */
+/** Salary-relevant totals per employee and salary month ("employee|YYYY-MM"), to find the payrolls a settlement changed. */
 const monthTotals = async (start) => {
   const { rows } = await query(`
-    SELECT employee_id, SUM(amount)::text AS total FROM (
-      SELECT employee_id, amount FROM employee_incentive_transactions WHERE incentive_month = $1::date AND UPPER(status::text) IN ${RELEASED}
-      UNION ALL SELECT deducted_employee_id, -amount FROM incentive_shortfall_recoveries WHERE incentive_month = $1::date AND status = 'PROCESSED'
-    ) x GROUP BY employee_id
+    SELECT employee_id, TO_CHAR(salary_month, 'YYYY-MM') AS month, SUM(amount)::text AS total FROM (
+      SELECT employee_id, COALESCE(payout_month, incentive_month) AS salary_month, amount
+      FROM employee_incentive_transactions WHERE incentive_month = $1::date AND UPPER(status::text) IN ${RELEASED}
+      UNION ALL SELECT deducted_employee_id, incentive_month, -amount FROM incentive_shortfall_recoveries WHERE incentive_month = $1::date AND status = 'PROCESSED'
+    ) x GROUP BY employee_id, salary_month
   `, [start]);
-  return new Map(rows.map((r) => [String(r.employee_id), Number(r.total)]));
+  return new Map(rows.map((r) => [`${r.employee_id}|${r.month}`, Number(r.total)]));
 };
 
 /** Payrolls waiting for approval are calculated again, so an approval never uses old incentive amounts. */
 const refreshPendingPayrolls = async (year, month, employeeIds) => {
-  if (!employeeIds.length) return;
-  const payroll = require('../payroll/payroll.service');
-  const { rows } = await query(`
-    SELECT employee_id, company_name, generated_by, status FROM payroll_records
-    WHERE year = $1 AND month = $2 AND employee_id = ANY($3::uuid[]) AND status IN ('PENDING_APPROVAL', 'DRAFT')
-  `, [year, month, employeeIds]);
-  for (const record of rows) {
-    const computed = await payroll.computePayroll(record.employee_id, year, month, { companyName: record.company_name || undefined, incentivesSettled: true });
-    await payroll.upsertPayrollRecord(record.employee_id, computed, record.generated_by, record.status);
-  }
+  await require('../payroll/payroll.service').recalculatePendingPayrolls(employeeIds, { year, month, incentivesSettled: true });
 };
 
 // Requests that need the same month share one run, so waiting for the lock never uses up the connections
@@ -443,6 +480,7 @@ const runSettlement = async (year, month) => {
   try {
     await lock.query('BEGIN');
     await lock.query(`SELECT pg_advisory_xact_lock(hashtext('incentive-settlement'))`); // one settlement at a time
+    const { rows: [{ started_at: startedAt }] } = await query(`SELECT NOW()::text AS started_at`);
     const before = await monthTotals(start);
     const { rows: staff } = await query(`
       SELECT id, employed FROM (
@@ -492,12 +530,14 @@ const runSettlement = async (year, month) => {
     `, [start]);
     Object.assign(summary, recoveries);
     await query(`
-      INSERT INTO incentive_month_settlements (incentive_month, settled_at, summary) VALUES ($1::date, CASE WHEN $2 THEN NOW() END, $3::jsonb)
+      INSERT INTO incentive_month_settlements (incentive_month, settled_at, summary) VALUES ($1::date, CASE WHEN $2 THEN $4::timestamptz END, $3::jsonb)
       ON CONFLICT (incentive_month) DO UPDATE SET settled_at = EXCLUDED.settled_at, summary = EXCLUDED.summary, updated_at = NOW()
-    `, [start, summary.failed === 0, JSON.stringify(summary)]);
+    `, [start, summary.failed === 0, JSON.stringify(summary), startedAt]);
     const after = await monthTotals(start);
-    const changed = [...new Set([...before.keys(), ...after.keys()])].filter((id) => before.get(id) !== after.get(id));
-    await refreshPendingPayrolls(year, month, changed);
+    const changed = [...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k)).map((k) => k.split('|'));
+    for (const salaryMonth of new Set(changed.map(([, m]) => m))) {
+      await refreshPendingPayrolls(...salaryMonth.split('-').map(Number), changed.filter(([, m]) => m === salaryMonth).map(([id]) => id));
+    }
     logger.info(`[INCENTIVE] Month-end calculation of ${key}: ${JSON.stringify(summary)}`);
     return summary;
   } finally {
@@ -525,19 +565,31 @@ const markMonthsForSettlement = (from, to) => {
   );
 };
 
-/** Background job: last month's incentives, also for approvals that arrived late. */
+/**
+ * Background job: last month's incentives, and older months with a card or rule changed since they were calculated.
+ * The 10 minutes cover a change that was still being saved while its month was calculated.
+ */
 const settlePreviousMonth = async () => {
-  const { rows: [r] } = await query(`SELECT TO_CHAR((NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month', 'YYYY-MM') AS key`);
-  const [year, month] = r.key.split('-').map(Number);
-  return settleIncentiveMonth(year, month);
+  if (!(await isReady())) return;
+  const { rows } = await query(`
+    SELECT TO_CHAR((NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month', 'YYYY-MM') AS key
+    UNION SELECT TO_CHAR(incentive_month, 'YYYY-MM') FROM incentive_month_settlements
+      WHERE settled_at IS NULL OR dirty_at > settled_at - INTERVAL '10 minutes'
+    ORDER BY key
+  `);
+  for (const { key } of rows) await settleIncentiveMonth(...key.split('-').map(Number));
 };
 
-/** Incentive and recovery that go into the salary of a go-live month. Wallet-credited incentives are never included. */
+/**
+ * Incentive and recovery that go into the salary of a go-live month. Wallet-credited incentives are never included.
+ * amount: released for this salary, `carried` of it from earlier months. pending / on_hold: would be paid with this salary if released now.
+ */
 const getSalaryIncentive = async (employeeId, year, month) => {
   const { start } = incentiveRules.monthRange(year, month);
   const { rows: [r] } = await query(`
     SELECT
       COALESCE(SUM(it.amount) FILTER (WHERE UPPER(it.status::text) IN ${RELEASED}), 0)::float AS amount,
+      COALESCE(SUM(it.amount) FILTER (WHERE UPPER(it.status::text) IN ${RELEASED} AND it.incentive_month < $2::date), 0)::float AS carried,
       (COUNT(*) FILTER (WHERE UPPER(it.status::text) IN ${RELEASED}))::int AS count,
       COALESCE(SUM(it.amount) FILTER (WHERE UPPER(it.status::text) = 'PENDING'), 0)::float AS pending,
       COALESCE(SUM(it.amount) FILTER (WHERE UPPER(it.status::text) IN ('HOLD', 'ON_HOLD', 'HELD')), 0)::float AS on_hold,
@@ -546,13 +598,15 @@ const getSalaryIncentive = async (employeeId, year, month) => {
       (SELECT settled_at IS NOT NULL FROM incentive_month_settlements WHERE incentive_month = $2::date) AS settled
     FROM employee_incentive_transactions it
     LEFT JOIN applications a ON a.id = it.application_id
-    WHERE it.employee_id = $1 AND it.incentive_month = $2::date AND it.wallet_ledger_id IS NULL
+    WHERE it.employee_id = $1 AND it.incentive_month <= $2::date AND it.wallet_ledger_id IS NULL
+      AND CASE WHEN UPPER(it.status::text) IN ${RELEASED} THEN COALESCE(it.payout_month, it.incentive_month) = $2::date
+        ELSE ${openSalaryMonth('it.employee_id', 'it.incentive_month')} = $2::date END
       AND (it.application_id IS NULL OR (UPPER(a.status::text) = 'APPROVED' AND LOWER(TRIM(COALESCE(a.app_file_generated::text, ''))) = 'yes'))
   `, [employeeId, start]);
   return { ...r, settled: r.settled === true };
 };
 
-/** Cards and amount per slab and per card category of one bank. `amountOf` = what a card really pays. */
+/** Cards and amount per slab (its card numbers start above the target) and per card category of one bank. `amountOf` = what a card really pays. */
 const describeRates = (bank, amountOf) => {
   const { rule, mode, lines } = bank;
   if (mode === 'NO_RULE' || !rule) return { slab_breakdown: [], category_breakdown: [] };
@@ -562,7 +616,7 @@ const describeRates = (bank, amountOf) => {
     slab_breakdown: calc.slabsOf(rule).map((slab) => {
       const from = Number(slab.min_target || 0) + 1;
       const to = slab.max_target === null || slab.max_target === undefined ? null : Number(slab.max_target);
-      return { from, to, rate: Number(slab.incentive || 0), ...total(lines.filter((l) => l.sequence >= from && (to === null || l.sequence <= to))) };
+      return { from, to, rate: Number(slab.incentive || 0), ...total(lines.filter((l) => l.sequence - bank.target >= from && (to === null || l.sequence - bank.target <= to))) };
     }),
     category_breakdown: (rule.card_categories || []).map(({ category }) => {
       const own = lines.filter((l) => l.category === category);
@@ -639,9 +693,15 @@ const getMonthlyReport = async (employeeId, year, month) => {
   const result = await calculateEmployeeMonth(employeeId, year, month);
   const { rows: bankRows } = await query(`SELECT id, name, logo_url FROM banks`);
   const bankById = new Map(bankRows.map((b) => [String(b.id).toLowerCase(), b]));
-  const { rows: teamTx } = await query(`
-    SELECT bank_id, amount::float AS amount, status FROM employee_incentive_transactions
-    WHERE employee_id = ANY($1::uuid[]) AND incentive_month = $2::date AND transaction_type = 'TEAM'
+  const salaryProfile = await payrollProfile(result.linkedIds, year, month, query);
+  const teamRowsOf = await loadTeamRows(result.linkedIds, salaryProfile, result.start, query);
+  // Moved between salaries: out = cards of this month paid with a later salary, in = earlier cards paid with this one
+  const { rows: carryRows } = await query(`
+    SELECT TO_CHAR(incentive_month, 'YYYY-MM') AS incentive_month, TO_CHAR(payout_month, 'YYYY-MM') AS salary_month, SUM(amount)::float AS amount
+    FROM employee_incentive_transactions
+    WHERE employee_id = ANY($1::uuid[]) AND $2::date IN (incentive_month, payout_month) AND payout_month > incentive_month
+      AND wallet_ledger_id IS NULL AND UPPER(status::text) IN ${RELEASED}
+    GROUP BY 1, 2 ORDER BY 1, 2
   `, [result.linkedIds, result.start]);
   const { rows: recoveries } = await query(`
     SELECT r.bank_id, b.name AS bank_name, e.full_name AS employee_name, r.shortfall_cards, r.rate::float AS rate, r.amount::float AS amount
@@ -651,8 +711,9 @@ const getMonthlyReport = async (employeeId, year, month) => {
 
   const { rows: [payroll] } = await query(`
     SELECT (SELECT status::text FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3) AS status,
-      (SELECT settled_at IS NOT NULL FROM incentive_month_settlements WHERE incentive_month = $4::date) AS settled
-  `, [await payrollProfile(result.linkedIds, year, month, query), year, month, result.start]);
+      (SELECT settled_at IS NOT NULL FROM incentive_month_settlements WHERE incentive_month = $4::date) AS settled,
+      TO_CHAR(${openSalaryMonth('$1::uuid', '$4::date')}, 'YYYY-MM') AS open_month
+  `, [salaryProfile, year, month, result.start]);
   const ended = await isMonthEnded(result.start);
   // Only when the plan covers a part of this month
   const planDates = result.plan && (result.plan.effective_from > result.start || result.plan.effective_to < result.end)
@@ -698,12 +759,13 @@ const getMonthlyReport = async (employeeId, year, month) => {
       });
     }
     if (bank.team) {
-      const tx = teamTx.find((t) => String(t.bank_id).toLowerCase() === bank.bankId);
-      if (tx && incentiveRules.isReleasedTxStatus(tx.status)) { earned = tx.amount; released = tx.amount; }
+      const team = teamRowsOf(bank.bankId);
+      earned = Math.max(bank.gross, team.paid);
+      released = Math.min(earned, team.rows.filter((t) => incentiveRules.isReleasedTxStatus(t.status)).reduce((total, t) => total + t.amount, 0));
     }
     const perCard = mode === 'CROSS_SALE' ? (rule ? Math.max(...ratesOf(rule).map((r) => r.rate)) : bank.rate)
       : mode === 'NO_RULE' ? 0
-        : calc.slabsOf(rule).length ? calc.slabRate(rule, Math.max(1, bank.count)) : calc.categoryRate(rule, calc.priorityCategory(rule));
+        : calc.slabsOf(rule).length ? calc.slabRate(rule, Math.max(1, bank.count - bank.target)) : calc.categoryRate(rule, calc.priorityCategory(rule));
     const amountOf = (line) => paidByApp.get(String(line.card.id)) ?? line.amount;
     const salaryBased = rule?.target_type === 'SALARY_BASED';
     return {
@@ -717,7 +779,7 @@ const getMonthlyReport = async (employeeId, year, month) => {
       is_department: mode !== 'CROSS_SALE',
       rule_source: mode === 'DESIGNATION' ? 'DESIGNATION_RULE' : null,
       target_type: rule?.target_type || null, incentive_ineligible: bank.ineligible,
-      ineligible_reason: bank.ineligible ? 'No active salary structure' : null,
+      ineligible_reason: bank.ineligible ? 'No salary set' : null,
       target_count: bank.target, bonus_per_card: perCard, target_slabs: calc.slabsOf(rule),
       priority_category: mode === 'DESIGNATION' ? calc.priorityCategory(rule) : null, is_team: bank.team,
       total_apps: bank.apps.length,
@@ -733,6 +795,7 @@ const getMonthlyReport = async (employeeId, year, month) => {
   return {
     role: result.role,
     plan_dates: planDates,
+    plan_description: result.plan?.description || null,
     payroll_status: payroll.status,
     // FINAL: recoveries are calculated. CALCULATING: the month is over, but not calculated yet.
     month_status: !ended ? 'RUNNING' : payroll.settled ? 'FINAL' : 'CALCULATING',
@@ -744,6 +807,10 @@ const getMonthlyReport = async (employeeId, year, month) => {
       department_banks_count: own.length, targets_achieved_count: own.filter((b) => b.target_achieved).length,
       paid_through_salary: true
     },
+    // The salary that pays what is released from now on: a later one once this month's salary is approved
+    salary_month: payroll.open_month,
+    carried_out: carryRows.filter((r) => r.incentive_month === monthKey(year, month)),
+    carried_in: carryRows.filter((r) => r.salary_month === monthKey(year, month)),
     // A plan keeps its own order: main products by priority, cross-sale, then assigned banks outside the plan
     bank_breakdown: breakdown.map((bank, index) => ({ bank, rank: !plan ? 0 : bank.priority_order || (bank.mode === 'CROSS_SALE' ? 100 + index : 1000) }))
       .sort((a, b) => a.rank - b.rank || String(a.bank.bank_name).localeCompare(String(b.bank.bank_name))).map(({ bank }) => bank),
@@ -764,9 +831,9 @@ const lineReason = (result, bank, line, applicationId) => {
   if (bank.mode === 'NO_RULE') return NO_RULE_REASON;
   if (bank.apps.find((a) => String(a.id) === String(applicationId))?.outside_plan_dates) return OUTSIDE_DATES_REASON;
   if (result.absconded) return 'Not eligible';
-  if (bank.ineligible) return 'No active salary structure';
+  if (bank.ineligible) return 'No salary set';
   if (!bank.achieved) return bank.mode === 'CROSS_SALE' ? 'Cross-sale locked' : `Target not reached: ${bank.count} of ${bank.target}`;
-  return line && bank.mode === 'DESIGNATION' && !calc.slabsOf(bank.rule).length && line.sequence <= bank.target ? 'Counts towards target' : 'No rate for this card';
+  return line && bank.mode === 'DESIGNATION' && line.sequence <= bank.target ? 'Counts towards target' : 'No rate for this card';
 };
 const payState = (tx) => {
   const status = String(tx?.status || '').toUpperCase();
@@ -779,13 +846,19 @@ const payState = (tx) => {
 const loadMonthForApplications = async (employeeId, key) => {
   const [year, month] = key.split('-').map(Number);
   const result = await calculateEmployeeMonth(employeeId, year, month);
-  const { rows: [state] } = await query(`SELECT ${payrollLocked('$1::uuid', '$2::date')} AS locked`,
-    [await payrollProfile(result.linkedIds, year, month, query), result.start]);
-  const { rows: teamTx } = await query(`
-    SELECT bank_id, status, wallet_ledger_id FROM employee_incentive_transactions
-    WHERE employee_id = ANY($1::uuid[]) AND incentive_month = $2::date AND transaction_type = 'TEAM'
-  `, [result.linkedIds, result.start]);
-  return { result, locked: state.locked, teamTx };
+  const teamRowsOf = await loadTeamRows(result.linkedIds, await payrollProfile(result.linkedIds, year, month, query), result.start, query);
+  return { result, teamRowsOf };
+};
+
+/** The team row that contains a card: rows are filled with the cards in order, so late cards belong to the later row. */
+const teamRowOfCard = (bank, line, rows) => {
+  let upTo = 0;
+  for (const other of bank.lines) {
+    upTo += other.amount;
+    if (other === line) break;
+  }
+  let filled = 0;
+  return rows.find((row) => { filled += row.amount; return upTo <= filled + 0.001; });
 };
 
 /**
@@ -856,14 +929,12 @@ const getApplicationIncentives = async (applicationIds, { viewerUserId = null } 
   const work = async () => {
     while (queue.length) {
       const [key, items] = queue.shift();
-      const { result, locked, teamTx } = await loadMonthForApplications(...key.split('|'));
+      const { result, teamRowsOf } = await loadMonthForApplications(...key.split('|'));
       for (const { app, tx, set } of items) {
         const bank = result.banks.find((b) => b.bankId === String(app.bank_id).toLowerCase());
         const line = bank?.lines.find((l) => String(l.card.id) === String(app.id));
-        const stored = bank?.team ? teamTx.find((t) => String(t.bank_id).toLowerCase() === bank.bankId) : tx;
-        // The salary of that month is closed and does not contain this incentive
-        if (locked && !stored && line?.amount > 0) set(0, null, 'Salary already finalised');
-        else set(line?.amount || 0, payState(stored), lineReason(result, bank, line, app.id));
+        const stored = bank?.team ? line && teamRowOfCard(bank, line, teamRowsOf(bank.bankId).rows) : tx;
+        set(line?.amount || 0, payState(stored), lineReason(result, bank, line, app.id));
       }
     }
   };
@@ -872,7 +943,7 @@ const getApplicationIncentives = async (applicationIds, { viewerUserId = null } 
 };
 
 module.exports = {
-  isReady, calculateEmployeeMonth, syncApplicationMonth, settleIncentiveMonth, ensureIncentiveMonthSettled, settlePreviousMonth,
+  isReady, requireReady, payrollLocked, openSalaryMonth, lockSalary, calculateEmployeeMonth, syncApplicationMonth, settleIncentiveMonth, ensureIncentiveMonthSettled, settlePreviousMonth,
   markMonthsForSettlement, refreshPendingPayrolls, getSalaryIncentive, getMonthlyReport, getRecoveryEstimate,
   getApplicationIncentives, PLAN_ITEMS_SQL
 };

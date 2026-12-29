@@ -3,7 +3,7 @@ import { FaArrowDown, FaArrowUp, FaChevronDown, FaCoins, FaPlus, FaSearch, FaSta
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
-  DESIGNATIONS, GOLD, HEADER_BACKGROUND, MAX_PRODUCTS, OPTIONS_URL, PLANS_URL, currentMonth, designationLabel, formatMonth, isDirectRate, isWholeMonths, lastDay
+  DESIGNATIONS, GOLD, HEADER_BACKGROUND, MAX_DESCRIPTION, MAX_PRODUCTS, OPTIONS_URL, PLANS_URL, currentMonth, designationLabel, formatMonth, isDirectRate, isWholeMonths, lastDay
 } from './incentivePlan';
 
 let nextKey = 1;
@@ -19,13 +19,13 @@ const LAST_DATE = '2099-12-31';
 // In a style sheet and not inline: focus and placeholder cannot be styled inline
 const fieldCss = (C, isDark) => {
   const focus = isDark ? C.blue : '#166397';
-  const field = (state = '') => ['input:not([type="checkbox"]):not([type="radio"])', 'select', '.dir-field'].map((s) => `.dir-form ${s}${state}`).join(', ');
+  const field = (state = '') => ['input:not([type="checkbox"]):not([type="radio"])', 'select', 'textarea', '.dir-field'].map((s) => `.dir-form ${s}${state}`).join(', ');
   return `
     .dir-form { color-scheme: ${isDark ? 'dark' : 'light'}; }
     ${field()} { background-color: ${isDark ? '#16241F' : '#F1F5F9'}; border: 1px solid ${isDark ? '#475569' : '#CBD5E1'}; transition: border-color .15s, box-shadow .15s; }
     ${field(':hover')} { border-color: ${isDark ? '#64748B' : '#94A3B8'}; }
     ${field(':focus')} { outline: none; border-color: ${focus}; box-shadow: 0 0 0 3px ${focus}40; }
-    .dir-form input::placeholder { color: ${isDark ? '#94A3B8' : '#64748B'}; opacity: 1; }
+    .dir-form input::placeholder, .dir-form textarea::placeholder { color: ${isDark ? '#94A3B8' : '#64748B'}; opacity: 1; }
   `;
 };
 const slabStart = (slabs, index) => (index === 0 ? 0 : Number(slabs[index - 1].max_target) || 0);
@@ -138,13 +138,13 @@ function Slabs({ id, slabs, onChange, styles }) {
   return (
     <div style={{ marginTop: '14px' }}>
       {slabs.map((slab, index) => (
-        <div key={index} style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', alignItems: 'end', marginBottom: '10px' }}>
+        <div key={index} style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', alignItems: 'end', marginBottom: '10px' }}>
           <div>
-            <span style={styles.label}>From card</span>
+            <span style={styles.label}>From card (above target)</span>
             <div style={{ ...styles.field, border: '1px solid transparent', paddingLeft: 0 }}>{slabStart(slabs, index) + 1}</div>
           </div>
           <div>
-            <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card</label>
+            <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card (above target)</label>
             <input id={`${id}-to-${index}`} style={styles.field} type="number" step="1" min={slabStart(slabs, index) + 1} placeholder="No limit" required={index < slabs.length - 1} value={slab.max_target} onChange={(e) => change(index, { max_target: e.target.value })} />
           </div>
           <div>
@@ -170,8 +170,8 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
   const body = useRef(null);
   const [form, setForm] = useState(() => (plan ? {
     designation: plan.designation, all: plan.applies_to === 'ALL', employee_ids: plan.employees.map((e) => e.id),
-    from: plan.effective_from, to: plan.effective_to, products: plan.products.map(fromSaved), cross_sales: plan.cross_sales.map(fromSaved)
-  } : { designation: 'TC', all: false, employee_ids: [], from: `${currentMonth()}-01`, to: lastDay(currentMonth()), products: [newItem()], cross_sales: [] }));
+    from: plan.effective_from, to: plan.effective_to, products: plan.products.map(fromSaved), cross_sales: plan.cross_sales.map(fromSaved), description: plan.description || ''
+  } : { designation: 'TC', all: false, employee_ids: [], from: `${currentMonth()}-01`, to: lastDay(currentMonth()), products: [newItem()], cross_sales: [], description: '' }));
 
   useEffect(() => {
     let active = true;
@@ -224,7 +224,7 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
     try {
       const res = await api.post(PLANS_URL, {
         id: plan?.id || null, designation: form.designation, applies_to: form.all ? 'ALL' : 'SELECTED', employee_ids: form.all ? [] : form.employee_ids,
-        effective_from: form.from, effective_to: form.to,
+        effective_from: form.from, effective_to: form.to, description: form.description.trim(),
         products: form.products.map((p) => ({
           bank_id: p.bank_id, target_type: p.target_type, fixed_target: p.fixed_target, salary_divisor: p.salary_divisor,
           card_categories: p.card_categories, priority_category: p.priority_category,
@@ -339,7 +339,7 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                       </span>
                     </div>
                     <BankRates id={id} item={item} banks={banks} used={used} withPriority C={C} styles={{ ...styles, extra: target }} onChange={(patch) => changeItem('products', item.key, patch)}
-                      hint={item.target_slabs.length ? 'Slabs pay from card 1 once the target is met. The rates above are not added.' : 'Each card above the target earns its rate.'} />
+                      hint={item.target_slabs.length ? 'Slabs apply only to cards above the target: slab card 1 is the first card after it. Cards up to the target pay ₹0. The rates above are not added.' : 'Each card above the target earns its rate.'} />
                     {item.bank_id && <Slabs id={id} slabs={item.target_slabs} onChange={(target_slabs) => changeItem('products', item.key, { target_slabs })} styles={styles} />}
                   </section>
                 );
@@ -364,6 +364,15 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                 </section>
               ))}
               <button type="button" style={addButton} onClick={() => change({ cross_sales: [...form.cross_sales, newItem()] })}><FaPlus size={11} /> Add cross-sale product</button>
+
+              <div style={{ margin: '22px 2px 4px' }}>
+                <label htmlFor="dir-description" style={{ ...heading, display: 'block', marginBottom: '4px' }}>Description</label>
+                <p id="dir-description-hint" style={{ ...styles.hint, marginBottom: '8px' }}>Optional. Employees on this plan see it in My Incentives.</p>
+                <textarea id="dir-description" aria-describedby="dir-description-hint" rows={4} maxLength={MAX_DESCRIPTION} placeholder="Add notes or conditions for this plan"
+                  style={{ ...styles.field, display: 'block', resize: 'vertical', minHeight: '96px', fontFamily: 'inherit', lineHeight: 1.5 }}
+                  value={form.description} onChange={(e) => change({ description: e.target.value })} />
+                <div style={{ ...styles.hint, textAlign: 'right', marginTop: '4px' }}>{form.description.length} / {MAX_DESCRIPTION}</div>
+              </div>
             </>
           )}
         </div>

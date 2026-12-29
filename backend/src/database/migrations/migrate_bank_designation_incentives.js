@@ -46,10 +46,17 @@ async function migrateBankDesignationIncentives() {
     CREATE INDEX IF NOT EXISTS idx_emp_incentive_tx_month
     ON employee_incentive_transactions (incentive_month, employee_id) WHERE incentive_month IS NOT NULL
   `);
-  // TL / Manager / Senior Manager: one row per bank and month for the whole team
+  // incentive_month = the month the cards were approved in. payout_month = the salary that pays it, when that is a later
+  // one because the salary of incentive_month was already approved (NULL = the salary of incentive_month itself).
+  // carry_no: a team incentive is one row per bank and month (0), plus one row for each later payout of late cards.
   await query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS ux_emp_incentive_tx_team
-    ON employee_incentive_transactions (employee_id, bank_id, incentive_month) WHERE transaction_type = 'TEAM'
+    ALTER TABLE employee_incentive_transactions
+    ADD COLUMN IF NOT EXISTS payout_month DATE,
+    ADD COLUMN IF NOT EXISTS carry_no SMALLINT NOT NULL DEFAULT 0
+  `);
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_emp_incentive_tx_payout
+    ON employee_incentive_transactions (payout_month, employee_id) WHERE payout_month IS NOT NULL
   `);
 
   // One row per person deducted, so an approved payroll locks only that person's deduction
@@ -105,6 +112,7 @@ async function migrateBankDesignationIncentives() {
     CREATE INDEX IF NOT EXISTS idx_incentive_plans_lookup
     ON incentive_plans (designation, status, effective_from, effective_to)
   `);
+  await query(`ALTER TABLE incentive_plans ADD COLUMN IF NOT EXISTS description TEXT`);
   await query(`
     CREATE TABLE IF NOT EXISTS incentive_plan_products (
       id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -141,7 +149,6 @@ async function migrateBankDesignationIncentives() {
   `);
   await query(`CREATE INDEX IF NOT EXISTS idx_incentive_plan_employees_employee ON incentive_plan_employees (employee_id)`);
 
-  // Created last: when this table exists, everything above does too (see isReady in the service)
   await query(`
     CREATE TABLE IF NOT EXISTS incentive_month_settlements (
       incentive_month DATE PRIMARY KEY,
@@ -150,6 +157,15 @@ async function migrateBankDesignationIncentives() {
       updated_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
+  // A card of this month changed after the month was calculated
+  await query(`ALTER TABLE incentive_month_settlements ADD COLUMN IF NOT EXISTS dirty_at TIMESTAMPTZ`);
+
+  // Created last: when this index exists, everything above does too (see isReady in the service)
+  await query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_emp_incentive_tx_team_part
+    ON employee_incentive_transactions (employee_id, bank_id, incentive_month, carry_no) WHERE transaction_type = 'TEAM'
+  `);
+  await query(`DROP INDEX IF EXISTS ux_emp_incentive_tx_team`); // allowed one team row per month only
   logger.info('migrate_bank_designation_incentives: done');
 }
 

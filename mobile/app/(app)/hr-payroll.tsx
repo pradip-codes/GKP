@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -113,6 +113,8 @@ export default function HRPayrollScreen() {
     basic: '', da: '', hra: '', conveyance: '', medical_allowance: '', special_allowance: '', other_fixed_allowance: '',
   });
   const [structLoading, setStructLoading] = useState(false);
+  const [structReady, setStructReady] = useState(''); // the employee whose salary is in the form; nobody else's can be saved
+  const structRequest = useRef('');
 
   // Overtime / adjustment forms
   const [otForm, setOtForm] = useState({ employee_id: '', ot_date: '', approved_hours: '', hourly_rate: '', multiplier: '2', remarks: '' });
@@ -339,34 +341,42 @@ export default function HRPayrollScreen() {
     ]);
   };
 
-  // Load the employee's current active structure so a save never zeroes other components.
+  // Load every part of the salary the payroll uses, so a save never drops or carries over an amount.
   const loadStructure = async (employeeId: string) => {
+    structRequest.current = employeeId;
     setStructEmp(employeeId);
+    setStructReady('');
+    setStructForm(Object.fromEntries(SALARY_FIELDS.map(([key]) => [key, ''])));
     try {
       setStructLoading(true);
       const res = await apiClient.get(`/hr/payroll/salary-structure/${employeeId}`);
-      const rec = res.data?.data?.record || res.data?.data?.resolved || {};
-      const pick = (v: any) => (v === null || v === undefined ? '' : String(v));
+      const r = res.data?.data?.resolved;
+      if (!r) throw new Error('No salary data');
+      if (structRequest.current !== employeeId) return; // another employee was selected meanwhile
+      const pick = (v: any) => (Number(v) > 0 ? String(v) : '');
       setStructForm({
-        basic: pick(rec.basic),
-        da: pick(rec.da),
-        hra: pick(rec.hra),
-        conveyance: pick(rec.conveyance),
-        medical_allowance: pick(rec.medical_allowance),
-        special_allowance: pick(rec.special_allowance),
-        other_fixed_allowance: pick(rec.other_fixed_allowance),
+        basic: pick(r.basic),
+        da: pick(r.da),
+        hra: pick(r.hra),
+        conveyance: pick(r.conveyance),
+        medical_allowance: pick(r.medicalAllowance),
+        special_allowance: pick(r.specialAllowance),
+        other_fixed_allowance: pick(r.otherFixedAllowance),
       });
+      setStructReady(employeeId);
     } catch (e: any) {
-      Alert.alert('Error', e.response?.data?.message || 'Failed to load salary structure');
-    } finally { setStructLoading(false); }
+      if (structRequest.current === employeeId) Alert.alert('Error', e.response?.data?.message || 'Failed to load salary structure. Select the employee again.');
+    } finally { if (structRequest.current === employeeId) setStructLoading(false); }
   };
 
   const handleSaveStructure = async () => {
     if (!structEmp || !structForm.basic) { Alert.alert(i18n.t('app_app_hr_payroll.alert_validation','Validation'), i18n.t('app_app_hr_payroll.alertmsg_select_employee_and_enter_basi','Select employee and enter Basic Salary')); return; }
+    if (structReady !== structEmp) { Alert.alert('Validation', 'The salary is not loaded yet. Select the employee again.'); return; }
     try {
       setActionLoading('struct');
-      await apiClient.put(`/hr/payroll/salary-structure/${structEmp}`, structForm);
-      showMsg('Salary structure saved');
+      const res = await apiClient.put(`/hr/payroll/salary-structure/${structEmp}`, structForm);
+      showMsg(res.data?.message || 'Salary structure saved');
+      if (structRequest.current === structEmp) loadStructure(structEmp);
     } catch (e: any) {
       Alert.alert('Error', e.response?.data?.message || 'Failed to save structure');
     } finally { setActionLoading(null); }
@@ -808,7 +818,7 @@ export default function HRPayrollScreen() {
           <Text style={{ fontSize: 11, fontWeight: '600', color: textMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 }}>{i18n.t('hr_payroll.configuration','Configuration')} </Text>
           <Text style={{ fontSize: 15, fontWeight: '600', color: textPrimary, marginBottom: 4 }}>{i18n.t('hr_payroll.salary_structure_breakdown','Salary Structure & Breakdown')} </Text>
           <Text style={{ fontSize: 12, color: textMuted, lineHeight: 18, marginBottom: 14 }}>
-            Default structure assigns candidate's offered salary as Basic. EPF: 12% of (Basic + DA) up to ₹15,000 ceiling. ESI: 0.75% gross up to ₹21,000.
+            The total is the employee's offered salary. Payroll always splits it as Basic 50%, HRA 40% of Basic, Conveyance 10% and the rest as Other Allowance. EPF: 12% of (Basic + DA) up to ₹15,000 ceiling. ESI: 0.75% gross up to ₹21,000.
           </Text>
           <Text style={styles.fieldLabel}>{i18n.t('hr_payroll.employee','Employee *')} </Text>
           {renderEmployeeChips(structEmp, loadStructure)}
@@ -828,7 +838,7 @@ export default function HRPayrollScreen() {
               </View>
             ))}
           </View>
-          <TouchableOpacity style={[styles.generateBtn, { alignSelf: 'flex-start', marginTop: 14 }]} onPress={handleSaveStructure} disabled={actionLoading === 'struct'}>
+          <TouchableOpacity style={[styles.generateBtn, { alignSelf: 'flex-start', marginTop: 14 }]} onPress={handleSaveStructure} disabled={actionLoading === 'struct' || structReady !== structEmp}>
             {actionLoading === 'struct' ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600' }}>{i18n.t('hr_payroll.update_salary_structure','Update Salary Structure')} </Text>}
           </TouchableOpacity>
         </View>

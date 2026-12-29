@@ -1,7 +1,11 @@
-const { query } = require('../../config/database');
+const { query, getClient } = require('../../config/database');
 const logger = require('../../config/logger');
 const { resolveCompany, DEFAULT_COMPANY_NAME } = require('./companies');
-const { isGoLiveMonth, monthKey, designationCode } = require('../../utils/helpers/designationIncentiveCalc');
+const { isGoLiveMonth, goLiveMonth, monthKey, designationCode } = require('../../utils/helpers/designationIncentiveCalc');
+const { PERSON_KEY_SQL } = require('../../utils/helpers/attendanceSql');
+const { resolveLinkedIncentiveEmployeeIds } = require('../../utils/helpers/employeeIncentiveRules');
+const { PAYROLL_TARGETS_SQL, payrollProfile } = require('../../utils/helpers/salaryProfile');
+const cache = require('../../services/cache.service');
 const designationIncentives = require('../incentives/designation-incentive.service');
 
 // ── Config helpers (system_config with defaults) ──────────────────────────────
@@ -170,14 +174,16 @@ async function resolveSalaryStructure(employeeId) {
 // Same weekly-off schedule and holidays as the employee's attendance page.
 const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
-async function getWorkCalendar(employeeId, year, month) {
+async function getWorkCalendar(employeeIds, year, month) {
+  const employeeId = employeeIds[0];
   const { start, end } = monthRange(year, month);
   const sundayOff = (dayKey) => dayKey !== 'sunday';
   try {
     const { rows: empRows } = await query(
       `SELECT e.user_id, e.designation, u.role::text AS role
-       FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $1`,
-      [employeeId]
+       FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = ANY($1::uuid[])
+       ORDER BY (e.user_id IS NOT NULL) DESC, (e.id = $2) DESC LIMIT 1`,
+      [employeeIds, employeeId]
     );
     const emp = empRows[0];
     if (!emp) return { isWorkday: sundayOff, holidays: new Set() };
@@ -229,13 +235,15 @@ const DAY_CREDIT = { PRESENT: 1, LATE: 1, FULL_TIME: 1, PART_TIME: 1, HOLIDAY: 1
 // Goes through the month day by day. Company holidays and weekly offs are paid and are not working days.
 // estimate: today and later days are not counted as unpaid yet (what the employee sees during the month).
 // Otherwise they are, so a payroll approved before the month ends never pays for days not worked.
+// employeeId: one id, or all profiles of the person (the salary profile first). Attendance is stored on the profile of the login.
 async function getAttendanceSummary(employeeId, year, month, joiningDate = null, workingDaysType = 'MON_SAT', { estimate = false } = {}) {
+  const employeeIds = [].concat(employeeId);
   const { start, end, lastDay } = monthRange(year, month);
   const { rows } = await query(
     `SELECT attendance_date::text AS d, status
      FROM employee_attendance
-     WHERE employee_id = $1 AND attendance_date BETWEEN $2::date AND $3::date`,
-    [employeeId, start, end]
+     WHERE employee_id = ANY($1::uuid[]) AND attendance_date BETWEEN $2::date AND $3::date`,
+    [employeeIds, start, end]
   ).catch((e) => {
     if (e.code === '42P01') return { rows: [] };
     throw e;
@@ -244,11 +252,13 @@ async function getAttendanceSummary(employeeId, year, month, joiningDate = null,
   const statusOn = new Map();
   rows.forEach((r) => {
     const status = String(r.status || 'PRESENT').toUpperCase();
-    raw[status] = (raw[status] || 0) + 1;
-    statusOn.set(String(r.d).slice(0, 10), status);
+    const day = String(r.d).slice(0, 10);
+    // Two profiles with the same day: the one that earns more counts, once
+    if (!statusOn.has(day) || (DAY_CREDIT[status] ?? 0) > (DAY_CREDIT[statusOn.get(day)] ?? 0)) statusOn.set(day, status);
   });
+  statusOn.forEach((status) => { raw[status] = (raw[status] || 0) + 1; });
 
-  const { isWorkday, holidays } = await getWorkCalendar(employeeId, year, month);
+  const { isWorkday, holidays } = await getWorkCalendar(employeeIds, year, month);
   const joined = dateKey(joiningDate);
   const today = todayIst();
 
@@ -325,21 +335,24 @@ async function getMonthIncentive(employeeId, year, month) {
 
   // From go-live the incentive month decides, not the day the row was created.
   // The shortfall recovery is returned separately and becomes a deduction line of its own.
-  if (isGoLiveMonth(monthKey(year, month)) && await designationIncentives.isReady()) {
+  if (isGoLiveMonth(monthKey(year, month))) {
+    await designationIncentives.requireReady();
     const salary = await designationIncentives.getSalaryIncentive(employeeId, year, month);
     return { ...salary, amount: salary.amount + bonus };
   }
   // Only Super-Admin-RELEASED incentives enter salary. Types in use:
   // DIRECT (application sync), BONUS (target rules), EARNED (legacy).
+  // An incentive of a go-live month belongs to that salary only, whatever day its row was created.
   const { rows } = await query(
     `SELECT COALESCE(SUM(amount),0)::float AS total, COUNT(*)::int AS cnt
-     FROM employee_incentive_transactions
+     FROM employee_incentive_transactions it
      WHERE employee_id = $1
+       AND COALESCE((to_jsonb(it)->>'incentive_month')::date < $4::date, true)
        AND UPPER(transaction_type::text) IN ('EARNED','DIRECT','BONUS')
        AND UPPER(status::text) IN ('RELEASE','RELEASED','PAID','COMPLETED')
        AND wallet_ledger_id IS NULL -- already paid into the employee's wallet
        AND created_at::date BETWEEN $2::date AND $3::date`,
-    [employeeId, start, end]
+    [employeeId, start, end, `${goLiveMonth()}-01`]
   ).catch((e) => {
     if (e.code === '42P01') return { rows: [{ total: 0, cnt: 0 }] };
     throw e;
@@ -352,28 +365,28 @@ async function getMonthIncentive(employeeId, year, month) {
 }
 
 // ── Approved Overtime for the month ───────────────────────────────────────────
-async function getMonthOvertime(employeeId, year, month) {
+async function getMonthOvertime(employeeId, year, month) { // one id, or all profiles of the person
   const { start, end } = monthRange(year, month);
   const { rows } = await query(
     `SELECT COALESCE(SUM(approved_hours),0)::float AS hours,
             COALESCE(SUM(ROUND((approved_hours * hourly_rate * multiplier)::numeric, 2)),0)::float AS amount
      FROM employee_overtime_records
-     WHERE employee_id = $1
+     WHERE employee_id = ANY($1::uuid[])
        AND status = 'APPROVED'
        AND ot_date BETWEEN $2::date AND $3::date`,
-    [employeeId, start, end]
+    [[].concat(employeeId), start, end]
   ).catch(() => ({ rows: [{ hours: 0, amount: 0 }] }));
   return { hours: rows[0]?.hours || 0, amount: rows[0]?.amount || 0 };
 }
 
 // ── Approved Adjustments (Bonus, Special Incentives, Advances, Loan EMI, etc.)
-async function getMonthAdjustments(employeeId, year, month) {
+async function getMonthAdjustments(employeeId, year, month) { // one id, or all profiles of the person
   const { rows } = await query(
     `SELECT adjustment_type, label, amount::float AS amount
      FROM employee_payroll_adjustments
-     WHERE employee_id = $1 AND year = $2 AND month = $3 AND status = 'APPROVED'
+     WHERE employee_id = ANY($1::uuid[]) AND year = $2 AND month = $3 AND status = 'APPROVED'
      ORDER BY created_at ASC`,
-    [employeeId, year, month]
+    [[].concat(employeeId), year, month]
   ).catch(() => ({ rows: [] }));
   return rows;
 }
@@ -385,10 +398,10 @@ async function getMonthWalletLatePenalties(employeeId, year, month) {
     `SELECT COUNT(*)::int AS cnt, COALESCE(SUM(ap.penalty_amount), 0)::float AS total
      FROM attendance_penalties ap
      JOIN employee_attendance ea ON ea.id = ap.attendance_id
-     WHERE ap.employee_id = $1
+     WHERE ap.employee_id = ANY($1::uuid[])
        AND ea.attendance_date BETWEEN $2::date AND $3::date
        AND ea.status = 'LATE'`,
-    [employeeId, start, end]
+    [[].concat(employeeId), start, end]
   ).catch((e) => {
     if (e.code === '42P01') return { rows: [{ cnt: 0, total: 0 }] };
     throw e;
@@ -423,11 +436,12 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     || findCompany(empRows[0]?.company_name)
     || companyForDesignation(empRows[0]?.designation);
   const statutoryCompany = company.statutoryApplicable !== false;
-  const attendance = await getAttendanceSummary(employeeId, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType, { estimate: opts.estimate === true });
+  const profileIds = await resolveLinkedIncentiveEmployeeIds(employeeId);
+  const attendance = await getAttendanceSummary(profileIds, year, month, empRows[0]?.joining_date || null, cfg.workingDaysType, { estimate: opts.estimate === true });
   const incentive = await getMonthIncentive(employeeId, year, month);
-  const overtime = await getMonthOvertime(employeeId, year, month);
-  const adjustments = await getMonthAdjustments(employeeId, year, month);
-  const walletLate = await getMonthWalletLatePenalties(employeeId, year, month);
+  const overtime = await getMonthOvertime(profileIds, year, month);
+  const adjustments = await getMonthAdjustments(profileIds, year, month);
+  const walletLate = await getMonthWalletLatePenalties(profileIds, year, month);
 
   const basic = structure.basic;
   const da = structure.da;
@@ -478,9 +492,9 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   const lopAmount = round2(halfDayDeduction + absentDeduction);
 
   // ESI: employee 0.75% / employer 3.25% of earned gross (after Absent & Half-Day LOP, excluding Late Fine),
-  // eligible only when the fixed monthly employees.offered_salary is > 0 and <= ₹21,000 ceiling
-  // (no ₹16,000 minimum floor; annual_ctc is never re-divided here).
-  const fixedBaseForEsi = structure.offeredSalary > 0 ? structure.offeredSalary : 0;
+  // eligible only when the fixed monthly salary (offered salary, else the structure total) is > 0 and
+  // <= ₹21,000 ceiling (no ₹16,000 minimum floor; annual_ctc is never re-divided here).
+  const fixedBaseForEsi = structure.offeredSalary > 0 ? structure.offeredSalary : structure.fixedGross;
   // Overtime is excluded from ESI wages (statutory definition).
   const esiWageBase = Math.max(0, round2(grossEarnings - preJoiningAmount - lopAmount - overtimeAmount));
   const esiEligible = statutoryCompany && fixedBaseForEsi > 0 && fixedBaseForEsi <= cfg.esiCeiling && esiWageBase > 0;
@@ -510,7 +524,7 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     ...(medical > 0 ? [{ label: 'Medical Allowance', amount: round2(medical) }] : []),
     ...(special > 0 ? [{ label: 'Special Allowance', amount: round2(special) }] : []),
     ...(otherFixed > 0 ? [{ label: 'Other Allowance', amount: round2(otherFixed) }] : []),
-    { label: 'Incentives', amount: incentives },
+    { label: 'Incentives', amount: incentives, ...(incentive.carried > 0 ? { note: `Includes ₹${round2(incentive.carried).toFixed(2)} from earlier months` } : {}) },
     { label: 'Overtime', amount: overtimeAmount },
     ...(bonusAmount > 0 ? [{ label: 'Bonus', amount: bonusAmount }] : []),
     ...(otherEarningsAmount > 0 ? [{ label: 'Other Approved Earnings', amount: otherEarningsAmount }] : [])
@@ -585,6 +599,7 @@ async function computePayroll(employeeId, year, month, opts = {}) {
     month,
     monthName: `${MONTH_NAMES[month - 1]} ${year}`,
     salarySource: structure.source,
+    offeredSalary: round2(structure.offeredSalary > 0 ? structure.offeredSalary : structure.fixedGross),
     companyName: company.name,
     company,
     statutoryCompany,
@@ -609,17 +624,19 @@ async function computePayroll(employeeId, year, month, opts = {}) {
 }
 
 // ── Persist / upsert a payroll record ─────────────────────────────────────────
-async function upsertPayrollRecord(employeeId, computation, generatedBy, status = 'PENDING_APPROVAL', dbClient = null) {
+// onlyPending: a rejected payroll is not touched either (automatic recalculation)
+async function upsertPayrollRecord(employeeId, computation, generatedBy, status = 'PENDING_APPROVAL', dbClient = null, { onlyPending = false } = {}) {
+  const untouched = onlyPending ? ['APPROVED', 'PAID', 'REJECTED'] : ['APPROVED', 'PAID'];
+  const untouchedSql = untouched.map((s) => `'${s}'`).join(',');
   const execQuery = dbClient ? (text, p) => dbClient.query(text, p) : query;
 
-  // Never overwrite existing APPROVED or PAID payroll records
-  const { rows: existingLocked } = await execQuery(
+  // Never overwrite existing APPROVED or PAID payroll records, also not one approved while this was calculated
+  const finalRecord = async () => (await execQuery(
     `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
     [employeeId, computation.year, computation.month]
-  );
-  if (existingLocked.length > 0 && ['APPROVED', 'PAID'].includes(String(existingLocked[0].status || '').toUpperCase())) {
-    return existingLocked[0];
-  }
+  )).rows[0];
+  const existing = await finalRecord();
+  if (untouched.includes(String(existing?.status || '').toUpperCase())) return existing;
 
   const params = [
     employeeId, computation.month, computation.year,
@@ -665,16 +682,17 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
         gross_earnings = EXCLUDED.gross_earnings,
         total_deductions = EXCLUDED.total_deductions,
         net_pay = EXCLUDED.net_pay,
-        status = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.status ELSE EXCLUDED.status END,
-        rejection_reason = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.rejection_reason ELSE NULL END,
+        status = EXCLUDED.status,
+        rejection_reason = NULL,
         generated_by = EXCLUDED.generated_by,
         company_name = EXCLUDED.company_name,
         updated_at = NOW()
+      WHERE payroll_records.status NOT IN (${untouchedSql})
       RETURNING *`,
       params
     );
     if (dbClient) await dbClient.query('RELEASE SAVEPOINT upsert_pr_sp');
-    return rows[0];
+    return rows[0] || await finalRecord();
   } catch (err) {
     if (dbClient) await dbClient.query('ROLLBACK TO SAVEPOINT upsert_pr_sp').catch(() => {});
     if (err.code !== '42703') throw err;
@@ -698,10 +716,11 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
         gross_earnings = EXCLUDED.gross_earnings,
         total_deductions = EXCLUDED.total_deductions,
         net_pay = EXCLUDED.net_pay,
-        status = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.status ELSE EXCLUDED.status END,
-        rejection_reason = CASE WHEN payroll_records.status IN ('APPROVED','PAID') THEN payroll_records.rejection_reason ELSE NULL END,
+        status = EXCLUDED.status,
+        rejection_reason = NULL,
         generated_by = EXCLUDED.generated_by,
         updated_at = NOW()
+      WHERE payroll_records.status NOT IN (${untouchedSql})
       RETURNING *`,
       [
         employeeId, computation.month, computation.year,
@@ -714,17 +733,159 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
         status, generatedBy || null
       ]
     );
-    return rows[0];
+    return rows[0] || await finalRecord();
   }
 }
 
-// Generate payroll for all active employees (or a subset) for a month
+/**
+ * Calculates the payrolls waiting for approval again, after a change of salary, joining date or incentives.
+ * Approved, paid and rejected payrolls are never touched. year + month: only that month.
+ */
+async function recalculatePendingPayrolls(employeeIds, { year = null, month = null, incentivesSettled = false } = {}) {
+  const result = { recalculated: 0, failed: 0 };
+  if (!employeeIds.length) return result;
+  const { rows } = await query(
+    `SELECT employee_id, year, month, company_name, generated_by, status FROM payroll_records
+     WHERE employee_id = ANY($1::uuid[]) AND status IN ('PENDING_APPROVAL', 'DRAFT')
+       AND ($2::int IS NULL OR (year = $2::int AND month = $3::int))
+     ORDER BY year, month`,
+    [employeeIds, year, month]
+  );
+  for (const record of rows) {
+    try {
+      const computed = await computePayroll(record.employee_id, record.year, record.month, { companyName: record.company_name || undefined, incentivesSettled });
+      await upsertPayrollRecord(record.employee_id, computed, record.generated_by, record.status, null, { onlyPending: true });
+      result.recalculated++;
+    } catch (err) {
+      result.failed++; // an approval compares the amounts again, so an old one cannot be approved
+      logger.error(`[PAYROLL] recalculation of ${record.year}-${record.month} failed for employee ${record.employee_id}: ${err.message}`);
+    }
+  }
+  return result;
+}
+
+/** After a salary or joining date was saved. Returns the end of the message for the screen. A failure here does not undo the save. */
+async function afterSalaryChange(employeeId) {
+  try {
+    const ids = await resolveLinkedIncentiveEmployeeIds(employeeId);
+    await Promise.all(ids.map((id) => cache.del(`employee:profile:${id}`))).catch(() => {});
+    const { recalculated, failed } = await recalculatePendingPayrolls(ids);
+    return `${recalculated ? ` Pending payrolls calculated again: ${recalculated}.` : ''}${failed ? ` Not calculated: ${failed}. Please generate them again.` : ''}`;
+  } catch (err) {
+    logger.error(`[PAYROLL] pending payrolls of employee ${employeeId} were not calculated again: ${err.message}`);
+    return ' The pending payrolls could not be calculated again. Please generate them again.';
+  }
+}
+
+// ── Approval ──────────────────────────────────────────────────────────────────
+const fail = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
+const sameAmount = (a, b) => Math.abs(Number(a) - Number(b)) < 0.01;
+
+/**
+ * The only way a payroll becomes APPROVED: /hr/payroll, /senior-hr/payroll and both payslip reviews use it.
+ * A salary must be set, the month must be over, a rejected payroll must be calculated again first, the saved amounts must still be right, and
+ * a person with two profiles is approved once per month.
+ * stopOnWarning: also refuses a payroll with a warning (approval of many at once, where nobody looks at each).
+ */
+async function approvePayroll(recordId, approvedBy, { stopOnWarning = false } = {}) {
+  const { rows: [record] } = await query(
+    `SELECT pr.*, e.full_name, e.employee_id AS code FROM payroll_records pr JOIN employees e ON e.id = pr.employee_id WHERE pr.id = $1`, [recordId]
+  );
+  if (!record) throw fail('Payroll not found', 404);
+  if (record.status === 'REJECTED') throw fail('This payroll was rejected. Calculate it again first.');
+  if (!['PENDING_APPROVAL', 'DRAFT'].includes(record.status)) throw fail('This payroll is already approved');
+  requireMonthEnded(record.year, record.month);
+
+  await settleIncentives(record.year, record.month);
+  const client = await getClient();
+  try {
+    await client.query('BEGIN');
+    // Incentives of this person that are being saved or released right now are waited for, later ones go to the next salary
+    await designationIncentives.lockSalary(client.query.bind(client), record.employee_id, { exclusive: true });
+
+    const { rows: [other] } = await client.query(`
+      SELECT e.employee_id AS code FROM payroll_records pr JOIN employees e ON e.id = pr.employee_id LEFT JOIN users u ON u.id = e.user_id
+      WHERE pr.year = $1 AND pr.month = $2 AND pr.id <> $3 AND pr.status IN ('APPROVED', 'PAID')
+        AND ${PERSON_KEY_SQL} = (SELECT ${PERSON_KEY_SQL} FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $4)
+      LIMIT 1
+    `, [record.year, record.month, recordId, record.employee_id]);
+    if (other) throw fail(`This person already has an approved payroll for the month under the code ${other.code}`);
+
+    // The saved amounts may be from before the month ended, or from before a correction of attendance, salary or incentives
+    const now = await computePayroll(record.employee_id, record.year, record.month, { companyName: record.company_name, incentivesSettled: true });
+    if (!now.hasSalaryConfig) throw fail('No salary is set for this employee. Save the offered salary first, then calculate the payroll again.');
+    if (!sameAmount(now.grossEarnings, record.gross_earnings) || !sameAmount(now.totalDeductions, record.total_deductions) || !sameAmount(now.netPay, record.net_pay)) {
+      throw fail('Attendance, salary or incentives changed after this payroll was calculated. Calculate it again first.');
+    }
+    if (stopOnWarning && now.attendanceSummary.warnings.length) throw fail(now.attendanceSummary.warnings[0]);
+
+    const { rows: [approved] } = await client.query(`
+      UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), rejection_reason = NULL, updated_at = NOW()
+      WHERE id = $1 AND status IN ('PENDING_APPROVAL', 'DRAFT') AND gross_earnings = $3 AND total_deductions = $4 AND net_pay = $5
+      RETURNING *
+    `, [recordId, approvedBy, record.gross_earnings, record.total_deductions, record.net_pay]);
+    if (!approved) throw fail('This payroll was changed by someone else. Please check it again.');
+    await client.query('COMMIT');
+    return { ...approved, full_name: record.full_name, code: record.code };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+const requireMonthEnded = (year, month) => {
+  if (monthRange(year, month).end >= todayIst()) throw fail('This is possible after the month ends. Until then the remaining days count as unpaid.');
+};
+
+/** The profile of this person that gets the salary of the month. */
+const getSalaryProfileId = async (employeeId, year, month) => payrollProfile(await resolveLinkedIncentiveEmployeeIds(employeeId), year, month);
+
+/** For approving a payslip request: the approved payroll of the month, calculated and approved now when there is none yet. */
+async function ensureApprovedPayroll(profileId, year, month, approvedBy, { companyName } = {}) {
+  const employeeId = await getSalaryProfileId(profileId, year, month);
+  const { rows: [existing] } = await query(
+    `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`, [employeeId, year, month]
+  );
+  const status = String(existing?.status || '').toUpperCase();
+  if (['APPROVED', 'PAID'].includes(status)) return existing;
+  if (status === 'REJECTED') throw fail('The payroll of this month was rejected. Calculate it again first.');
+  requireMonthEnded(year, month);
+  const computed = await computePayroll(employeeId, year, month, { companyName });
+  const saved = await upsertPayrollRecord(employeeId, computed, approvedBy, 'PENDING_APPROVAL');
+  return ['APPROVED', 'PAID'].includes(saved.status) ? saved : approvePayroll(saved.id, approvedBy);
+}
+
+const APPROVALS_AT_ONCE = 4;
+/** Approves several payrolls. One that cannot be approved, or has a warning, is left for a person to look at. */
+async function approvePayrolls(recordIds, approvedBy) {
+  const queue = [...recordIds];
+  const failed = [];
+  let approved = 0;
+  const work = async () => {
+    while (queue.length) {
+      const id = queue.shift();
+      try {
+        await approvePayroll(id, approvedBy, { stopOnWarning: true });
+        approved++;
+      } catch (err) {
+        if (!err.statusCode) logger.error(`[PAYROLL] approval failed for ${id}: ${err.message}`);
+        failed.push({ id, reason: err.statusCode ? err.message : 'Could not be approved' });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: APPROVALS_AT_ONCE }, work));
+  return { approved, failed };
+}
+
+// Generate payroll for all active employees (or a subset) for a month. A person with two profiles gets one payroll.
 async function generateMonthlyPayroll(year, month, employeeIds = null, generatedBy = null) {
-  let empQuery = `SELECT id FROM employees WHERE employee_status = 'ACTIVE'`;
-  const params = [];
+  let empQuery = `SELECT x.id FROM ${PAYROLL_TARGETS_SQL}`;
+  const params = [year, month];
   if (Array.isArray(employeeIds) && employeeIds.length > 0) {
     params.push(employeeIds);
-    empQuery += ` AND id = ANY($1::uuid[])`;
+    empQuery += ` WHERE x.id = ANY($3::uuid[])`;
   }
   const { rows: employees } = await query(empQuery, params);
 
@@ -744,6 +905,20 @@ async function generateMonthlyPayroll(year, month, employeeIds = null, generated
   }
   return results;
 }
+
+// The monthly salary a final payroll was calculated from: its fixed earnings
+const FIXED_EARNINGS = ['Basic Salary', 'Dearness Allowance', 'HRA', 'Conveyance Allowance', 'Medical Allowance', 'Special Allowance', 'Other Allowance'];
+const fixedSalaryOf = (earnings) => round2((earnings || []).filter((e) => FIXED_EARNINGS.includes(e.label)).reduce((sum, e) => sum + Number(e.amount || 0), 0));
+
+/** Why the net salary can be much lower than the offered salary, in words for the employee. */
+const salaryNotes = (offeredSalary, deductions) => {
+  const has = (label) => (deductions || []).some((d) => Number(d.amount) > 0 && String(d.label).startsWith(label));
+  return [
+    ...(offeredSalary > 0 ? [] : ['No salary is set for you yet. Please contact HR.']),
+    ...(has('Days Before Joining') ? ['Days before your joining date are not paid. If your joining date is wrong, please contact HR.'] : []),
+    ...(has('Absent / Unpaid Leave') ? ['Days without attendance or approved leave are not paid. If you worked on those days, ask HR to correct your attendance.'] : [])
+  ];
+};
 
 // Employee-facing: latest approved/paid record or live computation.
 // The live one is an estimate: days still to come are not unpaid leave.
@@ -765,6 +940,7 @@ async function getEmployeeMonthView(employeeId, year, month) {
   if (record && ['APPROVED', 'PAID'].includes(String(record.status || '').toUpperCase())) {
     computed = {
       ...comp,
+      offeredSalary: record.earnings ? fixedSalaryOf(record.earnings) : comp.offeredSalary,
       isEstimate: false,
       remainingDays: 0,
       halfDays: record.attendance_summary?.halfDays ?? comp.halfDays,
@@ -792,6 +968,8 @@ async function getEmployeeMonthView(employeeId, year, month) {
     month,
     year,
     monthName: comp.monthName,
+    offered_salary: computed.offeredSalary,
+    notes: salaryNotes(computed.offeredSalary, computed.deductions),
     record: record ? {
       id: record.id,
       status: record.status,
@@ -812,7 +990,7 @@ async function getEmployeeMonthView(employeeId, year, month) {
   };
 }
 
-// YTD PF/ESI summary for Documents & Reports PF tab
+// YTD PF/ESI summary for Documents & Reports PF tab. employeeId: one id, or all profiles of the person.
 async function getEmployeePfYtd(employeeId, year) {
   const { rows } = await query(
     `SELECT
@@ -824,8 +1002,8 @@ async function getEmployeePfYtd(employeeId, year) {
        COALESCE(SUM(net_pay),0)::float AS net_ytd,
        COUNT(*)::int AS months_count
      FROM payroll_records
-     WHERE employee_id = $1 AND year = $2 AND status IN ('APPROVED','PAID')`,
-    [employeeId, year]
+     WHERE employee_id = ANY($1::uuid[]) AND year = $2 AND status IN ('APPROVED','PAID')`,
+    [[].concat(employeeId), year]
   );
   return rows[0] || {};
 }
@@ -842,6 +1020,12 @@ module.exports = {
   getMonthAdjustments,
   computePayroll,
   upsertPayrollRecord,
+  recalculatePendingPayrolls,
+  afterSalaryChange,
+  getSalaryProfileId,
+  approvePayroll,
+  approvePayrolls,
+  ensureApprovedPayroll,
   generateMonthlyPayroll,
   getEmployeeMonthView,
   getEmployeePfYtd

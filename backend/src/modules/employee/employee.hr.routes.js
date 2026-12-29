@@ -6,6 +6,7 @@ const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { createNotification } = require('../notifications/service');
 const { success, created, error, forbidden, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+const { payrollProfile, ownProfileIds } = require('../../utils/helpers/salaryProfile');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SALARY_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -86,6 +87,14 @@ router.get('/hr-data', roleCheck('EMPLOYEE'), async (req, res, next) => {
       ).catch(() => ({ rows: [] }))
     ]);
 
+    // The salary can be on another profile of the same person
+    let offeredSalary = req.employee.offered_salary;
+    if (!(Number(offeredSalary) > 0)) {
+      const now = getCurrentKolkataYearMonth();
+      const salaryId = await payrollProfile(await ownProfileIds(req.employee), now.year, now.month);
+      if (salaryId !== empId) offeredSalary = (await query(`SELECT offered_salary FROM employees WHERE id = $1`, [salaryId])).rows[0]?.offered_salary;
+    }
+
     const documents = [...officialDocsRes.rows, ...empDocsRes.rows]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
@@ -95,7 +104,7 @@ router.get('/hr-data', roleCheck('EMPLOYEE'), async (req, res, next) => {
         designation: req.employee.designation || null,
         department: req.employee.department || null,
         branch_office: req.employee.branch_office || null,
-        offered_salary: req.employee.offered_salary != null ? Number(req.employee.offered_salary) : null,
+        offered_salary: offeredSalary != null ? Number(offeredSalary) : null,
         annual_ctc: req.employee.annual_ctc != null ? Number(req.employee.annual_ctc) : null
       },
       incentiveSummary: {
@@ -169,7 +178,6 @@ router.get('/hr-documents/:id/download', roleCheck('EMPLOYEE'), async (req, res,
 // GET /api/v1/employee/payslip-requests — Own payslip requests newest first
 router.get('/payslip-requests', roleCheck('EMPLOYEE'), async (req, res, next) => {
   try {
-    const empId = req.employee.id;
     const { rows } = await query(
       `SELECT id,
               COALESCE(salary_month, LPAD(year::text, 4, '0') || '-' || LPAD(month::text, 2, '0')) AS salary_month,
@@ -178,9 +186,9 @@ router.get('/payslip-requests', roleCheck('EMPLOYEE'), async (req, res, next) =>
               COALESCE(review_note, rejection_reason) AS review_note,
               reviewed_at
        FROM payslip_requests
-       WHERE employee_id = $1
+       WHERE employee_id = ANY($1::uuid[])
        ORDER BY COALESCE(requested_at, created_at) DESC`,
-      [empId]
+      [await ownProfileIds(req.employee)]
     );
 
     return success(res, rows);
@@ -210,16 +218,18 @@ router.post('/payslip-requests', roleCheck('EMPLOYEE'), async (req, res, next) =
       return error(res, 'You can request this payslip after the month ends', 400);
     }
 
-    const empId = req.employee.id;
+    // The request belongs to the profile that gets the salary of the month
+    const ownIds = await ownProfileIds(req.employee);
+    const empId = await payrollProfile(ownIds, year, month);
 
     // Reject duplicate PENDING request for the same month
     const { rows: existingPending } = await query(
       `SELECT id FROM payslip_requests
-       WHERE employee_id = $1
+       WHERE employee_id = ANY($1::uuid[])
          AND status = 'PENDING'
          AND (salary_month = $2 OR (year = $3 AND month = $4))
        LIMIT 1`,
-      [empId, rawMonth, year, month]
+      [ownIds, rawMonth, year, month]
     );
     if (existingPending.length > 0) {
       return error(res, 'A pending payslip request already exists for this salary month', 409);
@@ -294,9 +304,9 @@ router.get('/payslip-requests/:id/download', roleCheck('EMPLOYEE'), async (req, 
        LEFT JOIN payroll_records pr
          ON pr.id = ps.payroll_record_id
          OR (ps.payroll_record_id IS NULL AND pr.employee_id = ps.employee_id AND pr.year = ps.year AND pr.month = ps.month)
-       WHERE ps.id = $1 AND ps.employee_id = $2
+       WHERE ps.id = $1 AND ps.employee_id = ANY($2::uuid[])
        LIMIT 1`,
-      [reqId, req.employee.id]
+      [reqId, await ownProfileIds(req.employee)]
     );
 
     if (rows.length === 0) {

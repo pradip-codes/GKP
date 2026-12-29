@@ -645,7 +645,7 @@ Generated On  : ${new Date().toLocaleString()}
             <div style={{ background: C.bgSecondary, padding: '14px', borderRadius: '12px', border: `1px solid ${C.border}` }}>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800 }}>Offered Monthly Salary</span>
               <strong style={{ display: 'block', color: '#059669', fontSize: '15px' }}>
-                {jDetails.offered_salary || emp.offered_salary ? `₹${Number(jDetails.offered_salary || emp.offered_salary).toLocaleString('en-IN')}` : 'Not Specified'}
+                {Number(emp.offered_salary) || Number(jDetails.offered_salary) ? `₹${(Number(emp.offered_salary) || Number(jDetails.offered_salary)).toLocaleString('en-IN')}` : 'Not Specified'}
               </strong>
             </div>
           </div>

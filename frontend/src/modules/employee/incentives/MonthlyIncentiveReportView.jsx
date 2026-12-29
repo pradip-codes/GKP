@@ -438,7 +438,7 @@ export default function MonthlyIncentiveReportView({ employeeId = null, initialM
                           </td>
                           <td style={{ padding: '10px 16px', textAlign: 'center' }}>
                             {app.approval_sequence ? (() => {
-                              // Blue: card within the monthly target (₹0). Green: paid card above the target, or paid by a slab.
+                              // Blue: card within the monthly target (₹0). Green: paid card above the target.
                               const isTargetCard = app.approval_sequence <= (app.bank_target || 0) && !(parseFloat(app.tx_amount) > 0);
                               const badgeColor = isTargetCard ? '#3B82F6' : '#10B981';
                               return (

@@ -281,7 +281,7 @@ const [activeTab, setActiveTab] = useState(() => {
           work_location: jDetails.work_location || emp.work_location || 'None',
           reporting_manager: jDetails.reporting_manager || '',
           employment_type: jDetails.employment_type || emp.employment_type || 'None',
-          offered_salary: jDetails.offered_salary || emp.offered_salary || '',
+          offered_salary: Number(emp.offered_salary) || Number(jDetails.offered_salary) || '',
           incentive_structure: jDetails.incentive_structure || 'None',
           notice_period_days: jDetails.notice_period_days || emp.notice_period_days || 'None',
           referred_by: jDetails.referred_by || emp.referred_by || '',

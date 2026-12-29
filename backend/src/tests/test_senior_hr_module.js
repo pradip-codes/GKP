@@ -323,6 +323,14 @@ const existingUser = (role) => (sql) => {
     for (const status of ['REJECTED', 'APPROVED', 'PAID']) { respond = payrollDb(false, { status }); assert.strictEqual((await approve()).status, 409, status); }
     assert.deepStrictEqual(payrollWrites(), []);
     respond = payrollDb(false);
+    const unset = await approve();
+    assert.deepStrictEqual([unset.status, /No salary is set/.test(unset.body.message)], [409, true]);
+    assert.deepStrictEqual(payrollWrites(), []);
+    // With a salary, and saved amounts equal to the calculation
+    const withSalary = (record) => (sql) => (/SELECT offered_salary FROM employees/.test(sql) ? [{ offered_salary: '25000' }] : payrollDb(false, record)(sql));
+    respond = withSalary();
+    const now = await require('../modules/payroll/payroll.service').computePayroll(TARGET, 2026, 1);
+    respond = withSalary({ gross_earnings: now.grossEarnings, total_deductions: now.totalDeductions, net_pay: now.netPay });
     const res = await approve();
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
     assert.strictEqual(payrollWrites().length, 1);

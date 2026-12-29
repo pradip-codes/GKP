@@ -23,6 +23,7 @@ const { axisDumpSelectSql, AXIS_DUMP_PRIVATE_COLUMNS } = require('../../utils/he
 const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const { isGoLiveMonth } = require('../../utils/helpers/designationIncentiveCalc');
 const designationIncentives = require('../incentives/designation-incentive.service');
+const { isEmployeeApplication, isCommissionStatus, NO_COMMISSION_MESSAGE } = require('../../utils/helpers/employeeApplication');
 const insurance = require('./insurance.service');
 const { hasTitle, getStatusAccessLevel, SALES_EXEC_TITLES, HDFC_ONLY_TITLES } = require('../../utils/helpers/operatorAccess');
 const {
@@ -1680,6 +1681,12 @@ const updateStatus = async (req, res, next) => {
       return forbidden(res, statusError);
     }
 
+    const isEmployeeApp = await isEmployeeApplication(app, (q, p) => client.query(q, p));
+    if (isEmployeeApp && isCommissionStatus(targetStatus)) {
+      await client.query('ROLLBACK');
+      return error(res, NO_COMMISSION_MESSAGE, 400);
+    }
+
     const isNewApproval = targetStatus === 'approved' && !app.approved_at;
     if (isNewApproval) await ensureApplicationCommission(app, client);
 
@@ -1704,7 +1711,7 @@ const updateStatus = async (req, res, next) => {
     `, [targetStatus, approvedAt, historyEntry, app.id, isRejected, appFileGenVal || null, req.user.id]);
 
     // Add the partner's commission to their wallet (on hold until it is released)
-    if (isNewApproval && app.partner_id && !app.employee_id && parseFloat(app.commission_amount || 0) > 0
+    if (isNewApproval && app.partner_id && !isEmployeeApp && parseFloat(app.commission_amount || 0) > 0
       && await paysCommissionOnApproval(app.product_id, isAppFileYes)) {
       try {
         await client.query('SAVEPOINT comm_sp');
@@ -1743,7 +1750,7 @@ const updateStatus = async (req, res, next) => {
 
           // 1. Process Product Commission & Team Override
           const baseComm = parseFloat(app.commission_amount || 0);
-          if (baseComm > 0) {
+          if (baseComm > 0 && !isEmployeeApp) {
             await teamService.processTeamOverrideCommission(app.id, app.partner_id, baseComm);
           }
 
@@ -1952,7 +1959,14 @@ const updateCommission = async (req, res, next) => {
     const { status, amount } = req.body;
 
     const { rows: [app] } = await client.query(`SELECT * FROM applications WHERE id = $1 FOR UPDATE`, [id]);
-    if (!app) return notFound(res);
+    if (!app) {
+      await client.query('ROLLBACK');
+      return notFound(res);
+    }
+    if (await isEmployeeApplication(app, (q, p) => client.query(q, p))) {
+      await client.query('ROLLBACK');
+      return error(res, NO_COMMISSION_MESSAGE, 400);
+    }
 
     let receivedAt = app.commission_received_at;
     let paidAt = app.commission_paid_at;
@@ -2077,6 +2091,8 @@ const approveApplication = async (req, res, next) => {
     }
 
     await ensureApplicationCommission(app, client);
+    // An employee's application earns an incentive, never a partner commission as well
+    const isEmployeeApp = await isEmployeeApplication(app, (q, p) => client.query(q, p));
 
     await client.query(`
       UPDATE applications SET 
@@ -2084,17 +2100,16 @@ const approveApplication = async (req, res, next) => {
         approved_amount=COALESCE($1, approved_amount, loan_amount), 
         approved_at=NOW(), 
         approved_by=COALESCE(approved_by, $3),
-        commission_status='approved',
-        commission_received_at=NOW(),
-        commission_paid_at=NOW(),
+        commission_status=CASE WHEN $4::boolean THEN commission_status ELSE 'approved' END,
+        commission_received_at=CASE WHEN $4::boolean THEN commission_received_at ELSE NOW() END,
+        commission_paid_at=CASE WHEN $4::boolean THEN commission_paid_at ELSE NOW() END,
         updated_at=NOW()
       WHERE id=$2
-    `, [approved_amount, app.id, req.user.id]);
+    `, [approved_amount, app.id, req.user.id, isEmployeeApp]);
 
     // Split payout trigger
     const commValue = app.commission_amount || 0;
-    // An employee's application earns an incentive, never a partner commission as well
-    if (!app.employee_id) {
+    if (!isEmployeeApp) {
       // Same client: this transaction holds the application row lock, another connection would wait forever
       await creditCommission(app.partner_id, app.id, commValue, `Admin approved commission app ${app.app_number}`, req.user.id, client);
 
@@ -2116,7 +2131,7 @@ const approveApplication = async (req, res, next) => {
     await client.query('COMMIT');
 
     // After COMMIT: it uses its own connection and updates the parent wallet locked above
-    if (!app.employee_id) await processTeamOverrideCommission(app.id, app.partner_id, commValue);
+    if (!isEmployeeApp) await processTeamOverrideCommission(app.id, app.partner_id, commValue);
 
     return success(res, {}, 'Application approved and commission split processed successfully.');
   } catch (err) {
@@ -2312,6 +2327,11 @@ const manualCommission = async (req, res, next) => {
     if (!app) {
       await client.query('ROLLBACK');
       return notFound(res, 'Application or Lead record not found');
+    }
+
+    if (await isEmployeeApplication(app, (q, p) => client.query(q, p))) {
+      await client.query('ROLLBACK');
+      return error(res, NO_COMMISSION_MESSAGE, 400);
     }
 
     await client.query(`
@@ -4305,6 +4325,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
       }
       const statusError = getStatusChangeError(req.user, appRes.rows[0].status, currentStatus);
       if (statusError) return forbidden(res, statusError);
+      if (isCommissionStatus(currentStatus) && !isCommissionStatus(appRes.rows[0].status) && await isEmployeeApplication(appRes.rows[0])) return error(res, NO_COMMISSION_MESSAGE, 400);
       await dropRestrictedApprovals(appRes.rows[0]);
     }
 
@@ -4548,7 +4569,7 @@ const updateBankProcessingStatus = async (req, res, next) => {
     }
 
     // An employee's application earns an incentive, never a partner commission as well
-    if (shouldCreditCommission && !app.employee_id) {
+    if (shouldCreditCommission && !(await isEmployeeApplication(app))) {
       try {
         await creditCommission(
           app.partner_id,
@@ -5106,7 +5127,7 @@ const bulkUpdateStatus = async (req, res, next) => {
       return forbidden(res, 'You do not have access to some of the selected insurance applications.');
     }
     // All or nothing: one application outside the user's scope rejects the whole request
-    const { rows: currentApps } = await client.query(`SELECT id, status::text AS status FROM applications WHERE id = ANY($1::uuid[]) FOR UPDATE`, [ids]);
+    const { rows: currentApps } = await client.query(`SELECT id, status::text AS status, employee_id, submitted_by FROM applications WHERE id = ANY($1::uuid[]) FOR UPDATE`, [ids]);
     if ((await findInaccessibleApplicationIds((q, p) => client.query(q, p), req.user, ids)).length > 0) {
       await client.query('ROLLBACK');
       return forbidden(res, 'Some of the selected applications are not in your assigned scope. Nothing was changed.');
@@ -5115,6 +5136,14 @@ const bulkUpdateStatus = async (req, res, next) => {
     if (statusError) {
       await client.query('ROLLBACK');
       return forbidden(res, statusError);
+    }
+    if (isCommissionStatus(normalizedStatus)) {
+      for (const a of currentApps) {
+        if (await isEmployeeApplication(a, (q, p) => client.query(q, p))) {
+          await client.query('ROLLBACK');
+          return error(res, `Nothing was changed: at least one selected application belongs to an employee. ${NO_COMMISSION_MESSAGE}`, 400);
+        }
+      }
     }
     // Secure Parameterized Query
     const historyEntry = JSON.stringify([{ status: normalizedStatus, updated_by: req.user?.id, updated_at: new Date().toISOString(), remarks: remarks || null }]);
@@ -6211,6 +6240,11 @@ const updateApplicationDetails = async (req, res, next) => {
       return error(res, 'Marking application status as Operational Verified is reserved for Administrative Operators.', 403);
     }
 
+    if (status !== app.status && isCommissionStatus(status) && await isEmployeeApplication(app, (q, p) => client.query(q, p))) {
+      await client.query('ROLLBACK');
+      return error(res, NO_COMMISSION_MESSAGE, 400);
+    }
+
     const appNumToSave = (resolvedBankAppNumber || effectiveLosNo || bank_application_number || bank_ref_number || '').trim();
     const employerToSave = employer || company_name || null;
     const parsedDob = parseDobToIso(dob);
@@ -7123,7 +7157,7 @@ const updateApplicationDetails = async (req, res, next) => {
     if (isCardActivationUserLocal) {
       // This role cannot change the status (checked above), so its saves never touch commission or incentive
     } else if ((isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase())) && app.commission_amount > 0 && app.partner_id) {
-      if (app.employee_id) {
+      if (await isEmployeeApplication(app, (q, p) => client.query(q, p))) {
         // An employee's application earns an incentive, never a partner commission as well
         await client.query(`UPDATE applications SET approved_at = COALESCE(approved_at, NOW()) WHERE id = $1`, [app.id]);
       } else if (app.commission_status !== 'approved') {
@@ -7949,13 +7983,14 @@ const releaseCommission = async (req, res, next) => {
     const { id } = req.params;
 
     const { rows: [app] } = await client.query(
-      `SELECT a.id, a.app_number, a.partner_id, a.commission_amount, a.commission_status, a.status
+      `SELECT a.id, a.app_number, a.partner_id, a.commission_amount, a.commission_status, a.status, a.employee_id, a.submitted_by
        FROM applications a
        WHERE a.id = $1`,
       [id]
     );
 
     if (!app) return notFound(res, 'Application not found');
+    if (await isEmployeeApplication(app, (q, p) => client.query(q, p))) return error(res, NO_COMMISSION_MESSAGE, 400);
 
     if (app.commission_status === 'released') {
       return error(res, 'Commission has already been released for this application', 400);
@@ -8065,11 +8100,12 @@ const holdCommission = async (req, res, next) => {
     const { remarks } = req.body;
 
     const { rows: [app] } = await query(
-      `SELECT id, app_number, commission_status FROM applications WHERE id::text = $1 OR app_number = $1 OR tracking_token = $1`,
+      `SELECT id, app_number, commission_status, employee_id, submitted_by FROM applications WHERE id::text = $1 OR app_number = $1 OR tracking_token = $1`,
       [id]
     );
 
     if (!app) return notFound(res, 'Application not found');
+    if (await isEmployeeApplication(app)) return error(res, NO_COMMISSION_MESSAGE, 400); // the hold also sets a commission status
 
     if (app.commission_status === 'released') {
       return error(res, 'Cannot hold commission that has already been released', 400);

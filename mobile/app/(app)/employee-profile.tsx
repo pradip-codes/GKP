@@ -249,7 +249,7 @@ export default function EmployeeProfileScreen() {
               {[
                 ['Registration Status', `✓ ${jDetails.form_status || 'SUBMITTED'}`, '#10B981'],
                 ['Date of Joining', jDetails.joining_date ? new Date(jDetails.joining_date).toLocaleDateString('en-IN') : 'Active', colors.text],
-                ['Offered Monthly Salary', jDetails.offered_salary || emp.offered_salary ? `₹${Number(jDetails.offered_salary || emp.offered_salary).toLocaleString('en-IN')}` : 'Not Specified', '#047857'],
+                ['Offered Monthly Salary', Number(emp.offered_salary) || Number(jDetails.offered_salary) ? `₹${(Number(emp.offered_salary) || Number(jDetails.offered_salary)).toLocaleString('en-IN')}` : 'Not Specified', '#047857'],
               ].map(([label, value, color]) => (
                 <View key={label as string} style={[styles.miniStat, { backgroundColor: bgSecondary, borderColor: borderCol, flexBasis: '30%', flexGrow: 1 }]}>
                   <Text style={[styles.infoLabel, { color: colors.textMid }]}>{label}</Text>

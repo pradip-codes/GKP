@@ -418,7 +418,7 @@ export default function EmployeeIncentivesScreen() {
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-                  <Text style={{ fontSize: 11.5, color: colors.textMid }}>{tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-IN') : 'N/A'}</Text>
+                  <Text style={{ fontSize: 11.5, color: colors.textMid }}>{tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-IN') : 'N/A'}{tx.incentive_month_key ? ` · With salary ${tx.payout_month_key || tx.incentive_month_key}` : ''}</Text>
                   {tx.payment_reference ? <Text style={{ fontSize: 11, color: colors.primary, fontWeight: '600' }}>Ref: {tx.payment_reference}</Text> : null}
                 </View>
               </View>

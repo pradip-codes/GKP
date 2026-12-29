@@ -134,6 +134,10 @@ function mockQuery(sql, params = []) {
       rows: store.payroll_records.filter((pr) => pr.employee_id === params[0] && pr.year === params[1] && pr.month === params[2])
     });
   }
+  // Shared payroll approval: the saved payroll with its employee
+  if (/SELECT pr\.\*, e\.full_name/i.test(s)) {
+    return Promise.resolve({ rows: store.payroll_records.filter((pr) => pr.id === params[0]).map((pr) => ({ ...pr })) });
+  }
   if (/INSERT INTO payroll_records/i.test(s)) {
     const existing = store.payroll_records.find((pr) => pr.employee_id === params[0] && pr.year === params[2] && pr.month === params[1]);
     if (existing && ['APPROVED', 'PAID'].includes(existing.status)) return Promise.resolve({ rows: [existing] });
@@ -174,6 +178,7 @@ function mockQuery(sql, params = []) {
   }
 
   // Employees lookup
+  if (/^SELECT offered_salary FROM employees WHERE id = \$1/i.test(s)) return Promise.resolve({ rows: [{ offered_salary: '25000' }] });
   if (/FROM employees WHERE user_id = \$1/i.test(s)) {
     return Promise.resolve({ rows: store.employees.filter((e) => e.user_id === params[0]) });
   }
@@ -216,9 +221,9 @@ function mockQuery(sql, params = []) {
   }
 
   // Payslip requests
-  if (/SELECT id FROM payslip_requests WHERE employee_id = \$1 AND status = 'PENDING'/i.test(s)) {
+  if (/SELECT id FROM payslip_requests WHERE employee_id = ANY\(\$1::uuid\[\]\) AND status = 'PENDING'/i.test(s)) {
     const match = store.payslip_requests.filter(
-      (p) => p.employee_id === params[0] && p.status === 'PENDING' && (p.salary_month === params[1] || (p.year === params[2] && p.month === params[3]))
+      (p) => params[0].includes(p.employee_id) && p.status === 'PENDING' && (p.salary_month === params[1] || (p.year === params[2] && p.month === params[3]))
     );
     return Promise.resolve({ rows: match });
   }
@@ -246,12 +251,12 @@ function mockQuery(sql, params = []) {
     store.payslip_requests.push(row);
     return Promise.resolve({ rows: [row] });
   }
-  if (/FROM payslip_requests WHERE employee_id = \$1 ORDER BY/i.test(s)) {
-    const rows = store.payslip_requests.filter((p) => p.employee_id === params[0]);
+  if (/FROM payslip_requests WHERE employee_id = ANY\(\$1::uuid\[\]\) ORDER BY/i.test(s)) {
+    const rows = store.payslip_requests.filter((p) => params[0].includes(p.employee_id));
     return Promise.resolve({ rows });
   }
-  if (/FROM payslip_requests ps LEFT JOIN payroll_records pr[\s\S]*WHERE ps\.id = \$1 AND ps\.employee_id = \$2/i.test(s) || /FROM payslip_requests WHERE id = \$1 AND employee_id = \$2/i.test(s)) {
-    const rows = store.payslip_requests.filter((p) => p.id === params[0] && p.employee_id === params[1]).map((p) => {
+  if (/FROM payslip_requests ps LEFT JOIN payroll_records pr[\s\S]*WHERE ps\.id = \$1 AND ps\.employee_id = ANY\(\$2::uuid\[\]\)/i.test(s) || /FROM payslip_requests WHERE id = \$1 AND employee_id = \$2/i.test(s)) {
+    const rows = store.payslip_requests.filter((p) => p.id === params[0] && [].concat(params[1]).includes(p.employee_id)).map((p) => {
       const pr = store.payroll_records.find((r) => r.id === p.payroll_record_id || (r.employee_id === p.employee_id && r.year === p.year && r.month === p.month));
       return { ...p, resolved_payroll_id: pr?.id || null };
     });

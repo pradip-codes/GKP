@@ -471,7 +471,7 @@ export default function EmployeeDashboardRedesigned() {
       }
 
       try {
-        // One server-side summary: bank dump decision first, IST day bounds on created_at.
+        // One server-side summary: bank dump decision first, IST day bounds. Approved applications count on their approval day, others on their creation day.
         const params = performanceRange === 'today' ? { range: 'today' } : { range: 'month', month: performanceMonth };
         if (performanceBankId) params.bank_id = performanceBankId;
         const response = await api.get('/applications/my-performance', {
@@ -832,7 +832,12 @@ export default function EmployeeDashboardRedesigned() {
                   <td style={{ padding: '9px 12px' }}>{a.product_name || '—'}</td>
                   <td style={{ padding: '9px 12px' }}>{a.bank_live_status || '—'}</td>
                   <td style={{ padding: '9px 12px', fontWeight: 700, color: { approved: '#059669', rejected: '#DC2626' }[a.final_bucket] || '#D97706' }}>{a.final_status || '—'}</td>
-                  <td style={{ padding: '9px 12px' }}>{a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</td>
+                  <td style={{ padding: '9px 12px' }}>
+                    {a.created_at ? new Date(a.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}
+                    {a.counted_on && a.created_at && a.counted_on !== new Date(a.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) && (
+                      <span style={{ display: 'block', fontSize: '11px', color: '#059669' }}>Approved {a.counted_on.split('-').map(Number).reverse().join('/')}</span>
+                    )}
+                  </td>
                   <td style={{ padding: '6px 12px' }}>
                     <button
                       type="button"
@@ -2006,7 +2011,7 @@ export default function EmployeeDashboardRedesigned() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(150px, 1fr))', gap: '10px', overflowX: 'auto', paddingBottom: '4px', marginBottom: '16px' }}>
             {[
-              { key: 'all', title: 'Total Applications', value: monthlyPerformanceTotal, description: isTodayPerformance ? 'Created today' : 'For selected month', color: '#059669', background: '#ECFDF5', icon: FaFileAlt },
+              { key: 'all', title: 'Total Applications', value: monthlyPerformanceTotal, description: isTodayPerformance ? 'Created or approved today' : 'For selected month', color: '#059669', background: '#ECFDF5', icon: FaFileAlt },
               { key: 'approved', title: 'Approved', value: monthlyStatusCounts.approved, description: 'Applications approved', color: '#059669', background: '#ECFDF5', icon: FaCheckCircle },
               { key: 'pending', title: 'Pending', value: monthlyStatusCounts.pending, description: 'Applications in progress', color: '#D97706', background: '#FFFBEB', icon: FaClock },
               { key: 'rejected', title: 'Rejected', value: monthlyStatusCounts.rejected, description: 'Applications rejected', color: '#DC2626', background: '#FEF2F2', icon: FaExclamationCircle }
