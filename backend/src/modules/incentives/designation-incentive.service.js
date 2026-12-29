@@ -945,5 +945,5 @@ const getApplicationIncentives = async (applicationIds, { viewerUserId = null } 
 module.exports = {
   isReady, requireReady, payrollLocked, openSalaryMonth, lockSalary, calculateEmployeeMonth, syncApplicationMonth, settleIncentiveMonth, ensureIncentiveMonthSettled, settlePreviousMonth,
   markMonthsForSettlement, refreshPendingPayrolls, getSalaryIncentive, getMonthlyReport, getRecoveryEstimate,
-  getApplicationIncentives, PLAN_ITEMS_SQL
+  getApplicationIncentives, PLAN_ITEMS_SQL, loadDesignationRules
 };

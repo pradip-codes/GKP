@@ -21,6 +21,7 @@ import { useLocalStorageCache } from '../../hooks/useLocalStorageCache';
 import { useAttendanceGate } from './attendance/AttendanceGate';
 import ApplicationDetailsModal from '../partner/leads/ApplicationDetailsModal';
 import MyTargetsThisMonth from './incentives/MyTargetsThisMonth';
+import TopPerformers from '../../components/TopPerformers/TopPerformers';
 
 // Static Banner Image Assets
 import offerBanner from '../home/components/banner/offerbanner.webp';
@@ -1880,6 +1881,8 @@ export default function EmployeeDashboardRedesigned() {
         </div>
 
         <MyTargetsThisMonth />
+
+        <TopPerformers endpoint="/employee/top-performers" />
 
         {/* Monthly Performance & Recharts Trend */}
         <div style={{ marginBottom: '28px' }}>

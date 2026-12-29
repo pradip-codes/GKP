@@ -30,6 +30,7 @@ const { mapWithConcurrency } = require('../../utils/helpers/mapWithConcurrency')
 const { goLiveMonth, validateDesignationRule, isDay } = require('../../utils/helpers/designationIncentiveCalc');
 const { markMonthsForSettlement } = require('../incentives/designation-incentive.service');
 const incentivePlans = require('../incentives/incentive-plan.service');
+const { sendTopPerformers } = require('../incentives/top-performers.service');
 const { afterSalaryChange } = require('../payroll/payroll.service');
 const { ensureSalaryCtcColumns, saveSalaryStructure, saveSalaryCopies, backfillOfferedSalaries } = require('../../utils/helpers/salaryProfile');
 
@@ -815,6 +816,9 @@ router.get('/stats', async (req, res, next) => {
     next(err);
   }
 });
+
+// GET /api/v1/employees/top-performers — this month's best sales staff per designation
+router.get('/top-performers', sendTopPerformers);
 
 // GET /api/v1/employees/assigned-product-links — List assigned employee custom product links
 router.get('/assigned-product-links', async (req, res, next) => {

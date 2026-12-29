@@ -524,6 +524,7 @@ router.use(candidateOnboardingGuard);
 // ── Daily Commitments & Attendance Gated Endpoints ─────────────────────────
 const commitmentsService = require('./employee-commitments.service');
 const requireDayUnlocked = require('../../middleware/attendance/requireDayUnlocked.middleware');
+const { sendTopPerformers } = require('../incentives/top-performers.service');
 
 // GET /day-status is registered earlier (right after jwtAuth) so it never
 // depends on resolveEmployee succeeding — see the dedicated handler above.
@@ -658,6 +659,9 @@ router.post('/cancel-check-out', handleCancelCheckOut);
 
 // Protect all downstream employee routes with Attendance & Commitments Gate
 router.use(requireDayUnlocked);
+
+// GET /api/v1/employee/top-performers — this month's best sales staff per designation
+router.get('/top-performers', sendTopPerformers);
 
 // GET /api/v1/employee/onboarding-status — Check onboarding progress
 router.get('/onboarding-status', async (req, res, next) => {

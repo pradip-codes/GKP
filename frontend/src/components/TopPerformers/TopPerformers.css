@@ -1,0 +1,56 @@
+.tp-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.tp-heading h2 { font-size: 20px; font-weight: 800; margin: 0 0 4px; }
+.tp-heading p { font-size: 13px; margin: 0; }
+.tp-toggle { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 9px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.tp-message { padding: 22px; text-align: center; font-size: 13px; border-radius: 14px; }
+
+.tp-section { margin-bottom: 16px; border-radius: 16px; padding: 18px; min-width: 0; box-shadow: 0 4px 14px rgba(16, 24, 40, .04); }
+.tp-section:last-child { margin-bottom: 0; }
+.tp-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tp-section-head h3 { font-size: 15px; font-weight: 800; margin: 0; }
+.tp-count { border-radius: 20px; padding: 5px 10px; font-size: 11px; font-weight: 800; background: rgba(37, 99, 235, .12); }
+.tp-empty { font-size: 13px; margin: 12px 0 0; }
+
+.tp-row { display: flex; align-items: center; gap: 9px; }
+/* Scrolls by itself, with the arrows, and by swiping */
+.tp-viewport { flex: 1; min-width: 0; display: flex; overflow-x: auto; padding: 16px 4px 18px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tp-viewport::-webkit-scrollbar { display: none; }
+.tp-group { display: flex; flex: 0 0 auto; align-items: stretch; gap: 14px; margin: 0; padding: 0 14px 0 0; list-style: none; }
+
+.tp-arrow { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .2s ease, background .2s ease; }
+.tp-toggle:focus-visible, .tp-arrow:focus-visible, .tp-viewport:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+
+.tp-card { width: 190px; box-sizing: border-box; padding: 16px 12px; border-radius: 14px; text-align: center; transition: transform .25s ease, box-shadow .25s ease; }
+/* The medal cards stay light in the dark theme too, so their text colours are fixed */
+.tp-gold { --tp-accent: #D4AF37; --tp-strong: #6F4E00; --tp-glow: 212, 175, 55; background: linear-gradient(145deg, #FFF9E8, #FFF0B8); }
+.tp-silver { --tp-accent: #A7B0BC; --tp-strong: #3F4B5B; --tp-glow: 160, 170, 185; background: linear-gradient(145deg, #F5F7FA, #DCE2EA); }
+.tp-bronze { --tp-accent: #CD7F32; --tp-strong: #7A3A0C; --tp-glow: 205, 127, 50; background: linear-gradient(145deg, #FFF2E8, #F5D1B3); }
+.tp-gold, .tp-silver, .tp-bronze { --tp-text: #101828; --tp-muted: #3F4B5B; border: 1.5px solid var(--tp-accent); box-shadow: 0 5px 18px rgba(var(--tp-glow), .24); }
+.tp-normal { --tp-accent: #2563EB; --tp-glow: 37, 99, 235; border: 1px solid var(--tp-accent); }
+
+.tp-rank { display: flex; align-items: center; justify-content: center; gap: 5px; height: 26px; margin-bottom: 10px; font-size: 13px; font-weight: 900; color: var(--tp-strong); }
+.tp-photo { position: relative; width: 72px; height: 72px; margin: 0 auto 10px; }
+.tp-avatar { width: 72px; height: 72px; box-sizing: border-box; border-radius: 50%; overflow: hidden; border: 3px solid var(--tp-accent); background: #FFFFFF; color: #64748B; font-size: 46px; display: flex; align-items: center; justify-content: center; }
+.tp-gold .tp-avatar { box-shadow: 0 0 15px rgba(212, 175, 55, .45); }
+.tp-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.tp-crown { position: absolute; top: -12px; right: -9px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, #FFF8D9, #F5D778); border: 2px solid #D4AF37; box-shadow: 0 3px 9px rgba(180, 135, 20, .28); }
+.tp-crown svg { transform: rotate(18deg); }
+.tp-name { min-height: 34px; margin-bottom: 4px; font-size: 13px; font-weight: 800; overflow-wrap: anywhere; color: var(--tp-text); }
+.tp-code { min-height: 14px; margin-bottom: 12px; font-size: 11px; color: var(--tp-muted); }
+.tp-percent { margin-bottom: 8px; padding: 9px 5px; border-radius: 10px; font-size: 10px; font-weight: 700; color: var(--tp-strong); background: rgba(var(--tp-glow), .14); }
+.tp-percent strong { display: block; font-size: 19px; font-weight: 900; }
+.tp-cards { font-size: 11px; font-weight: 600; color: var(--tp-muted); }
+
+@media (hover: hover) {
+  .tp-card:hover { transform: translateY(-5px) scale(1.035); box-shadow: 0 9px 26px rgba(var(--tp-glow), .38); }
+  .tp-arrow:hover { transform: scale(1.1); background: #2563EB !important; color: #FFFFFF !important; }
+}
+@media (max-width: 767px) {
+  .tp-heading h2 { font-size: 18px; }
+  .tp-section { padding: 14px 10px; }
+  .tp-row { gap: 6px; }
+  .tp-card { width: 170px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-card, .tp-arrow { transition: none; }
+}
