@@ -9,7 +9,7 @@ import {
   FaFileAlt, FaVideo, FaUniversity, FaBuilding, FaBriefcase, FaIdCard, FaPhone, FaEnvelope, FaClock, FaUserCircle,
   FaUserTimes, FaUnlink, FaChartLine, FaTrophy, FaEllipsisV, FaDownload, FaRedo, FaInfoCircle, FaChevronRight, FaChevronLeft,
   FaCoins, FaTrash, FaExclamationCircle, FaCamera, FaUserShield,
-  FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt, FaUserPlus
+  FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt, FaUserPlus, FaMoneyBillWave
 } from 'react-icons/fa';
 import api from '../../../services/api';
 import IdentityChecks from '../../../components/Admin/IdentityChecks';
@@ -27,6 +27,7 @@ import {
 const EmployeeReferralManagement = lazy(() => import('../../referrals/EmployeeReferralManagement'));
 const SuperAdminAttendanceDashboard = lazy(() => import('../attendance/SuperAdminAttendanceDashboard'));
 const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
+const HRPayroll = lazy(() => import('../../hr/payroll/HRPayroll'));
 const IncentivePlansTab = lazy(() => import('./IncentivePlansTab'));
 
 /** 'YYYY-MM-DD' of a saved date, for a date input. The server sends midnight of the day, so the local day is the right one. */
@@ -54,7 +55,7 @@ export default function EmployeeManagement() {
   const isMobile = windowWidth < 768;
   const isTablet = windowWidth >= 768 && windowWidth < 1024;
 
-  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus', 'attendance', 'referrals', 'payslips'
+  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus', 'attendance', 'referrals', 'payslips', 'payroll'
   const [drawerEmp, setDrawerEmp] = useState(null); // Right-side drawer / mobile modal selected employee
   const [drawerTab, setDrawerTab] = useState('overview'); // 'overview', 'kyc', 'face', 'access', 'attendance', 'activity'
   const [recordsViewTab, setRecordsViewTab] = useState('recent'); // 'recent', 'processed'
@@ -2100,8 +2101,11 @@ Generated On        : ${new Date().toLocaleString()}
             { id: 'bonus', label: 'Bonus & Targets', icon: <FaCoins />, badge: null },
             { id: 'attendance', label: 'Attendance', icon: <FaClock />, badge: null },
             { id: 'referrals', label: 'Referrals', icon: <FaUserPlus />, badge: null },
-            // Payslip Requests is restricted for SUB_ADMIN (same rule as the old sidebar link)
-            ...(isSubAdminUser(user) ? [] : [{ id: 'payslips', label: 'Payslip Requests', icon: <FaFileAlt />, badge: null }])
+            // Payslip Requests and Payroll are restricted for SUB_ADMIN (same rule as the old sidebar link)
+            ...(isSubAdminUser(user) ? [] : [
+              { id: 'payslips', label: 'Payslip Requests', icon: <FaFileAlt />, badge: null },
+              { id: 'payroll', label: 'Payroll', icon: <FaMoneyBillWave />, badge: null }
+            ])
           ].map(tab => (
             <button 
               key={tab.id}
@@ -4170,6 +4174,13 @@ Generated On        : ${new Date().toLocaleString()}
               <HRPayslipRequests />
             </Suspense>
           </div>
+        )}
+
+        {/* Payroll Tab View: the HR payroll page, with payslip PDF and CSV for the Super Admin */}
+        {activeTab === 'payroll' && !isSubAdminUser(user) && (
+          <Suspense fallback={<div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}><LoadingLogo /></div>}>
+            <HRPayroll embedded showFiles={isSuperAdmin && canExport} />
+          </Suspense>
         )}
 
         {/* Manage Bonus & Targets Tab View */}
