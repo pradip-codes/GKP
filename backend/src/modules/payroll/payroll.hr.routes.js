@@ -7,7 +7,7 @@ const { v4: uuidv4 } = require('uuid');
 const { query, getClient } = require('../../config/database');
 const payrollService = require('./payroll.service');
 const logger = require('../../config/logger');
-const { ensureSalaryCtcColumns } = require('../../utils/helpers/salaryProfile');
+const { ensureSalaryCtcColumns, OFFERED_SALARY_SQL, splitSalary, salaryOfPayroll, isSalaryOutdated, saveSalaryCopies } = require('../../utils/helpers/salaryProfile');
 
 // Mounted inside hr.routes.js — jwtAuth + roleCheck('HR','ADMIN','SUPER_ADMIN') already applied.
 
@@ -56,7 +56,7 @@ router.get('/salary-structure/:employeeId', async (req, res, next) => {
 const SALARY_PARTS = ['basic', 'da', 'hra', 'conveyance', 'medical_allowance', 'special_allowance', 'other_fixed_allowance'];
 
 // PUT /api/v1/hr/payroll/salary-structure/:employeeId — upsert active structure
-// The total is the offered salary. It is saved everywhere the salary is shown, all together or not at all.
+// The total is the offered salary. It is split like in payroll and saved everywhere the salary is shown, all together or not at all.
 router.put('/salary-structure/:employeeId', async (req, res, next) => {
   const { employeeId } = req.params;
   const parts = SALARY_PARTS.map((key) => (String(req.body?.[key] ?? '').trim() === '' ? 0 : Number(req.body[key])));
@@ -64,6 +64,7 @@ router.put('/salary-structure/:employeeId', async (req, res, next) => {
   if (parts.some((n) => !Number.isFinite(n) || n < 0)) return res.status(400).json({ success: false, message: 'Salary amounts must be numbers of ₹0 or more' });
   if (!(total > 0)) return res.status(400).json({ success: false, message: 'The salary must be more than ₹0. Nothing was saved.' });
   if (total > 99999999) return res.status(400).json({ success: false, message: 'The salary is too high. Nothing was saved.' });
+  const s = splitSalary(total);
 
   const client = await getClient().catch(next);
   if (!client) return undefined;
@@ -84,10 +85,9 @@ router.put('/salary-structure/:employeeId', async (req, res, next) => {
          (employee_id, basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::date, CURRENT_DATE),$10)
        RETURNING *`,
-      [employeeId, ...parts, req.body.effective_from || null, req.user.id]
+      [employeeId, s.basic, s.da, s.hra, s.conveyance, s.medicalAllowance, s.specialAllowance, s.otherFixedAllowance, req.body.effective_from || null, req.user.id]
     ));
-    // The copy on the joining form, shown on the profile
-    await client.query(`UPDATE employee_joining_details SET offered_salary = $1, annual_ctc = $2, updated_at = NOW() WHERE employee_id = $3`, [total, Math.round(total * 12), employeeId]);
+    await saveSalaryCopies(client.query.bind(client), employeeId, total);
     await client.query('COMMIT');
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -95,7 +95,7 @@ router.put('/salary-structure/:employeeId', async (req, res, next) => {
   } finally {
     client.release();
   }
-  const pending = await payrollService.afterSalaryChange(employeeId);
+  const pending = await payrollService.afterSalaryChange(employeeId, req.user.id);
   return res.json({ success: true, message: `Salary structure saved.${pending}`, data: saved });
 });
 
@@ -129,7 +129,7 @@ router.get('/records', async (req, res, next) => {
 
     const { rows } = await query(
       `SELECT pr.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department,
-              u.email
+              u.email, ${OFFERED_SALARY_SQL}::float AS offered_salary
        FROM payroll_records pr
        JOIN employees e ON e.id = pr.employee_id
        LEFT JOIN users u ON u.id = e.user_id
@@ -141,6 +141,8 @@ router.get('/records', async (req, res, next) => {
       success: true,
       data: rows.map((r) => ({
         ...r,
+        offered_salary: r.offered_salary || salaryOfPayroll(r),
+        salary_outdated: isSalaryOutdated(r, r.offered_salary),
         gross_earnings: parseFloat(r.gross_earnings),
         total_deductions: parseFloat(r.total_deductions),
         net_pay: parseFloat(r.net_pay),
@@ -201,6 +203,7 @@ router.post('/records/:id/mark-paid', async (req, res, next) => {
   const client = await getClient();
   try {
     await client.query('BEGIN');
+    await payrollService.requireCurrentSalary((await client.query(`SELECT * FROM payroll_records WHERE id = $1 FOR UPDATE`, [req.params.id])).rows[0]);
     const { rows } = await client.query(
       `UPDATE payroll_records SET status = 'PAID', paid_at = NOW(), updated_at = NOW()
        WHERE id = $1 AND status = 'APPROVED' RETURNING *`,
@@ -333,13 +336,14 @@ router.post('/payslip-requests/:id/approve', async (req, res, next) => {
     }
     const salaryId = await payrollService.getSalaryProfileId(request.employee_id, request.year, request.month);
     const { rows: [record] } = await client.query(
-      `SELECT id FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 AND status IN ('APPROVED', 'PAID') FOR SHARE`,
+      `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 AND status IN ('APPROVED', 'PAID') FOR SHARE`,
       [salaryId, request.year, request.month]
     );
     if (!record) {
       await client.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'Approve the payroll of this month first' });
     }
+    await payrollService.requireCurrentSalary(record);
     // A payroll can be linked to one request only
     await client.query(`UPDATE payslip_requests SET payroll_record_id = NULL WHERE payroll_record_id = $1 AND id <> $2`, [record.id, request.id]);
     const { rows } = await client.query(
@@ -528,7 +532,7 @@ router.delete('/documents/:id', async (req, res, next) => {
 router.get('/employees', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT e.id, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.offered_salary
+      `SELECT e.id, e.employee_id AS emp_code, e.full_name, e.designation, e.department, ${OFFERED_SALARY_SQL} AS offered_salary
        FROM employees e
        WHERE e.employee_status IN ('ACTIVE','ONBOARDING')
        ORDER BY e.full_name ASC LIMIT 500`

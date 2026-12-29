@@ -422,6 +422,7 @@ async function calculateEmployeeVerificationState(employeeId) {
     `, [employeeId]).catch(() => ({ rowCount: 0 }));
 
     if (newlyActivated) {
+      await require('../../utils/helpers/salaryProfile').backfillOfferedSalaries([employeeId]);
       await query(`
         UPDATE employee_onboarding_checklist
         SET kyc_verified = true, kyc_verified_at = COALESCE(kyc_verified_at, NOW()),

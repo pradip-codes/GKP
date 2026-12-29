@@ -10,7 +10,7 @@ const { logAction } = require('../admin/audit.service');
 const { createNotification } = require('../notifications/service');
 const { BRANCH_SQL } = require('../../utils/helpers/attendanceSql');
 const { getKolkataTodayDate, sanitizeCsvField } = require('../attendance-reports/attendance-reports.service');
-const { PAYROLL_TARGETS_SQL } = require('../../utils/helpers/salaryProfile');
+const { PAYROLL_TARGETS_SQL, OFFERED_SALARY_SQL, salaryOfPayroll, isSalaryOutdated } = require('../../utils/helpers/salaryProfile');
 const payroll = require('../payroll/payroll.service');
 const { streamPayslipPdf } = require('../payroll/payslipPdf.service');
 const { fail, requireReason } = require('./senior-hr.attendance.service');
@@ -62,7 +62,7 @@ const RECORDS = `(
     pr.working_days, pr.present_days::float AS present_days, pr.leave_days::float AS leave_days, pr.lop_days::float AS unpaid_days, pr.late_count,
     pr.gross_earnings::float AS gross, pr.total_deductions::float AS deductions_total, pr.net_pay::float AS net_pay,
     pr.earnings, pr.deductions, pr.company_name, COALESCE(pr.attendance_summary->'warnings', '[]'::jsonb) AS warnings,
-    pr.approved_at, a.full_name AS approved_by, pr.paid_at
+    pr.approved_at, a.full_name AS approved_by, pr.paid_at, ${OFFERED_SALARY_SQL}::float AS offered_salary
   FROM payroll_records pr
   JOIN employees e ON e.id = pr.employee_id
   LEFT JOIN users u ON u.id = e.user_id
@@ -73,6 +73,9 @@ const RECORDS = `(
 // Active staff who can get a payroll for the month, one profile per person: a person with two profiles must not be paid twice
 const TARGETS = PAYROLL_TARGETS_SQL;
 const JOINED = ` (x.joined IS NULL OR x.joined <= (MAKE_DATE($1::int, $2::int, 1) + INTERVAL '1 month' - INTERVAL '1 day')::date)`;
+
+/** offered_salary: the monthly salary. salary_outdated: this unpaid payroll was calculated from another one. */
+const withSalary = (r) => ({ ...r, offered_salary: r.offered_salary || salaryOfPayroll({ earnings: r.earnings, gross_earnings: r.gross }), salary_outdated: isSalaryOutdated(r, r.offered_salary) });
 
 const listRecords = async (actor, filters = {}) => {
   const { key, year, month, ended } = await parseMonth(filters.month);
@@ -100,7 +103,7 @@ const listRecords = async (actor, filters = {}) => {
   const total = statusWhere ? summary[status] : summary.TOTAL;
   return {
     month: key, month_ended: ended, summary, total, page, limit: PAGE_SIZE, total_pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    rows: list.rows.map(r => ({ ...r, is_self: own.has(r.employee_id) }))
+    rows: list.rows.map(r => ({ ...withSalary(r), is_self: own.has(r.employee_id) }))
   };
 };
 
@@ -109,27 +112,32 @@ const getPlan = async (actor, filters = {}) => {
   const { key, year, month, ended } = await parseMonth(filters.month);
   const params = [year, month];
   const where = `WHERE TRUE${branchCondition(filters.branch, params, 'x.branch')}`;
-  const [targets, pending, own] = await Promise.all([
+  const [targets, pending, own, outdated] = await Promise.all([
     query(`SELECT x.id, x.status FROM ${TARGETS} ${where} AND ${JOINED} ORDER BY x.full_name, x.id`, params),
     query(`SELECT x.id, x.employee_id FROM ${RECORDS} ${where} AND x.status = 'PENDING_APPROVAL' ORDER BY x.full_name, x.id`, params),
-    getOwnEmployeeIds(actor.id)
+    getOwnEmployeeIds(actor.id),
+    payroll.outdatedApprovedPayrolls(year, month)
   ]);
   const count = (...statuses) => targets.rows.filter(t => statuses.includes(t.status)).length;
+  const reopen = targets.rows.filter(t => t.status === 'APPROVED' && outdated.has(t.id)).length;
   return {
     month: key, month_ended: ended, batch_size: 25,
-    generate: targets.rows.filter(t => t.status === null || ['PENDING_APPROVAL', 'DRAFT'].includes(t.status)).map(t => t.id),
-    already_final: count('APPROVED', 'PAID'),
+    generate: targets.rows.filter(t => t.status === null || ['PENDING_APPROVAL', 'DRAFT'].includes(t.status) || (t.status === 'APPROVED' && outdated.has(t.id))).map(t => t.id),
+    reopen, // approved and unpaid, but with an old salary
+    already_final: count('APPROVED', 'PAID') - reopen,
     rejected: count('REJECTED'),
     approve: ended ? pending.rows.filter(r => !own.has(r.employee_id)).map(r => r.id) : []
   };
 };
 
-/** Calculates and saves the payroll of the given staff. Approved, paid and rejected payrolls stay as they are. */
+/** Calculates and saves the payroll of the given staff. Paid, rejected and approved payrolls stay as they are, except unpaid ones with an old salary. */
 const generate = async (actor, body = {}) => {
   const { key, year, month } = await parseMonth(body.month);
   const ids = parseIds(body.employee_ids);
+  const outdated = await payroll.outdatedApprovedPayrolls(year, month);
   const { rows } = await query(
-    `SELECT x.id FROM ${TARGETS} WHERE x.id = ANY($3::uuid[]) AND ${JOINED} AND (x.status IS NULL OR x.status IN ('PENDING_APPROVAL', 'DRAFT'))`, [year, month, ids]
+    `SELECT x.id FROM ${TARGETS} WHERE x.id = ANY($3::uuid[]) AND ${JOINED} AND (x.status IS NULL OR x.status IN ('PENDING_APPROVAL', 'DRAFT') OR (x.status = 'APPROVED' AND x.id = ANY($4::uuid[])))`,
+    [year, month, ids, [...outdated]]
   );
   // An empty list would mean "everyone" to the shared function
   const result = rows.length ? await payroll.generateMonthlyPayroll(year, month, rows.map(r => r.id), actor.id) : { generated: 0, failed: 0 };
@@ -145,13 +153,14 @@ const loadRecord = async (id) => {
   return record;
 };
 
-/** Calculates one payroll again, also after a rejection. */
+/** Calculates one payroll again, also after a rejection, and an approved one that is not paid and has an old salary. */
 const recalculate = async (actor, id) => {
   const record = await loadRecord(id);
   await requireSomeoneElse(actor, record.employee_id, 'You cannot change your own payroll');
-  if (['APPROVED', 'PAID'].includes(record.status)) throw fail('This payroll is already approved', 409);
+  if (record.status === 'PAID') throw fail('This salary is already paid', 409);
   const computed = await payroll.computePayroll(record.employee_id, record.year, record.month, { companyName: record.company_name });
-  await payroll.upsertPayrollRecord(record.employee_id, computed, actor.id, 'PENDING_APPROVAL');
+  if (record.status === 'APPROVED' && !isSalaryOutdated(record, computed.offeredSalary)) throw fail('This payroll is already approved', 409);
+  await payroll.upsertPayrollRecord(record.employee_id, computed, actor.id, 'PENDING_APPROVAL', null, { reopenApproved: true });
   await logAction(actor, 'PAYROLL_GENERATED', id, { month: monthKey(record.year, record.month), previous_status: record.status, previous_net_pay: record.net_pay, net_pay: computed.netPay, panel: 'SENIOR_HR' });
   return { message: `Payroll of ${record.full_name} was calculated again` };
 };
@@ -206,6 +215,7 @@ const reject = async (actor, id, body = {}) => {
 
 const payslipPdf = async (id) => {
   const record = await loadRecord(id);
+  await payroll.requireCurrentSalary(record);
   const { rows: [employee] } = await query(`
     SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.work_location, e.bank_name, e.epf_number, e.uan_number,
       (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
@@ -228,7 +238,7 @@ const payslipPdf = async (id) => {
 const CSV_COLUMNS = [
   ['Employee code', r => r.code], ['Name', r => r.full_name], ['Branch', r => r.branch || 'Not set'], ['Designation', r => r.designation], ['Department', r => r.department],
   ['Company', r => r.company_name], ['Working days', r => r.working_days], ['Present days', r => r.present_days], ['Paid leave', r => r.leave_days], ['Unpaid days', r => r.unpaid_days],
-  ['Late marks', r => r.late_count], ['Gross earnings', r => r.gross.toFixed(2)], ['Total deductions', r => r.deductions_total.toFixed(2)], ['Net pay', r => r.net_pay.toFixed(2)],
+  ['Late marks', r => r.late_count], ['Offered salary', r => withSalary(r).offered_salary.toFixed(2)], ['Gross earnings', r => r.gross.toFixed(2)], ['Total deductions', r => r.deductions_total.toFixed(2)], ['Net pay', r => r.net_pay.toFixed(2)],
   ['Status', r => ({ PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved', PAID: 'Paid', REJECTED: 'Rejected' })[r.status]], ['Rejection reason', r => r.rejection_reason]
 ];
 const csvCell = (value) => `"${String(sanitizeCsvField(value ?? '')).replace(/"/g, '""')}"`;
@@ -298,9 +308,10 @@ const reviewRequest = async (actor, id, body = {}) => {
     let recordId = null;
     if (approving) {
       const { rows: [record] } = await client.query(`
-        SELECT id FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 AND status IN ('APPROVED', 'PAID') FOR SHARE
+        SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 AND status IN ('APPROVED', 'PAID') FOR SHARE
       `, [seen.employee_id, seen.year, seen.month]);
       if (!record) throw fail('Approve the payroll of this month first', 409);
+      await payroll.requireCurrentSalary(record);
       recordId = record.id;
       // A payroll can be linked to one request only
       await client.query(`UPDATE payslip_requests SET payroll_record_id = NULL WHERE payroll_record_id = $1 AND id <> $2`, [recordId, id]);

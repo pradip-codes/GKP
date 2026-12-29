@@ -65,6 +65,7 @@ function GenerateDialog({ month, plan, branchName, onClose, onDone }) {
         <>
           <p>Payroll will be calculated for <strong>{people(plan.generate.length)}</strong> in {branchName}. Payrolls still pending are calculated again.</p>
           {!plan.month_ended && <p className="shr-warning">{monthName(month)} is not over. The remaining days count as unpaid for now, so generate it again after the month ends.</p>}
+          {plan.reopen > 0 && <p className="shr-warning">{people(plan.reopen)} approved but not paid have an old salary. They are calculated again with the offered salary and need approval again.</p>}
           {plan.already_final > 0 && <p className="shr-muted">{people(plan.already_final)} already approved or paid stay as they are.</p>}
           {plan.rejected > 0 && <p className="shr-muted">{people(plan.rejected)} rejected stay rejected. Open one to calculate it again.</p>}
         </>
@@ -139,7 +140,7 @@ function PayrollDialog({ row, month, monthEnded, onClose, onDone, onReject }) {
       footer={!row.is_self && row.status !== 'PAID' && (
         <>
           {canReject && <button type="button" className="shr-btn" disabled={busy} onClick={onReject}>Reject</button>}
-          {row.status !== 'APPROVED' && <button type="button" className="shr-btn" disabled={busy} onClick={change('recalculate')}>Calculate again</button>}
+          {(row.status !== 'APPROVED' || row.salary_outdated) && <button type="button" className="shr-btn" disabled={busy} onClick={change('recalculate')}>Calculate again</button>}
           {pending && monthEnded && <button type="button" className="shr-btn is-primary" disabled={busy} onClick={change('approve')}>Approve</button>}
         </>
       )}
@@ -149,10 +150,12 @@ function PayrollDialog({ row, month, monthEnded, onClose, onDone, onReject }) {
         <StatusChip map={PAYROLL_STATUS} value={row.status} />
       </div>
       {row.status === 'REJECTED' && <p className="shr-warning">Rejected: {row.rejection_reason || 'no reason given'}</p>}
+      {row.salary_outdated && <p className="shr-warning">The offered salary is {money(row.offered_salary)} a month, but this payroll was calculated from another salary. Calculate it again.</p>}
       {row.warnings.map((w) => <p key={w} className="shr-warning">{w}</p>)}
       {row.is_self && <p className="shr-muted">This is your own payroll. Another Senior HR or the Super Admin must review it.</p>}
       {!monthEnded && <p className="shr-muted">Approval opens after {monthName(month)} ends.</p>}
       <ul className="shr-counts">
+        <li><strong>{money(row.offered_salary)}</strong> Offered salary (monthly)</li>
         <li><strong>{row.working_days}</strong> Working days</li><li><strong>{row.present_days}</strong> Present</li><li><strong>{row.leave_days}</strong> Paid leave</li>
         <li><strong>{row.unpaid_days}</strong> Unpaid</li><li><strong>{row.late_count}</strong> Late</li>
       </ul>
@@ -172,7 +175,7 @@ function PayrollTable({ rows, labelOf, open }) {
   return (
     <table className="shr-table">
       <thead>
-        <tr><th>Employee</th><th>Branch</th><th className="shr-num">Present</th><th className="shr-num">Unpaid</th><th className="shr-num">Gross</th><th className="shr-num">Deductions</th><th className="shr-num">Net pay</th><th>Status</th><th>Actions</th></tr>
+        <tr><th>Employee</th><th>Branch</th><th className="shr-num">Present</th><th className="shr-num">Unpaid</th><th className="shr-num">Offered salary</th><th className="shr-num">Gross</th><th className="shr-num">Deductions</th><th className="shr-num">Net pay</th><th>Status</th><th>Actions</th></tr>
       </thead>
       <tbody>
         {rows.map((r) => (
@@ -181,7 +184,8 @@ function PayrollTable({ rows, labelOf, open }) {
             <td>{labelOf(r.branch)}</td>
             <td className="shr-num">{r.present_days} of {r.working_days}</td>
             <td className="shr-num">{r.unpaid_days}</td>
-            <td className="shr-num">{money(r.gross)}</td>
+            <td className="shr-num">{money(r.offered_salary)}</td>
+            <td className="shr-num">{money(r.gross)}{r.salary_outdated && <small>Old salary</small>}</td>
             <td className="shr-num">{money(r.deductions_total)}</td>
             <td className="shr-num"><strong>{money(r.net_pay)}</strong></td>
             <td><StatusChip map={PAYROLL_STATUS} value={r.status} />{r.warnings.length > 0 && <small>Has a warning</small>}</td>

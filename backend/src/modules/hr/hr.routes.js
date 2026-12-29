@@ -8,7 +8,7 @@ const bcrypt = require('bcryptjs');
 const { sendEmployeeInvitationEmail, sendCandidateAssignedToHrEmail, sendCandidateSelectedEmail, sendCandidateRejectionEmail } = require('../../services/email/email.service');
 const { sendSms, sendEmployeeInviteSms } = require('../../services/sms/sms.service');
 const logger = require('../../config/logger');
-const { ensureSalaryCtcColumns } = require('../../utils/helpers/salaryProfile');
+const { ensureSalaryCtcColumns, saveSalaryStructure, saveSalaryCopies } = require('../../utils/helpers/salaryProfile');
 const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { resolveActiveHr, isUuid } = require('../../services/hrDirectory.service');
 const { reassignCandidateAssessmentRound } = require('../public/candidate-assessment.service');
@@ -725,11 +725,6 @@ router.post('/candidates/:id/interview', async (req, res, next) => {
 router.post('/candidates/:id/select', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const offered_salary = parseFloat(req.body.offered_salary || req.body.offeredSalary || req.body.salary) || 25000;
-    const annual_ctc_input = parseFloat(req.body.annual_ctc || req.body.annualCtc || req.body.ctc);
-    const annual_ctc = Number.isFinite(annual_ctc_input) && annual_ctc_input > 0
-      ? Math.round(annual_ctc_input)
-      : Math.round(offered_salary * 12);
     const offered_designation = req.body.offered_designation || req.body.designation || 'TC';
     const offered_department = req.body.offered_department || req.body.department || 'Sales & Distribution';
     const expected_joining_date = req.body.expected_joining_date || req.body.expectedJoiningDate || new Date();
@@ -740,6 +735,13 @@ router.post('/candidates/:id/select', async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Candidate not found' });
     }
     const candidate = candRes.rows[0];
+
+    const offered_salary = parseFloat(req.body.offered_salary || req.body.offeredSalary || req.body.salary) || parseFloat(candidate.offered_salary) || 25000;
+    if (!(offered_salary > 0)) return res.status(400).json({ success: false, message: 'Please enter a valid offered salary' });
+    const annual_ctc_input = parseFloat(req.body.annual_ctc || req.body.annualCtc || req.body.ctc);
+    const annual_ctc = Number.isFinite(annual_ctc_input) && annual_ctc_input > 0
+      ? Math.round(annual_ctc_input)
+      : Math.round(offered_salary * 12);
 
     // Selection resets the password and role of a matching login, so the match must be the candidate's own
     // EMPLOYEE login. Mobile and email can belong to two different accounts: every match is checked.
@@ -864,10 +866,10 @@ router.post('/candidates/:id/select', async (req, res, next) => {
 
     const createdEmp = empInsert.rows[0];
 
-    await query(
-      `UPDATE employee_joining_details SET offered_salary = $1, annual_ctc = $3, updated_at = NOW() WHERE employee_id = $2`,
-      [offered_salary, createdEmp.id, annual_ctc]
-    ).catch(() => {});
+    // The salary structure and the joining form get the same salary
+    await saveSalaryStructure(query, createdEmp.id, offered_salary, req.user.id)
+      .then(() => saveSalaryCopies(query, createdEmp.id, offered_salary, annual_ctc))
+      .catch(e => logger.error(`[SELECT] salary copies of ${employee_id} were not saved: ${e.message}`));
 
     // Create Onboarding Checklist
     await query(
@@ -893,6 +895,9 @@ router.post('/candidates/:id/select', async (req, res, next) => {
        WHERE id = $7`,
       [userId, offered_salary, offered_designation, offered_department, expected_joining_date || null, employee_id, id, annual_ctc]
     );
+
+    // Someone selected again can have payrolls with the old salary
+    await require('../payroll/payroll.service').afterSalaryChange(createdEmp.id, req.user.id);
 
     // Send invitation email and SMS to candidate with credentials & login instructions
     try {

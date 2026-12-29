@@ -3068,7 +3068,7 @@ export default function SuperAdminEmployeesScreen() {
                       onPress={() => {
                         setSelectedCandidate(cand);
                         setOfferedDesignation(cand.target_role || 'TC');
-                        setOfferedSalary(String(cand.expected_salary || 18000));
+                        setOfferedSalary(String(Number(cand.offered_salary) || cand.expected_salary || 18000));
                         setConvertModalVisible(true);
                       }}
                     >

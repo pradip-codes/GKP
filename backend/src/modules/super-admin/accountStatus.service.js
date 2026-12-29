@@ -354,8 +354,10 @@ async function activateAccount(targetUserId, actorAdminId, { isScheduled = false
        OR (email_id ILIKE $2 AND $2 IS NOT NULL) 
        OR (mobile_number = $3 AND $3 IS NOT NULL)
   `, [targetUserId, targetUser.email || null, targetUser.mobile || null]).catch(() => {});
+  const { rows: activated } = await query(`SELECT id FROM employees WHERE user_id = $1`, [targetUserId]).catch(() => ({ rows: [] }));
+  if (activated.length) await require('../../utils/helpers/salaryProfile').backfillOfferedSalaries(activated.map((e) => e.id));
   await query(`
-    UPDATE employee_onboarding_checklist 
+    UPDATE employee_onboarding_checklist
     SET current_stage = 'ACTIVE', activated = true, activated_at = NOW(), overall_progress = 100 
     WHERE employee_id IN (SELECT id FROM employees WHERE user_id = $1)
   `, [targetUserId]).catch(() => {});

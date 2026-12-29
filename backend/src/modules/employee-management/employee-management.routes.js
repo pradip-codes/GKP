@@ -31,7 +31,7 @@ const { goLiveMonth, validateDesignationRule, isDay } = require('../../utils/hel
 const { markMonthsForSettlement } = require('../incentives/designation-incentive.service');
 const incentivePlans = require('../incentives/incentive-plan.service');
 const { afterSalaryChange } = require('../payroll/payroll.service');
-const { ensureSalaryCtcColumns } = require('../../utils/helpers/salaryProfile');
+const { ensureSalaryCtcColumns, saveSalaryStructure, saveSalaryCopies, backfillOfferedSalaries } = require('../../utils/helpers/salaryProfile');
 
 // Helper to convert raw S3 URLs/Keys into presigned S3 download URLs
 const resolveS3Url = async (urlOrKey) => {
@@ -308,7 +308,7 @@ async function syncAndSeedEmployees() {
       SELECT 
         COALESCE(c.reference_code, c.employee_id, u.employee_id, 'CAND' || FLOOR(10000 + RANDOM() * 90000)::text), u.id, c.id, c.full_name, TRIM(c.mobile_number), LOWER(TRIM(c.email_id)),
         c.date_of_birth, c.current_address, COALESCE(c.offered_designation, c.target_role, 'TC'), 'Sales & Support', CURRENT_DATE,
-        COALESCE(c.experience_type, 'Full-time'), COALESCE(c.offered_salary, c.expected_salary, 18000), COALESCE(c.how_did_you_hear, 'Career Portal'),
+        COALESCE(c.experience_type, 'Full-time'), COALESCE(NULLIF(c.offered_salary, 0), NULLIF(c.expected_salary, 0), 18000), COALESCE(c.how_did_you_hear, 'Career Portal'),
         'ONBOARDING', 'PENDING'
       FROM employee_candidates c
       LEFT JOIN users u ON (
@@ -327,6 +327,9 @@ async function syncAndSeedEmployees() {
       )
       ON CONFLICT (mobile_number) DO UPDATE SET user_id = COALESCE(employees.user_id, EXCLUDED.user_id)
     `).catch(e => logger.warn(`Employee candidate sync note: ${e.message}`));
+
+    // Employees without a salary get the one offered to them as a candidate
+    await backfillOfferedSalaries();
 
     // Fix existing employees/users to use candidate reference_code strictly via candidate_id & user_id linkage
     await query(`
@@ -1572,47 +1575,10 @@ router.put('/:id', async (req, res, next) => {
     ).catch(err => logger.warn('Silent catch warning:', err.message));
 
     if (salary) {
-      await query(
-        `UPDATE employee_candidates
-         SET offered_salary = $1, annual_ctc = COALESCE($4, annual_ctc), updated_at = NOW()
-         WHERE id = $2 OR ($2 IS NULL AND reference_code = $3)`,
-        [salary, rows[0].candidate_id || null, rows[0].employee_id, effectiveAnnualCtc]
-      ).catch(err => logger.warn('Candidate offered_salary sync note:', err.message));
-
-      // Synchronize official salary structure when Super Admin changes salary
-      try {
-        const { rows: structureRows } = await query(
-          `SELECT * FROM employee_salary_structures WHERE employee_id = $1 AND is_active = true ORDER BY effective_from DESC LIMIT 1`,
-          [id]
-        );
-        const existingStruct = structureRows[0];
-        if (existingStruct) {
-          const fields = ['basic', 'da', 'hra', 'conveyance', 'medical_allowance', 'special_allowance', 'other_fixed_allowance'];
-          const oldTotal = fields.reduce((sum, field) => sum + Number(existingStruct[field] || 0), 0);
-          let amounts;
-          if (oldTotal > 0) {
-            amounts = fields.map(field => Math.round((Number(existingStruct[field] || 0) / oldTotal) * salary * 100) / 100);
-            const difference = Math.round((salary - amounts.reduce((sum, value) => sum + value, 0)) * 100) / 100;
-            amounts[6] += difference;
-          } else {
-            amounts = [salary, 0, 0, 0, 0, 0, 0];
-          }
-          await query(
-            `UPDATE employee_salary_structures
-             SET basic = $1, da = $2, hra = $3, conveyance = $4, medical_allowance = $5, special_allowance = $6, other_fixed_allowance = $7, updated_at = NOW()
-             WHERE id = $8`,
-            [...amounts, existingStruct.id]
-          );
-        } else {
-          await query(
-            `INSERT INTO employee_salary_structures (employee_id, basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from, created_by)
-             VALUES ($1, $2, 0, 0, 0, 0, 0, 0, CURRENT_DATE, $3)`,
-            [id, salary, req.user?.id || null]
-          );
-        }
-      } catch (structErr) {
-        logger.warn('Salary structure sync note:', structErr.message);
-      }
+      // Same salary in the salary structure, on the joining form and on the candidate
+      await saveSalaryStructure(query, id, salary, req.user?.id || null)
+        .then(() => saveSalaryCopies(query, id, salary, effectiveAnnualCtc))
+        .catch(err => logger.error(`Salary copies of employee ${id} were not saved: ${err.message}`));
     }
 
     // Sync selected bank from Department -> Banks submenu into employee_bank_assignments
@@ -1646,7 +1612,7 @@ router.put('/:id', async (req, res, next) => {
 
     const kept = given(offered_salary) && !salary && before.offered_salary > 0 ? ' The salary was not changed: it must be more than ₹0.' : '';
     const salaryChanged = salary && Math.abs(salary - (before.offered_salary || 0)) >= 0.01;
-    const pending = salaryChanged || joiningDate ? await afterSalaryChange(id) : '';
+    const pending = salaryChanged || joiningDate ? await afterSalaryChange(id, req.user?.id || null) : '';
     res.json({ success: true, message: `Employee details updated successfully.${kept}${pending}`, data: rows[0] });
   } catch (err) {
     next(err);
@@ -1725,6 +1691,7 @@ router.post('/:id/activate', async (req, res, next) => {
 
     // Update onboarding checklist
     if (isActiveBool) {
+      await backfillOfferedSalaries([id]);
       await query(
         `UPDATE employee_onboarding_checklist SET activated = true, activated_at = NOW(), overall_progress = 100, current_stage = 'ACTIVE' WHERE employee_id = $1`,
         [id]
@@ -2192,6 +2159,8 @@ router.post('/create', async (req, res, next) => {
       [empCode, userId, full_name, cleanMobile, cleanEmail, finalDesg, department, work_location, parseFloat(offered_salary) || 25000, req.user?.id || null]
     );
     const employee = empRes.rows[0];
+    await saveSalaryStructure(query, employee.id, Number(employee.offered_salary), req.user?.id || null)
+      .catch(err => logger.error(`Salary structure of employee ${employee.id} was not saved: ${err.message}`));
 
     // 5. Create Checklist record
     await query(

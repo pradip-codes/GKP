@@ -392,6 +392,7 @@ export default function HRPayroll() {
                 <thead>
                   <tr style={{ textAlign: 'left', color: C.textMid, borderBottom: `1px solid ${C.border}`, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                     <th style={{ padding: '10px 12px', fontWeight: 600 }}>Employee</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 600 }}>Offered Salary</th>
                     <th style={{ padding: '10px 12px', fontWeight: 600 }}>Gross Pay</th>
                     <th style={{ padding: '10px 12px', fontWeight: 600 }}>Deductions</th>
                     <th style={{ padding: '10px 12px', fontWeight: 600 }}>Net Payable</th>
@@ -412,7 +413,11 @@ export default function HRPayroll() {
                           </div>
                         </td>
                         <td style={{ padding: '10px 12px', fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}>
+                          {fmt(r.offered_salary)}
+                        </td>
+                        <td style={{ padding: '10px 12px', fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}>
                           {fmt(r.gross_earnings)}
+                          {r.salary_outdated && <div style={{ fontSize: '11px', color: '#B45309', fontFamily: 'inherit' }}>Old salary. Generate again.</div>}
                         </td>
                         <td style={{ padding: '10px 12px', fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums', color: '#991B1B' }}>
                           {fmt(r.total_deductions)}
@@ -681,6 +686,7 @@ export default function HRPayroll() {
           </h3>
           <p style={{ margin: '0 0 16px', fontSize: '12px', color: C.textMid, lineHeight: 1.5 }}>
             The total is the employee's offered salary. Payroll always splits it as Basic 50%, HRA 40% of Basic, Conveyance 10% and the rest as Other Allowance.
+            Saving also recalculates unpaid payrolls. Approved ones that are not marked as paid then need approval again.
             Employee PF: 12% of (Basic + DA) up to ₹15,000 ceiling (Employer EPF 3.67% + EPS 8.33%). ESI: 0.75% / 3.25% up to ₹21,000.
           </p>
           <div style={{ display: 'grid', gap: '12px' }}>

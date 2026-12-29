@@ -3,7 +3,7 @@ const router = express.Router();
 const { query } = require('../../config/database');
 const payrollService = require('./payroll.service');
 const logger = require('../../config/logger');
-const { payrollProfile, ownProfileIds } = require('../../utils/helpers/salaryProfile');
+const { payrollProfile, ownProfileIds, isSalaryOutdated } = require('../../utils/helpers/salaryProfile');
 
 // This router is mounted inside employee.routes.js AFTER jwtAuth + resolveEmployee,
 // so req.employee (employees row) and req.user are already populated.
@@ -50,7 +50,7 @@ router.get('/salary', async (req, res, next) => {
 router.get('/payslips', async (req, res, next) => {
   try {
     const { rows } = await query(
-      `SELECT pr.id, pr.month, pr.year, pr.gross_earnings, pr.total_deductions, pr.net_pay,
+      `SELECT pr.id, pr.employee_id, pr.month, pr.year, pr.gross_earnings, pr.total_deductions, pr.net_pay, pr.earnings, pr.status,
               pr.status AS payroll_status, pr.approved_at, pr.paid_at,
               ps.id AS request_id, ps.status AS request_status, ps.rejection_reason AS request_rejection_reason,
               ps.reviewed_at
@@ -67,6 +67,8 @@ router.get('/payslips', async (req, res, next) => {
        ORDER BY pr.year DESC, pr.month DESC`,
       [await ownProfileIds(req.employee)]
     );
+    const offered = new Map();
+    for (const id of new Set(rows.map((r) => r.employee_id))) offered.set(id, (await payrollService.resolveSalaryStructure(id)).offeredSalary);
     res.json({
       success: true,
       data: rows.map((r) => ({
@@ -83,7 +85,7 @@ router.get('/payslips', async (req, res, next) => {
         requestId: r.request_id,
         requestStatus: r.request_status,
         requestRejectionReason: r.request_rejection_reason,
-        downloadable: r.payroll_status === 'PAID' || r.request_status === 'APPROVED'
+        downloadable: r.payroll_status === 'PAID' || (r.request_status === 'APPROVED' && !isSalaryOutdated(r, offered.get(r.employee_id)))
       }))
     });
   } catch (err) {
@@ -113,6 +115,7 @@ router.get('/payslips/:id', async (req, res, next) => {
     if (!['APPROVED', 'PAID'].includes(r.status) && r.request_status !== 'APPROVED') {
       return res.status(403).json({ success: false, message: 'Payslip is not approved yet' });
     }
+    await payrollService.requireCurrentSalary(r, 'Your salary was corrected. HR has to calculate and approve this payslip again.');
     const { rows: emp } = await query(
       `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.bank_name, e.epf_number, e.uan_number, u.email,
               (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
@@ -184,6 +187,7 @@ router.get('/payslips/:id/download', async (req, res, next) => {
           : 'Payslip download is not approved yet. Please request a payslip.'
       });
     }
+    await payrollService.requireCurrentSalary(r, 'Your salary was corrected. HR has to calculate and approve this payslip again.');
 
     const PDFDocument = require('pdfkit');
     const { streamPayslipPdf } = require('./payslipPdf.service');

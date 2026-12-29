@@ -30,6 +30,7 @@
  */
 const { query } = require('../../config/database');
 const { matchBankIdsByDepartment } = require('./departmentBank');
+const { OFFERED_SALARY_SQL, CANDIDATE_SALARY_SQL } = require('./salaryProfile');
 
 const RELEASED_TX_STATUSES = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'];
 const IST = 'Asia/Kolkata';
@@ -182,8 +183,8 @@ async function loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr, 
   const departmentBankIds = new Set(await matchBankIdsByDepartment(deptRow?.department, db));
   departmentBankIds.forEach((id) => assignedBankIds.add(id));
 
-  // Monthly salary, same source as payroll (resolveSalaryStructure): the offered salary, else the active salary structure.
-  // The employee's own row first, else a linked row's. Read only.
+  // Monthly salary, same source as payroll (resolveSalaryStructure): the offered salary, else the one as a candidate, else the
+  // active salary structure. For each, the employee's own row first, else a linked row's. Read only.
   const structureGross = !tables?.has_salary ? '0' : `COALESCE((
       SELECT COALESCE(s.basic, 0) + COALESCE(s.da, 0) + COALESCE(s.hra, 0) + COALESCE(s.conveyance, 0) +
         COALESCE(s.medical_allowance, 0) + COALESCE(s.special_allowance, 0) + COALESCE(s.other_fixed_allowance, 0)
@@ -191,11 +192,12 @@ async function loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr, 
       ORDER BY s.effective_from DESC LIMIT 1), 0)`;
   const salaryRes = await db(`
     SELECT monthly_gross FROM (
-      SELECT e.id, CASE WHEN COALESCE(e.offered_salary, 0) > 0 THEN e.offered_salary ELSE ${structureGross} END AS monthly_gross
+      SELECT e.id, CASE WHEN e.offered_salary > 0 THEN 0 WHEN ${CANDIDATE_SALARY_SQL} > 0 THEN 1 ELSE 2 END AS source,
+        COALESCE(${OFFERED_SALARY_SQL}, ${structureGross}) AS monthly_gross
       FROM employees e WHERE e.id = ANY($2::uuid[])
     ) x
     WHERE monthly_gross > 0
-    ORDER BY (id = $1) DESC, id
+    ORDER BY source, (id = $1) DESC, id
     LIMIT 1
   `, [employeeId, linkedEmployeeIds]);
   const monthlyGross = Number(salaryRes.rows[0]?.monthly_gross || 0);
