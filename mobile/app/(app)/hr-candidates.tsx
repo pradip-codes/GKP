@@ -39,6 +39,7 @@ interface Candidate {
   assigned_hr_name?: string;
   target_role?: string;
   expected_salary?: number;
+  offered_salary?: number | string;
   created_at: string;
 }
 
@@ -174,7 +175,7 @@ export default function HrCandidatesScreen() {
   const openSelectModal = (candidate: Candidate) => {
     setOfferedDesignation(candidate.target_role || candidate.current_designation || '');
     setOfferedDepartment('Sales & Distribution');
-    setOfferedSalary(candidate.expected_salary ? String(candidate.expected_salary) : '');
+    setOfferedSalary(String(Number(candidate.offered_salary) || candidate.expected_salary || ''));
     setJoiningDate(new Date().toISOString().split('T')[0]);
     setEmploymentType('Full-time');
     setModal({ kind: 'select', candidate });

@@ -6,7 +6,7 @@ const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { createNotification } = require('../notifications/service');
 const { success, created, error, forbidden, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
-const { payrollProfile, ownProfileIds } = require('../../utils/helpers/salaryProfile');
+const { payrollProfile, ownProfileIds, findOfferedSalary } = require('../../utils/helpers/salaryProfile');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SALARY_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -87,13 +87,8 @@ router.get('/hr-data', roleCheck('EMPLOYEE'), async (req, res, next) => {
       ).catch(() => ({ rows: [] }))
     ]);
 
-    // The salary can be on another profile of the same person
-    let offeredSalary = req.employee.offered_salary;
-    if (!(Number(offeredSalary) > 0)) {
-      const now = getCurrentKolkataYearMonth();
-      const salaryId = await payrollProfile(await ownProfileIds(req.employee), now.year, now.month);
-      if (salaryId !== empId) offeredSalary = (await query(`SELECT offered_salary FROM employees WHERE id = $1`, [salaryId])).rows[0]?.offered_salary;
-    }
+    // The salary can be on the candidate or on another profile of the same person
+    const offeredSalary = Number(req.employee.offered_salary) > 0 ? req.employee.offered_salary : await findOfferedSalary(empId) || req.employee.offered_salary;
 
     const documents = [...officialDocsRes.rows, ...empDocsRes.rows]
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));

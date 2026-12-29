@@ -435,7 +435,7 @@ async function resolveEmployee(req, res, next) {
           employee_status, activation_status, activated_at
         ) VALUES (
           $1, $2, $3, $4, $5, $6,
-          $7, 'Sales & Support', CURRENT_DATE, 'Full-time', 18000,
+          $7, 'Sales & Support', CURRENT_DATE, 'Full-time', $11,
           $8, $9, $10
         ) ON CONFLICT (mobile_number) DO UPDATE SET
           user_id = COALESCE(employees.user_id, EXCLUDED.user_id),
@@ -447,7 +447,7 @@ async function resolveEmployee(req, res, next) {
           empCode, req.user?.id || null, cand.id || null, req.user?.full_name || cand.full_name || 'Employee',
           effectiveMobile, effectiveEmail,
           cand.target_role || (isStaffUser ? (userRole === 'HR' || userRole.startsWith('HR_') ? 'HR Manager' : 'Administrator') : 'TC'),
-          empStatus, actStatus, isStaffUser ? new Date() : null
+          empStatus, actStatus, isStaffUser ? new Date() : null, Number(cand.offered_salary) || 18000
         ]
       ).catch(e => {
         logger.warn('[EMPLOYEE ROUTE] Auto-create employee fallback notice:', e.message);
@@ -524,6 +524,7 @@ router.use(candidateOnboardingGuard);
 // ── Daily Commitments & Attendance Gated Endpoints ─────────────────────────
 const commitmentsService = require('./employee-commitments.service');
 const requireDayUnlocked = require('../../middleware/attendance/requireDayUnlocked.middleware');
+const { sendTopPerformers } = require('../incentives/top-performers.service');
 
 // GET /day-status is registered earlier (right after jwtAuth) so it never
 // depends on resolveEmployee succeeding — see the dedicated handler above.
@@ -658,6 +659,9 @@ router.post('/cancel-check-out', handleCancelCheckOut);
 
 // Protect all downstream employee routes with Attendance & Commitments Gate
 router.use(requireDayUnlocked);
+
+// GET /api/v1/employee/top-performers — this month's best sales staff per designation
+router.get('/top-performers', sendTopPerformers);
 
 // GET /api/v1/employee/onboarding-status — Check onboarding progress
 router.get('/onboarding-status', async (req, res, next) => {

@@ -12,6 +12,8 @@ const { success, error, notFound } = require('../../utils/response/response');
 const logger = require('../../config/logger');
 const { PERSON_KEY_SQL, awaitingFreshCheckInSql } = require('../../utils/helpers/attendanceSql');
 
+const { OFFERED_SALARY_SQL } = require('../../utils/helpers/salaryProfile');
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SALARY_MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -349,7 +351,7 @@ router.get('/payslip-requests', roleCheck('HR', 'SUPER_ADMIN'), async (req, res,
            pr.present_days,
            pr.lop_days,
            (to_jsonb(pr)->'attendance_summary') AS attendance_summary,
-           (to_jsonb(e)->>'offered_salary') AS offered_salary,
+           ${OFFERED_SALARY_SQL} AS offered_salary,
            e.company_name
          FROM payslip_requests pr_req
          JOIN employees e ON e.id = pr_req.employee_id
@@ -429,6 +431,7 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
     );
     const companyOverride = String(req.query.company_name || '').trim() || null;
     let prRecord = existingPrRows[0] || null;
+    await payrollService.requireCurrentSalary(prRecord);
     if (!prRecord || !['APPROVED', 'PAID'].includes(String(prRecord.status || '').toUpperCase())) {
       const comp = await payrollService.computePayroll(salaryId, pYear, pMonth, { companyName: companyOverride || undefined });
       prRecord = await payrollService.upsertPayrollRecord(salaryId, comp, req.user.id, 'PENDING_APPROVAL');

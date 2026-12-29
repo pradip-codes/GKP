@@ -2,6 +2,7 @@ const PDFDocument = require('pdfkit');
 const path = require('path');
 const fs = require('fs');
 const { resolveCompany } = require('./companies');
+const { salaryOfPayroll } = require('../../utils/helpers/salaryProfile');
 
 // Resolve the YOHESA emblem across common deploy layouts so the payslip logo
 // is found whether the process runs from src/, backend/, or the repo root.
@@ -115,7 +116,8 @@ function streamPayslipPdf(doc, r, e = {}, attSummary = {}) {
     ['Department', e.department || '—'],
     ['Unit / Location', unitLocation],
     ['Pay Period', monthName],
-    ['Pay Cycle', `From: 1 To: ${lastDay}`]
+    ['Pay Cycle', `From: 1 To: ${lastDay}`],
+    ['Offered Salary', `${fmt(salaryOfPayroll(r))} / month`]
   ];
   let ey = boxY + 36;
   empRows.forEach(([k, v]) => {

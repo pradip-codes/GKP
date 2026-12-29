@@ -721,6 +721,9 @@ Generated On        : ${new Date().toLocaleString()}
 
   const handleSaveEmployeeDetails = async () => {
     if (!drawerEmp) return;
+    const newSalary = Number(editEmpForm.offered_salary);
+    if (newSalary > 0 && newSalary !== Number(drawerEmp.offered_salary || 0)
+      && !window.confirm(`Change the offered salary to ₹${newSalary.toLocaleString('en-IN')}?\n\nEvery payroll that is not marked as paid is calculated again with it, also of earlier months. Approved ones need approval again. Paid payrolls do not change.`)) return;
     setSavingEmpDetails(true);
     try {
       const currentBranch = String(drawerEmp.branch_office || '').trim().toUpperCase();
