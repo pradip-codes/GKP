@@ -30,7 +30,7 @@ const inTransaction = async (work) => {
 
 // Our own account problems with the provider are not for partners to read
 const publicMessage = (message) =>
-  (/balance|token|unauthori[sz]ed|\bip\b/i.test(message || '') ? 'The service is temporarily unavailable' : message);
+  (/balance|\bfunds?\b|token|unauthori[sz]ed|\bip\b/i.test(message || '') ? 'The service is temporarily unavailable' : message);
 
 /** The operator and customer number of a request, once the service is known to be available. */
 const parseCustomer = (service, body) => {
