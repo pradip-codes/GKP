@@ -276,6 +276,13 @@ export default function SeniorHRPayroll() {
 
   return (
     <>
+      <section className="shr-page-banner" aria-label="Payroll Center">
+        <div>
+          <span className="shr-page-banner-kicker">Compensation &amp; Payslips</span>
+          <h2>Payroll &amp; Payslip Requests</h2>
+          <p>Calculate monthly payroll, approve verified records, export CSV summaries, and process payslip requests.</p>
+        </div>
+      </section>
       <Tabs label="Payroll" tabs={TABS} value={tab} onChange={(key) => { say({}); update({ tab: key === 'payroll' ? '' : key, status: '' }); }} />
       <div className="shr-toolbar">
         {isPayroll && <Select label="Month" value={month} onChange={(value) => update({ month: value })} options={months.map((m) => ({ value: m, label: monthName(m) }))} />}

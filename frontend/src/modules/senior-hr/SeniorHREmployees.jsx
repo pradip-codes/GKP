@@ -39,6 +39,13 @@ export default function SeniorHREmployees() {
 
   return (
     <>
+      <section className="shr-page-banner" aria-label="Employee Directory">
+        <div>
+          <span className="shr-page-banner-kicker">Workforce Directory</span>
+          <h2>Employees &amp; Onboarding</h2>
+          <p>Search staff across branches, inspect KYC &amp; video verification, and review attendance calendars.</p>
+        </div>
+      </section>
       <div className="shr-toolbar">
         <SearchField key={searchKey} value={searchKey ? '' : filters.search} onSearch={setSearch} placeholder="Name, code, branch, mobile or email" />
         <Select label="Branch" value={filters.branch} onChange={setFilter('branch')} options={[{ value: '', label: 'All branches' }, ...(branches || [])]} />
