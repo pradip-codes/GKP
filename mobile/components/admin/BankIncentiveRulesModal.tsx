@@ -5,7 +5,8 @@
 //   POST /employees/bank-incentive-rules   → create / replace a bank's rule (Super Admin only)
 //   GET  /banks/active                     → banks to pick from
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardModal as Modal } from '../KeyboardSpace';
 import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../Icon';

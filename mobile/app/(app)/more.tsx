@@ -60,8 +60,7 @@ const ITEM_ROLES: Record<string, string[]> = {
   'admin-commission-rules': ['SUPER_ADMIN'],
   'admin-contests': ['SUPER_ADMIN'],
   'admin-wallet': ['SUPER_ADMIN'],
-  'admin-recharges': ['SUPER_ADMIN'],
-  'admin-verification': ['SUPER_ADMIN'],
+  'admin-recharges': ['ADMIN', 'SUPER_ADMIN'],
   'admin-reports': ['SUPER_ADMIN'],
   'admin-bulk-sms': ['ADMIN', 'SUPER_ADMIN'],
   'admin-whatsapp': ['ADMIN', 'SUPER_ADMIN'],
@@ -107,7 +106,7 @@ export default function MoreScreen() {
     if (isSubAdmin && route && isSubAdminBlockedRoute(route)) return false;
     if (isSuperAdminPanelRole(role)) return true;
     if (isOp) return OPERATOR_ALLOWED_IDS.has(id);
-    if (isOpHead && ['admin-withdrawals', 'admin-service-desk', 'admin-designation-rules'].includes(id)) return false;
+    if (isOpHead && ['admin-withdrawals', 'admin-service-desk', 'admin-recharges', 'admin-designation-rules'].includes(id)) return false;
     const allowed = ITEM_ROLES[id];
     return !allowed || allowed.includes(role);
   };
@@ -433,9 +432,8 @@ export default function MoreScreen() {
     { id: 'admin-product-links', title: 'Product & Employee Links', subtitle: 'Direct links assigned to employees & partners', icon: 'link', route: '/(app)/product-links' },
     { id: 'admin-commission-rules', title: 'Commission Rules', subtitle: 'Rule engine for payout calculations', icon: 'options', route: '/(app)/commission-rules' },
     { id: 'admin-wallet', title: 'Wallet & Settlements', subtitle: 'Platform wallet, ledger & withdrawals', icon: 'wallet', route: '/(app)/super-admin/wallet' },
-    { id: 'admin-recharges', title: 'Recharges', subtitle: 'Partner recharges, bills & RechargKit balance', icon: 'phone-portrait', route: '/(app)/super-admin/recharges' },
+    { id: 'admin-recharges', title: 'Recharges', subtitle: 'Recharges and bill payments', icon: 'phone-portrait', route: '/(app)/admin-recharges' },
     { id: 'admin-service-desk', title: 'Recharge & Travel Desk', subtitle: 'Send prices, complete or refund requests', icon: 'airplane', route: '/(app)/admin-service-desk' },
-    { id: 'admin-verification', title: 'Verification', subtitle: 'PAN, bank, Aadhaar, GST & driving licence', icon: 'shield', route: '/(app)/super-admin/verification' },
     { id: 'admin-reports', title: 'Reports', subtitle: 'Operational & financial report exports', icon: 'stats-chart', route: '/(app)/super-admin/reports' },
     { id: 'admin-contests', title: 'Contest Manager', subtitle: 'Sales contests, targets & rewards', icon: 'trophy', route: '/(app)/super-admin/contests' },
     { id: 'admin-bulk-sms', title: 'Bulk SMS', subtitle: 'Campaign SMS dispatch & delivery logs', icon: 'chatbox', route: '/(app)/bulk-sms-dashboard' },
@@ -481,7 +479,7 @@ export default function MoreScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+    <SafeAreaView edges={['left', 'right']} style={[styles.safeArea, { backgroundColor: colors.bg }]}>
       <ScrollView style={[styles.container, { backgroundColor: colors.bg }]} contentContainerStyle={styles.content}>
         {/* Screen Title Header */}
         <View style={styles.header}>

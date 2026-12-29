@@ -10,17 +10,16 @@ import {
   Alert,
   RefreshControl,
   Image,
-  Modal,
   Clipboard,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardModal as Modal } from './KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
-import { colors as lightThemeColors, darkColors, ThemeColors } from '../theme/colors';
+import type { ThemeColors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import apiClient from '../services/api';
 import {
@@ -32,6 +31,7 @@ import {
   verifyMobileChange,
 } from '../services/auth.service';
 import { getSecureItem, setSecureItem } from '../services/storage.service';
+import { PageLoader, ScreenHeader } from './ScreenKit';
 
 export type ProfileTabId = 'profile' | 'account' | 'settings' | 'security';
 
@@ -72,13 +72,11 @@ const VIRTUAL_BANK_ROWS = (accountNumber?: string) => [
 ];
 
 export default function SuperAdminProfileView({ defaultTab = 'profile' }: SuperAdminProfileViewProps) {
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
 
   const params = useLocalSearchParams<{ tab?: string }>();
-  const { isDark } = useTheme();
-  const C = isDark ? darkColors : lightThemeColors;
+  const { isDark, colors: C } = useTheme();
   const styles = useMemo(() => createThemedStyles(isDark, C, isWide), [isDark, C, isWide]);
   const { user, logout, reloadUser } = useAuth();
 
@@ -544,36 +542,19 @@ export default function SuperAdminProfileView({ defaultTab = 'profile' }: SuperA
     : '0.00';
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       {/* Top Bar */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.iconBtn}
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color={C.text} />
-        </TouchableOpacity>
-        <View style={styles.headerTextWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            Super Admin Profile
-          </Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
-            Account, RazorpayX, settings &amp; security
-          </Text>
-        </View>
-        <TouchableOpacity
+      <ScreenHeader title="Super Admin Profile" right={(<TouchableOpacity
           onPress={() => loadData(true)}
           style={styles.iconBtn}
           accessibilityLabel="Refresh profile"
         >
           <Ionicons name="refresh-outline" size={20} color={C.primary} />
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={C.primary} />
+          <PageLoader color={C.primary} />
           <Text style={styles.loadingText}>Loading Super Admin profile...</Text>
         </View>
       ) : (
@@ -1376,7 +1357,7 @@ export default function SuperAdminProfileView({ defaultTab = 'profile' }: SuperA
         onRequestClose={closeEmailModal}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <ScrollView style={[styles.modalSheet, { flexGrow: 0 }]} contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>Change Email Address</Text>
             {emailStep === 'request' ? (
               <View style={{ gap: 10 }}>
@@ -1445,7 +1426,7 @@ export default function SuperAdminProfileView({ defaultTab = 'profile' }: SuperA
                 </View>
               </View>
             )}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -1457,7 +1438,7 @@ export default function SuperAdminProfileView({ defaultTab = 'profile' }: SuperA
         onRequestClose={closeMobileModal}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <ScrollView style={[styles.modalSheet, { flexGrow: 0 }]} contentContainerStyle={{ gap: 10 }} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>Change Mobile Number</Text>
             {mobileStep === 'request' ? (
               <View style={{ gap: 10 }}>
@@ -1524,7 +1505,7 @@ export default function SuperAdminProfileView({ defaultTab = 'profile' }: SuperA
                 </View>
               </View>
             )}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -1537,16 +1518,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors, isWide: boolean) =>
       flex: 1,
       backgroundColor: C.bg,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: C.card,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 10,
-    },
     iconBtn: {
       width: 38,
       height: 38,
@@ -1556,19 +1527,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors, isWide: boolean) =>
       borderColor: C.border,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    headerTextWrap: {
-      flex: 1,
-    },
-    headerTitle: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: C.text,
-    },
-    headerSubtitle: {
-      fontSize: 12,
-      color: C.textMid,
-      marginTop: 1,
     },
     centerContainer: {
       flex: 1,

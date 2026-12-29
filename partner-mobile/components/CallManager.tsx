@@ -5,6 +5,7 @@ import type { Socket } from 'socket.io-client';
 import apiClient from '../services/api';
 import { getMessengerSocket } from '../services/messengerSocket';
 import { CALL_PAGE } from './callPage';
+import { useTheme } from '../contexts/ThemeContext';
 import { Icon } from './Icon';
 
 /**
@@ -43,6 +44,7 @@ async function iceServers(): Promise<any[]> {
 }
 
 export default function CallManager() {
+  const { colors } = useTheme();
   const [call, setCall] = useState<Call | null>(null);
   const [media, setMedia] = useState(false); // WebView mounted
   const [micOn, setMicOn] = useState(true);
@@ -278,7 +280,7 @@ export default function CallManager() {
         )}
         <View style={styles.overlay} pointerEvents="box-none">
           <View style={showVideo ? styles.topSmall : styles.top}>
-            {!showVideo && <View style={styles.avatar}><Text style={styles.avatarText}>{call.name.charAt(0).toUpperCase()}</Text></View>}
+            {!showVideo && <View style={[styles.avatar, { backgroundColor: colors.primaryDark }]}><Text style={styles.avatarText}>{call.name.charAt(0).toUpperCase()}</Text></View>}
             <Text style={showVideo ? styles.nameSmall : styles.name} numberOfLines={1}>{call.name}</Text>
             <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>
           </View>
@@ -303,7 +305,7 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between', paddingTop: 90, paddingBottom: 60 },
   top: { alignItems: 'center', gap: 10, paddingHorizontal: 24 },
   topSmall: { position: 'absolute', top: 44, left: 18, right: 130 },
-  avatar: { width: 104, height: 104, borderRadius: 52, backgroundColor: '#008A60', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  avatar: { width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   avatarText: { color: '#fff', fontSize: 42, fontWeight: '800' },
   name: { color: '#fff', fontSize: 25, fontWeight: '800' },
   nameSmall: { color: '#fff', fontSize: 16, fontWeight: '800' },

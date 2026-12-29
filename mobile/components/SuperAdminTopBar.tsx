@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Image, BackHandler, ScrollView } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, Image, BackHandler, ScrollView } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { spacing } from '../theme/spacing';
 import { Icon } from './Icon';
+import { KeyboardModal as Modal } from './KeyboardSpace';
+import { SidebarLogout } from './SidebarLogout';
 import { isSubAdminUser, isSubAdminBlockedRoute } from '../utils/subAdminUtils';
 
 interface SuperAdminTopBarProps {
@@ -16,9 +18,8 @@ interface SuperAdminTopBarProps {
 
 /**
  * Super Admin top navbar — mirrors the website SuperAdminLayout mobile header:
- * logo + "Super Admin / Control Center" left, Messenger + Notifications + theme
- * + hamburger right. The hamburger opens the full panel navigation drawer that
- * mirrors the website sidebar categories.
+ * menu button, logo and "Super Admin / Control Center" left; Messenger,
+ * Notifications and theme right. The menu button opens the navigation drawer.
  */
 export function SuperAdminTopBar({ onMenuPress, messengerUnread = 0, notificationUnread = 0 }: SuperAdminTopBarProps) {
   const router = useRouter();
@@ -28,6 +29,9 @@ export function SuperAdminTopBar({ onMenuPress, messengerUnread = 0, notificatio
   return (
     <View style={[styles.navbar, { backgroundColor: isDark ? themeColors.card : '#FFFFFF', borderColor: themeColors.border }]}>
       <View style={styles.navbarLeft}>
+        <TouchableOpacity onPress={onMenuPress} style={styles.iconBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Open menu">
+          <Icon name="menu" size={24} color={isDark ? themeColors.text : '#111827'} />
+        </TouchableOpacity>
         <Image source={require('../assets/images/logo.webp')} style={styles.navbarLogo} resizeMode="contain" />
         <View>
           <Text style={[styles.navbarBrand, { color: isDark ? themeColors.text : '#111827' }]}>{t('panels.superAdmin')}</Text>
@@ -66,34 +70,39 @@ export function SuperAdminTopBar({ onMenuPress, messengerUnread = 0, notificatio
         >
           <Icon name={isDark ? 'sunny' : 'moon'} size={18} color={themeColors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity onPress={onMenuPress} style={styles.iconBtn} activeOpacity={0.7}>
-          <Icon name="menu" size={20} color={isDark ? themeColors.text : '#111827'} />
-        </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-// ── Navigation drawer content — mirrors website SuperAdminLayout sidebar ──
-// `k` = i18n key under drawer.*; `label` kept as English fallback
-export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items: { label: string; k: string; icon: string; route: string }[] }[] = [
+interface NavItem {
+  label: string; // English fallback for `k`
+  k: string; // i18n key under drawer.*
+  icon: string;
+  route: string;
+  /** Other words people may type to find this page */
+  also?: string;
+  /** Opened from somewhere else (named here), so it is listed only in search results */
+  searchOnly?: boolean;
+}
+
+export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items: NavItem[] }[] = [
   {
     title: 'OVERVIEW', titleKey: 'drawer.secOverview',
     items: [
-      { label: 'Master Overview', k: 'drawer.masterOverview', icon: 'grid', route: '/(app)/super-admin/overview' },
+      { label: 'Master Overview', k: 'drawer.masterOverview', icon: 'grid', route: '/(app)/super-admin/overview', also: 'dashboard home' },
     ],
   },
   {
     title: 'USERS & ACCOUNTS', titleKey: 'drawer.secUsersAccounts',
     items: [
       { label: 'Admins', k: 'drawer.admins', icon: 'shield', route: '/(app)/super-admin/dashboard' },
-      { label: 'Working Hours', k: 'drawer.workingHours', icon: 'clock', route: '/(app)/super-admin/working-hours' },
-      { label: 'Partners', k: 'drawer.partners', icon: 'people', route: '/(app)/super-admin/partners' },
-      { label: 'Employees', k: 'drawer.employees', icon: 'person', route: '/(app)/super-admin/employees' },
-      { label: 'Employee Referrals', k: 'drawer.employeeReferrals', icon: 'person-add', route: '/(app)/employee-referrals' },
-      { label: 'Employee Attendance', k: 'drawer.employeeAttendance', icon: 'calendar', route: '/(app)/super-admin/attendance' },
-      { label: 'Verification', k: 'drawer.verification', icon: 'shield', route: '/(app)/super-admin/verification' },
-      { label: 'HR', k: 'drawer.hr', icon: 'briefcase', route: '/(app)/hr-dashboard' },
+      { label: 'Working Hours', k: 'drawer.workingHours', icon: 'clock', route: '/(app)/super-admin/working-hours', searchOnly: true, also: 'shift holiday time' },
+      { label: 'Partners', k: 'drawer.partners', icon: 'people', route: '/(app)/super-admin/partners', also: 'kyc' },
+      { label: 'Employees', k: 'drawer.employees', icon: 'person', route: '/(app)/super-admin/employees', also: 'staff hierarchy team bonus target candidate' },
+      { label: 'Employee Referrals', k: 'drawer.employeeReferrals', icon: 'person-add', route: '/(app)/super-admin/employees?tab=referrals', searchOnly: true },
+      { label: 'Employee Attendance', k: 'drawer.employeeAttendance', icon: 'calendar', route: '/(app)/super-admin/employees?tab=attendance', searchOnly: true, also: 'check in face office biometric' },
+      { label: 'HR', k: 'drawer.hr', icon: 'briefcase', route: '/(app)/hr-dashboard', also: 'candidate interview payroll' },
     ],
   },
   {
@@ -110,15 +119,15 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
       { label: 'Manage Banks', k: 'drawer.manageBanks', icon: 'business', route: '/(app)/super-admin/banks' },
       { label: 'Products', k: 'drawer.products', icon: 'grid', route: '/(app)/product-management' },
       { label: 'Product & Employee Links', k: 'drawer.productEmployeeLinks', icon: 'link', route: '/(app)/product-links' },
-      { label: 'Bank Direct Links', k: 'drawer.bankDirectLinks', icon: 'git-branch', route: '/(app)/super-admin/links' },
+      { label: 'Bank Direct Links', k: 'drawer.bankDirectLinks', icon: 'git-branch', route: '/(app)/super-admin/links', searchOnly: true, also: 'direct process' },
     ],
   },
   {
     title: 'FINANCE', titleKey: 'drawer.secFinance',
     items: [
-      { label: 'Wallet & Settlements', k: 'drawer.walletSettlements', icon: 'wallet', route: '/(app)/super-admin/wallet' },
+      { label: 'Wallet & Settlements', k: 'drawer.walletSettlements', icon: 'wallet', route: '/(app)/super-admin/wallet', also: 'withdrawal payout commission fund ledger transaction' },
       { label: 'Recharges', k: 'drawer.recharges', icon: 'phone-portrait', route: '/(app)/super-admin/recharges' },
-      { label: 'Recharge & Travel Desk', k: 'drawer.serviceDesk', icon: 'airplane', route: '/(app)/admin-service-desk' },
+      { label: 'Recharge & Travel Desk', k: 'drawer.serviceDesk', icon: 'airplane', route: '/(app)/admin-service-desk', also: 'bus flight hotel' },
       { label: 'Employee Incentives', k: 'drawer.employeeIncentives', icon: 'gift', route: '/(app)/super-admin/incentives' },
       { label: 'Partner Commissions', k: 'drawer.partnerCommissions', icon: 'cash', route: '/(app)/super-admin/commissions' },
       { label: 'Commission Rules', k: 'drawer.commissionRules', icon: 'options', route: '/(app)/commission-rules' },
@@ -128,7 +137,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
     title: 'MODIFY WEBSITE & PROMOTIONS', titleKey: 'drawer.secModifyWebsite',
     items: [
       { label: 'Contest Manager', k: 'drawer.contestManager', icon: 'trophy', route: '/(app)/super-admin/contests' },
-      { label: 'Links', k: 'drawer.links', icon: 'link', route: '/(app)/super-admin/links' },
+      { label: 'Links', k: 'drawer.links', icon: 'link', route: '/(app)/super-admin/links', also: 'quick action bank direct website' },
       { label: 'Banners', k: 'drawer.banners', icon: 'image', route: '/(app)/admin-banners' },
       { label: 'Website Sections', k: 'drawer.websiteSections', icon: 'layers', route: '/(app)/admin-sections' },
       { label: 'Services', k: 'drawer.services', icon: 'construct', route: '/(app)/admin-services' },
@@ -139,7 +148,7 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
     items: [
       { label: 'Bulk SMS', k: 'drawer.bulkSms', icon: 'chatbox', route: '/(app)/bulk-sms-dashboard' },
       { label: 'WhatsApp Business', k: 'drawer.whatsappBusiness', icon: 'logo-whatsapp', route: '/(app)/whatsapp' },
-      { label: 'Messenger', k: 'drawer.messenger', icon: 'chatbubbles', route: '/(app)/messenger' },
+      { label: 'Messenger', k: 'drawer.messenger', icon: 'chatbubbles', route: '/(app)/messenger', searchOnly: true, also: 'chat' },
       { label: 'View Messages', k: 'drawer.viewMessages', icon: 'mail-open', route: '/(app)/view-messages' },
       { label: 'Announcements Manager', k: 'drawer.announcementsManager', icon: 'megaphone', route: '/(app)/super-admin/announcements' },
       { label: 'Support Tickets', k: 'drawer.supportTickets', icon: 'help-buoy', route: '/(app)/super-admin/support' },
@@ -147,9 +156,9 @@ export const SUPER_ADMIN_NAV_SECTIONS: { title: string; titleKey: string; items:
       { label: 'Upload Audit Log', k: 'drawer.uploadAuditLog', icon: 'cloud-upload', route: '/(app)/bulk-upload-audit' },
       { label: 'Reports', k: 'drawer.reports', icon: 'stats-chart', route: '/(app)/super-admin/reports' },
       { label: 'Referral Analytics', k: 'drawer.referralAnalytics', icon: 'git-network', route: '/(app)/referral-analytics' },
-      { label: 'Penalty Settings', k: 'drawer.penaltySettings', icon: 'warning', route: '/(app)/super-admin/penalty-settings' },
-      { label: 'Settings', k: 'drawer.settings', icon: 'settings', route: '/(app)/super-admin/settings' },
-      { label: 'Profile', k: 'drawer.profile', icon: 'person-circle', route: '/(app)/super-admin/profile' },
+      { label: 'Penalty Settings', k: 'drawer.penaltySettings', icon: 'warning', route: '/(app)/super-admin/penalty-settings', searchOnly: true, also: 'late fine' },
+      { label: 'Settings', k: 'drawer.settings', icon: 'settings', route: '/(app)/super-admin/settings', searchOnly: true, also: 'company razorpay account' },
+      { label: 'Profile & Settings', k: 'drawer.profileSettings', icon: 'person-circle', route: '/(app)/super-admin/profile', also: 'account password razorpay' },
     ],
   },
 ];
@@ -167,15 +176,21 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
   const { colors: themeColors, isDark } = useTheme();
   const { user } = useAuth();
   const isSubAdmin = isSubAdminUser(user);
-  const [activeSection, setActiveSection] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
-  const visibleSections = React.useMemo(() => {
-    if (!isSubAdmin) return SUPER_ADMIN_NAV_SECTIONS;
-    return SUPER_ADMIN_NAV_SECTIONS.map((sec) => ({
-      ...sec,
-      items: sec.items.filter((it) => !isSubAdminBlockedRoute(it.route)),
-    })).filter((sec) => sec.items.length > 0);
-  }, [isSubAdmin]);
+  const visibleSections = SUPER_ADMIN_NAV_SECTIONS.map((sec) => ({
+    ...sec,
+    items: sec.items.filter((it) => {
+      if (isSubAdmin && isSubAdminBlockedRoute(it.route)) return false;
+      if (!words.length) return !it.searchOnly;
+      const text = `${it.label} ${t(it.k, it.label)} ${it.also || ''}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    }),
+  })).filter((sec) => sec.items.length > 0);
+
+  // Start with the full menu each time it opens
+  useEffect(() => { if (visible) setSearch(''); }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -209,35 +224,27 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
-            {/* Category chips — mirrors website sidebar section titles */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScroll}>
-              <TouchableOpacity
-                style={[styles.catChip, { backgroundColor: themeColors.primary + '14', borderColor: themeColors.primary }]}
-                onPress={() => setActiveSection(null)}
-              >
-                <Text style={[styles.catChipText, { color: themeColors.primary }]}>{t('common.all')}</Text>
+          <View style={[styles.searchBox, { borderColor: themeColors.inputBorder, backgroundColor: themeColors.inputBg }]}>
+            <Icon name="search" size={16} color={themeColors.textLight} />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search a feature"
+              placeholderTextColor={themeColors.textLight}
+              autoCorrect={false}
+              accessibilityLabel="Search a feature"
+              style={[styles.searchInput, { color: themeColors.text }]}
+            />
+            {!!search && (
+              <TouchableOpacity onPress={() => setSearch('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+                <Icon name="x" size={16} color={themeColors.textLight} />
               </TouchableOpacity>
-              {visibleSections.map((s) => (
-                <TouchableOpacity
-                  key={s.title}
-                  style={[
-                    styles.catChip,
-                    {
-                      backgroundColor: activeSection === s.title ? themeColors.primary + '14' : (isDark ? themeColors.bg : '#F8FAFC'),
-                      borderColor: activeSection === s.title ? themeColors.primary : themeColors.border,
-                    },
-                  ]}
-                  onPress={() => setActiveSection(activeSection === s.title ? null : s.title)}
-                >
-                  <Text style={[styles.catChipText, { color: activeSection === s.title ? themeColors.primary : (isDark ? themeColors.textMid : '#475569') }]}>
-                    {t(s.titleKey)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            )}
+          </View>
 
-            {visibleSections.filter((s) => !activeSection || s.title === activeSection).map((section) => (
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
+            {visibleSections.length === 0 && <Text style={[styles.noResult, { color: themeColors.textMid }]}>No feature found for "{search.trim()}".</Text>}
+            {visibleSections.map((section) => (
               <View key={section.title} style={styles.navSection}>
                 <Text style={[styles.navSectionTitle, { color: themeColors.textLight }]}>{t(section.titleKey)}</Text>
                 {section.items.map((item) => {
@@ -263,6 +270,7 @@ export function SuperAdminNavDrawer({ visible, onClose }: SuperAdminNavDrawerPro
               </View>
             ))}
           </ScrollView>
+          <SidebarLogout onClose={onClose} />
         </View>
       </View>
     </Modal>
@@ -327,18 +335,9 @@ const styles = StyleSheet.create({
   drawerTitle: { fontSize: 14, fontWeight: '900', letterSpacing: 0.5 },
   drawerSub: { fontSize: 10.5, fontWeight: '700', marginTop: 1 },
   closeBtn: { padding: 4 },
-  catScroll: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  catChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  catChipText: { fontSize: 11, fontWeight: '800' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 14, marginTop: 12, marginBottom: 4, paddingHorizontal: 12, minHeight: 44, borderRadius: 12, borderWidth: 1 },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 14, paddingVertical: 8 },
+  noResult: { padding: 20, fontSize: 14, textAlign: 'center' },
   navSection: { paddingHorizontal: 14, paddingTop: 8 },
   navSectionTitle: {
     fontSize: 10,

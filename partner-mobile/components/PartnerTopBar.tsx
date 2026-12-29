@@ -80,8 +80,6 @@ export function PartnerTopBar({
   const menuItems = [
     { icon: 'person-circle', label: 'Profile Hub', route: '/(app)/profile' },
     { icon: 'shield-checkmark', label: 'KYC Centre', route: '/(app)/partner-kyc' },
-    { icon: 'megaphone', label: 'Marketing Center', route: '/(app)/marketing' },
-    { icon: 'school', label: 'Training Academy', route: '/(app)/training' },
     { icon: 'wallet', label: 'Wallet', route: '/(app)/wallet' },
     { icon: 'git-branch', label: 'Refers', route: '/(app)/partner-referrals' },
     { icon: 'notifications', label: 'Notifications', route: '/(app)/notifications' },

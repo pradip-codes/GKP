@@ -31,15 +31,15 @@ const serviceCatalog = {
   ],
   services: [
     // Money Transfer & Payments
-    { id: 'recharge', category: 'money', label: 'Recharge', icon: FaMobileAlt, color: '#7C3AED', route: '/cms/recharge' },
-    { id: 'money-transfer', category: 'money', label: 'To Mobile', icon: FaExchangeAlt, color: '#22C55E', route: '/cms/money-transfer' },
-    { id: 'loan-repay', category: 'money', label: 'Loans Repay', icon: FaHandHoldingUsd, color: '#F97316', route: '/cms/loan-repay' },
-    { id: 'electricity', category: 'money', label: 'Electricity Bills', icon: FaBolt, color: '#F59E0B', route: '/cms/electricity' },
-    { id: 'fastag', category: 'money', label: 'Fastag Recharge', icon: FaTag, color: '#16A34A', route: '/cms/fastag' },
-    { id: 'dth', category: 'money', label: 'DTH Recharge', icon: FaTv, color: '#059669', route: '/cms/recharge' },
+    { id: 'recharge', category: 'money', label: 'Recharge', icon: FaMobileAlt, color: '#7C3AED', route: '/open/recharge/prepaid' },
+    { id: 'money-transfer', category: 'money', label: 'To Mobile', icon: FaExchangeAlt, color: '#22C55E', route: '/open/recharge/prepaid' },
+    { id: 'loan-repay', category: 'money', label: 'Loans Repay', icon: FaHandHoldingUsd, color: '#F97316', route: '/open/recharge/loan' },
+    { id: 'electricity', category: 'money', label: 'Electricity Bills', icon: FaBolt, color: '#F59E0B', route: '/open/recharge/electricity' },
+    { id: 'fastag', category: 'money', label: 'Fastag Recharge', icon: FaTag, color: '#16A34A', route: '/open/recharge/fastag' },
+    { id: 'dth', category: 'money', label: 'DTH Recharge', icon: FaTv, color: '#059669', route: '/open/recharge/dth' },
     { id: 'water', category: 'money', label: 'Water Bills', icon: FaTint, color: '#10b981', route: '/cms/coming-soon' },
     { id: 'gas', category: 'money', label: 'Gas Booking', icon: FaFire, color: '#EF4444', route: '/cms/coming-soon' },
-    { id: 'postpaid', category: 'money', label: 'Postpaid Bills', icon: FaPhone, color: '#8B5CF6', route: '/cms/coming-soon' },
+    { id: 'postpaid', category: 'money', label: 'Postpaid Bills', icon: FaPhone, color: '#8B5CF6', route: '/open/recharge/postpaid' },
     { id: 'landline', category: 'money', label: 'Landline Bills', icon: FaPhone, color: '#22C55E', route: '/cms/coming-soon' },
 
     // Popular Credit Card Banks
@@ -94,10 +94,10 @@ const serviceCatalog = {
     { id: 'offers', category: 'other', label: 'Offers & Rewards', icon: FaGift, color: '#EC4899', route: '/cms/coming-soon' },
 
     // Travel & Bookings
-    { id: 'flight', category: 'travel', label: 'Flight Booking', icon: FaPlane, color: '#059669', route: '/travel-transit/flight-booking' },
-    { id: 'train', category: 'travel', label: 'Train Booking', icon: FaSubway, color: '#22C55E', route: '/cms/coming-soon' },
-    { id: 'bus', category: 'travel', label: 'Bus Booking', icon: FaBus, color: '#F97316', route: '/cms/coming-soon' },
-    { id: 'hotel', category: 'travel', label: 'Hotel Booking', icon: FaHotel, color: '#7C3AED', route: '/cms/coming-soon' },
+    { id: 'flight', category: 'travel', label: 'Flight Booking', icon: FaPlane, color: '#059669', route: '/open/travel/flight' },
+    { id: 'train', category: 'travel', label: 'Train Booking', icon: FaSubway, color: '#22C55E', route: '/open/travel/train' },
+    { id: 'bus', category: 'travel', label: 'Bus Booking', icon: FaBus, color: '#F97316', route: '/open/travel/bus' },
+    { id: 'hotel', category: 'travel', label: 'Hotel Booking', icon: FaHotel, color: '#7C3AED', route: '/open/travel/hotel' },
   ]
 };
 

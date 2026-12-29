@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Share, RefreshControl, Modal, Image, Linking, Alert,
+  ActivityIndicator, Share, RefreshControl, Image, Linking, Alert,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';

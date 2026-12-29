@@ -6,11 +6,11 @@ import {
   FlatList,
   RefreshControl,
   TouchableOpacity,
-  Modal,
   TextInput,
   Alert,
-  ActivityIndicator,
+  ActivityIndicator, ScrollView
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -456,7 +456,7 @@ export default function OperationalQueueScreen() {
       {/* Action Modal */}
       <Modal visible={Boolean(actionType)} animationType="slide" transparent onRequestClose={() => setActionType(null)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
+          <ScrollView style={[styles.modalContainer, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>
               Action: {actionType?.replace(/_/g, ' ')}
             </Text>
@@ -509,7 +509,7 @@ export default function OperationalQueueScreen() {
                 style={{ flex: 1.5 }}
               />
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 

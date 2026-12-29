@@ -89,6 +89,8 @@ export const resolvePushTarget = (data: Record<string, any> | undefined | null):
     for (const candidate of [path, withoutPanel]) {
       const route = parseDeepLinkUrl(candidate);
       const needsId = /(application|lead|customer)-details$/.test(route?.path || '');
+      // These screens stay open in the background: `opened` makes them load the new state
+      if (route && /(travel|recharge|service-desk)$/.test(route.path)) return `${route.path}?opened=${Date.now()}`;
       if (route && (!needsId || route.params?.id)) return route.fullTarget;
     }
   }

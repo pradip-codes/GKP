@@ -328,7 +328,7 @@ const validateLivenessResult = async ({
   }
 
   const { rows: [session] } = await query(
-    `SELECT id, employee_id, status, liveness_status, face_status, environment_status, failure_reason, expires_at, consumed_at 
+    `SELECT id, employee_id, status, liveness_status, face_status, environment_status, failure_reason, provider_liveness_session_id, expires_at, consumed_at 
      FROM attendance_verification_sessions WHERE id = $1 LIMIT 1`,
     [sessionId]
   );
@@ -514,6 +514,15 @@ const validateLivenessResult = async ({
         employeeId: authEmpId,
       });
     }
+  }
+
+  // The face scan must be the one started for this attendance session, not a scan from elsewhere
+  if (!String(providerSessionId || '').startsWith('EXEMPT-') && providerSessionId !== session.provider_liveness_session_id) {
+    await logAction(reqUser, 'ATTENDANCE_LIVENESS_FAILED', authEmpId, { session_id: sessionId, reason: 'LIVENESS_SESSION_MISMATCH' });
+    const error = new Error('This face scan does not belong to this attendance session. Please start again.');
+    error.statusCode = 403;
+    error.reason = 'LIVENESS_SESSION_MISMATCH';
+    throw error;
   }
 
   // 1. Retrieve & evaluate AWS Rekognition Face Liveness result
@@ -759,7 +768,7 @@ const validateLivenessResult = async ({
       const statusCode = reason === 'AWS_LIVENESS_ERROR' ? 500 : 400;
       const errorMsg = reason === 'AWS_LIVENESS_ERROR'
         ? 'Face comparison service encountered an error. Please try again.'
-        : 'Face matching failed with your registered KYC identity. Please try again.';
+        : 'This face does not match the face registered for this account. Attendance was not marked.';
 
       const error = new Error(errorMsg);
       error.statusCode = statusCode;

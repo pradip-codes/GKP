@@ -198,6 +198,9 @@ export const uploadPartnerVaultDocument = async (
   }
 };
 
+// The upload also waits for the document to be verified
+const KYC_TIMEOUT_MS = 60000;
+
 export const submitPartnerKycPan = async (panNumber: string, panImageUri?: string) => {
   try {
     const formData = new FormData();
@@ -211,6 +214,7 @@ export const submitPartnerKycPan = async (panNumber: string, panImageUri?: strin
       } as any);
     }
     const res = await apiClient.post('/partner/kyc/upload-pan', formData, {
+      timeout: KYC_TIMEOUT_MS,
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return res.data;
@@ -241,6 +245,7 @@ export const submitPartnerKycCheque = async (accountData: {
       } as any);
     }
     const res = await apiClient.post('/partner/kyc/upload-cheque', formData, {
+      timeout: KYC_TIMEOUT_MS,
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     return res.data;
@@ -251,7 +256,7 @@ export const submitPartnerKycCheque = async (accountData: {
 
 export const submitPartnerKycFinal = async () => {
   try {
-    const res = await apiClient.post('/partner/kyc/submit');
+    const res = await apiClient.post('/partner/kyc/submit', undefined, { timeout: KYC_TIMEOUT_MS });
     return res.data;
   } catch (err: any) {
     throw err.response?.data || { success: false, message: 'Failed to submit KYC for review' };

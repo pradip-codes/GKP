@@ -33,14 +33,17 @@ router.post('/register', registerRules, validate, checkRegistrationIdentity, aut
 router.post('/upload-docs', requirePartner, kycUpload, partnerCtrl.uploadSelfKYC);
 
 const kycCtrl = require('./kyc.controller.js');
+const { verificationLimiter, verifyOtpLimiter } = require('../../middleware/rate-limit/rateLimit.middleware.js');
 
 // Unified KYC upload is handled by POST Partners/:id/kyc 
-router.post('/kyc/submit', requirePartner, partnerCtrl.submitKyc);
+router.post('/kyc/submit', requirePartner, verificationLimiter, partnerCtrl.submitKyc);
 router.get('/kyc/status', requirePartner, partnerCtrl.getKycStatus);
 router.get('/kyc/details', requirePartner, partnerCtrl.getKycDetails);
 router.get('/kyc/documents/:docId/view', kycCtrl.viewDocument);
-router.post('/kyc/upload-pan', requirePartner, upload.any(), partnerCtrl.uploadPan);
-router.post('/kyc/upload-cheque', requirePartner, upload.any(), partnerCtrl.uploadCheque);
+router.post('/kyc/upload-pan', requirePartner, verificationLimiter, upload.any(), partnerCtrl.uploadPan);
+router.post('/kyc/upload-cheque', requirePartner, verificationLimiter, upload.any(), partnerCtrl.uploadCheque);
+// The OTP itself is sent by POST /verification/aadhaar/otp
+router.post('/kyc/verify-aadhaar', requirePartner, verifyOtpLimiter, partnerCtrl.verifyKycAadhaar);
 router.post('/kyc/upload-video', requirePartner, uploadVideo.single('video'), partnerCtrl.uploadVideo);
 router.get('/profile', requirePartner, partnerCtrl.getSelfProfile);
 router.post('/profile/photo', requirePartner, upload.single('photo'), partnerCtrl.uploadProfilePhoto);

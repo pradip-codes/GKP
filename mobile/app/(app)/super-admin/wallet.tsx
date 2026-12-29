@@ -8,10 +8,9 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  Modal,
   TextInput,
 } from 'react-native';
-import { router } from 'expo-router';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { type ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
@@ -21,7 +20,6 @@ import {
   fetchWithdrawalRequests,
   approveWithdrawalRequest,
   rejectWithdrawalRequest,
-  manualWalletAdjust,
   fetchRazorpayBalance,
 } from '../../../services/super-admin.service';
 import apiClient from '../../../services/api';
@@ -29,10 +27,11 @@ import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 import WalletReconciliation from '../../../components/WalletReconciliation';
 import { buildCsvString, exportCsvFile, isInsuranceRow, maskMobileLast4 } from '../../../utils/csvExport';
-import { SearchPickerModal, searchPartners, type PickerItem } from '../../../components/admin/SearchPickerModal';
 import { PaymentDetailModal, commissionDetail, incentiveDetail, money, type PaymentDetail } from '../../../components/admin/PaymentDetailModal';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
-type TabId = 'overview' | 'commissions' | 'withdrawals' | 'incentives' | 'team' | 'partners' | 'add_funds' | 'ledger' | 'reconciliation';
+type TabId = 'commissions' | 'incentives' | 'withdrawals' | 'team' | 'partners' | 'add_funds' | 'ledger' | 'reconciliation';
 type WithdrawalFilter = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL';
 
 /** One text-entry dialog shared by every action that needs a reason, note or reference. */
@@ -47,16 +46,15 @@ interface PromptState {
   onSubmit: (text: string) => Promise<void>;
 }
 
-const WALLET_TABS: { id: TabId; label: string; icon: string }[] = [
-  { id: 'overview', label: 'Overview', icon: '📊' },
-  { id: 'commissions', label: 'Commissions', icon: '💰' },
-  { id: 'withdrawals', label: 'Withdrawals', icon: '💳' },
-  { id: 'incentives', label: 'Incentives', icon: '🎁' },
-  { id: 'team', label: 'Team', icon: '👥' },
-  { id: 'partners', label: 'Partners', icon: '🤝' },
-  { id: 'add_funds', label: 'Add Funds', icon: '➕' },
-  { id: 'ledger', label: 'Ledger', icon: '📜' },
-  { id: 'reconciliation', label: 'Reconciliation', icon: '⚖️' },
+const WALLET_TABS: { id: TabId; label: string }[] = [
+  { id: 'commissions', label: 'Commission' },
+  { id: 'incentives', label: 'Incentive' },
+  { id: 'withdrawals', label: 'Withdrawal' },
+  { id: 'team', label: 'Team' },
+  { id: 'add_funds', label: 'Add Funds' },
+  { id: 'ledger', label: 'Transactions' },
+  { id: 'partners', label: 'Partners' },
+  { id: 'reconciliation', label: 'Reconciliation' },
 ];
 
 const WITHDRAWAL_GROUPS: Record<Exclude<WithdrawalFilter, 'ALL'>, string[]> = {
@@ -79,7 +77,7 @@ export default function SuperAdminWalletScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createThemedStyles(colors), [colors]);
 
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [activeTab, setActiveTab] = useState<TabId>('commissions');
   const [reconciliation, setReconciliation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -88,6 +86,7 @@ export default function SuperAdminWalletScreen() {
   const [exporting, setExporting] = useState(false);
 
   const [summary, setSummary] = useState<any>(null);
+  const [summaryError, setSummaryError] = useState('');
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<WithdrawalFilter>('PENDING');
   const [wPage, setWPage] = useState(1);
@@ -106,14 +105,6 @@ export default function SuperAdminWalletScreen() {
   const [promptText, setPromptText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Manual adjustment
-  const [manualVisible, setManualVisible] = useState(false);
-  const [pickerVisible, setPickerVisible] = useState(false);
-  const [manualPartner, setManualPartner] = useState<PickerItem | null>(null);
-  const [manualAmount, setManualAmount] = useState('');
-  const [manualType, setManualType] = useState<'credit' | 'debit'>('credit');
-  const [manualDesc, setManualDesc] = useState('');
-
   // New fund request
   const [fundVisible, setFundVisible] = useState(false);
   const [fundAmount, setFundAmount] = useState('');
@@ -123,6 +114,11 @@ export default function SuperAdminWalletScreen() {
   // Ignores a slow answer for a tab the user has already left
   const requestNo = useRef(0);
 
+  // Keeps the open tab in view, also when a button opens it
+  const tabBar = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const tabX = useRef<Partial<Record<TabId, number>>>({});
+  useEffect(() => { tabBar.current?.scrollTo({ x: Math.max(0, (tabX.current[activeTab] || 0) - 80), animated: true }); }, [activeTab]);
+
   const load = useCallback(async (isRefresh = false) => {
     const current = ++requestNo.current;
     const isStale = () => current !== requestNo.current;
@@ -131,14 +127,9 @@ export default function SuperAdminWalletScreen() {
     setLoadError('');
     const searchParam = query || undefined;
     try {
-      if (activeTab === 'overview' || activeTab === 'withdrawals') {
-        const [balance, list] = await Promise.all([
-          fetchRazorpayBalance(),
-          fetchWithdrawalRequests({ status: 'all', limit: 500, search: activeTab === 'withdrawals' ? searchParam : undefined }),
-        ]);
-        if (isStale()) return;
-        setSummary(balance);
-        setWithdrawals(Array.isArray(list?.data) ? list.data : []);
+      if (activeTab === 'withdrawals') {
+        const list = await fetchWithdrawalRequests({ status: 'all', limit: 500, search: searchParam });
+        if (!isStale()) setWithdrawals(Array.isArray(list?.data) ? list.data : []);
       } else if (activeTab === 'commissions') {
         const res = await apiClient.get(`/wallet/admin/commissions/${commSubTab}`, { params: { limit: 200, search: searchParam } });
         if (!isStale()) setRows(rowsOf(res));
@@ -172,7 +163,19 @@ export default function SuperAdminWalletScreen() {
     }
   }, [activeTab, commSubTab, incSubTab, query]);
 
+  // The totals at the top do not depend on the open tab. A failed refresh keeps the last known numbers.
+  const loadSummary = useCallback(async () => {
+    try {
+      setSummary(await fetchRazorpayBalance());
+      setSummaryError('');
+    } catch (e: any) {
+      setSummaryError(errorText(e, 'Could not load the totals'));
+    }
+  }, []);
+  const refresh = () => { load(true); loadSummary(); };
+
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { loadSummary(); }, [loadSummary]);
 
   useEffect(() => {
     const timer = setTimeout(() => { setQuery(search.trim()); setWPage(1); }, 400);
@@ -188,7 +191,7 @@ export default function SuperAdminWalletScreen() {
       setSubmitting(true);
       await prompt.onSubmit(promptText.trim());
       setPrompt(null);
-      load(true);
+      refresh();
     } catch (e: any) {
       Alert.alert('Failed', errorText(e, 'Could not complete this action'));
     } finally {
@@ -212,7 +215,7 @@ export default function SuperAdminWalletScreen() {
             Alert.alert('Failed', errorText(e, 'Could not complete this action'));
           } finally {
             setBusyId(null);
-            load(true);
+            refresh();
           }
         },
       },
@@ -292,28 +295,9 @@ export default function SuperAdminWalletScreen() {
       setFundAmount(''); setFundRef(''); setFundNotes('');
       const bank = res.data?.data?.business_bank_details;
       Alert.alert('Request created', bank ? `Transfer ${money(amount)} to:\n${bank.account_name}\n${bank.bank_name}\nA/C ${bank.account_number}\nIFSC ${bank.ifsc_code}` : 'Fund request created.');
-      load(true);
+      refresh();
     } catch (e: any) {
       Alert.alert('Failed', errorText(e, 'Could not create the request'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // ── Manual adjustment ──
-  const handleManualAdjust = async () => {
-    const amount = parseFloat(manualAmount);
-    if (!manualPartner) return Alert.alert('Partner required', 'Choose a partner.');
-    if (!(amount > 0)) return Alert.alert('Invalid amount', 'Enter an amount greater than 0.');
-    try {
-      setSubmitting(true);
-      await manualWalletAdjust(manualPartner.id, amount, manualType, manualDesc.trim() || undefined);
-      setManualVisible(false);
-      setManualPartner(null); setManualAmount(''); setManualDesc('');
-      Alert.alert('Success', `Wallet ${manualType === 'credit' ? 'credited' : 'debited'} by ${money(amount)}`);
-      load(true);
-    } catch (e: any) {
-      Alert.alert('Failed', errorText(e, 'Could not adjust the wallet'));
     } finally {
       setSubmitting(false);
     }
@@ -327,7 +311,7 @@ export default function SuperAdminWalletScreen() {
   const handleExport = async () => {
     let headers: string[];
     let data: any[][];
-    if (activeTab === 'overview' || activeTab === 'withdrawals') {
+    if (activeTab === 'withdrawals') {
       headers = ['Partner', 'Code', 'Amount', 'TDS', 'Net Amount', 'Status', 'Requested At', 'UTR', 'Note'];
       data = filteredWithdrawals.map((w) => [personName(w), w.partner_code, w.amount, w.tds_amount, w.net_amount, w.status, shortDate(w.requested_at || w.created_at), w.utr, w.rejection_reason || w.admin_note]);
     } else if (activeTab === 'commissions' || activeTab === 'team') {
@@ -389,14 +373,9 @@ export default function SuperAdminWalletScreen() {
     </View>
   );
 
-  const renderKpis = (items: string[][]) => (
-    <View style={styles.kpiRow}>
-      {items.map(([label, value]) => (
-        <View key={label} style={styles.miniKpi}>
-          <Text style={styles.miniKpiLabel}>{label}</Text>
-          <Text style={styles.miniKpiValue}>{value}</Text>
-        </View>
-      ))}
+  const renderKpis = (title: string, main: string, items: string[][], perRow = 3) => (
+    <View style={{ marginBottom: spacing.sm }}>
+      <KpiPanel title={title} main={main} perRow={perRow} items={items.map(([label, count]) => ({ key: label, label, count }))} />
     </View>
   );
 
@@ -474,25 +453,48 @@ export default function SuperAdminWalletScreen() {
     );
   };
 
-  const renderOverview = () => {
+  /** Same card as the partner's wallet: the balance, two buttons and the totals. */
+  const renderHero = () => {
     const val = (key: string) => (summary ? money(summary[key]) : '—');
-    const pendingCount = withdrawals.filter((w) => up(w.status) === 'PENDING').length;
     return (
-      <View style={{ marginBottom: spacing.md }}>
-        <View style={[styles.overviewCard, { marginBottom: spacing.sm }]}>
-          <Text style={styles.overviewLabel}>{i18n.t('wallet.pending_settlements', 'Pending Settlements')}</Text>
-          <Text style={[styles.overviewAmount, { color: '#F59E0B' }]}>{val('pending_payouts')}</Text>
-          <Text style={styles.overviewSub}>{pendingCount} requests awaiting action</Text>
+      <View style={styles.hero}>
+        <View style={styles.circleBig} />
+        <View style={styles.circleSmall} />
+        <Text style={styles.heroLabel}>{summary?.is_simulated ? 'RazorpayX Balance (not connected)' : 'RazorpayX Balance'}</Text>
+        <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{val('available_balance')}</Text>
+        <View style={styles.heroButtons}>
+          <TouchableOpacity onPress={() => { setActiveTab('add_funds'); setFundVisible(true); }} activeOpacity={0.88} accessibilityRole="button" style={[styles.heroButton, { backgroundColor: '#FFFFFF' }]}>
+            <Icon name="plus" size={17} color="#075985" />
+            <Text style={[styles.heroButtonText, { color: '#075985' }]}>Add Funds</Text>
+          </TouchableOpacity>
+          {activeTab !== 'reconciliation' && (
+            <TouchableOpacity onPress={handleExport} disabled={exporting || loading} activeOpacity={0.88} accessibilityRole="button" style={[styles.heroButton, styles.heroButtonLine]}>
+              {exporting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Icon name="download" size={17} color="#FFFFFF" />}
+              <Text style={[styles.heroButtonText, { color: '#FFFFFF' }]}>Export</Text>
+            </TouchableOpacity>
+          )}
         </View>
-        {renderKpis([[i18n.t('wallet.total_disbursed', 'Total Disbursed'), val('total_payouts')], ['Paid Today', val('todays_payouts')]])}
-        {renderKpis([['Owed to Partners', val('partner_liability')], ['Failed Payouts', val('failed_payouts')]])}
-        {renderKpis([[summary?.is_simulated ? 'RazorpayX Balance (simulated)' : 'RazorpayX Live Balance', val('available_balance')]])}
+        <View style={styles.heroStats}>
+          {([['Pending', 'pending_payouts'], ['Paid Out', 'total_payouts'], ['Paid Today', 'todays_payouts']] as const).map(([label, key], i) => (
+            <View key={key} style={[styles.heroStat, i > 0 && styles.heroStatLine]}>
+              <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit>{val(key)}</Text>
+              <Text style={styles.heroStatLabel}>{label}</Text>
+            </View>
+          ))}
+        </View>
+        <View style={[styles.heroStats, { marginTop: 12, paddingTop: 12 }]}>
+          {([['Owed to Partners', 'partner_liability'], ['Failed or Rejected', 'failed_payouts']] as const).map(([label, key], i) => (
+            <View key={key} style={[styles.heroStat, i > 0 && styles.heroStatLine]}>
+              <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit>{val(key)}</Text>
+              <Text style={styles.heroStatLabel}>{label}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     );
   };
 
   const renderTab = () => {
-    if (activeTab === 'overview') return <>{renderOverview()}{renderWithdrawals()}</>;
     if (activeTab === 'withdrawals') return renderWithdrawals();
     if (activeTab === 'reconciliation') return <WalletReconciliation data={reconciliation} />;
 
@@ -516,8 +518,7 @@ export default function SuperAdminWalletScreen() {
 
     if (activeTab === 'incentives') return (
       <>
-        {renderKpis([['Earned', money(incKpi.total_earned)], ['Released', money(incKpi.total_paid)]])}
-        {renderKpis([['Pending', money(incKpi.pending_payouts)], ['On Hold', money(incKpi.on_hold)]])}
+        {renderKpis('Incentives earned', money(incKpi.total_earned), [['Released', money(incKpi.total_paid)], ['Pending', money(incKpi.pending_payouts)], ['On hold', money(incKpi.on_hold)]])}
         {renderPills([['pending', 'Pending'], ['paid', 'Released'], ['all', 'All']], incSubTab, setIncSubTab)}
         {rows.length === 0 && <Text style={styles.emptyDesc}>No incentives</Text>}
         {rows.map((r) => {
@@ -539,8 +540,7 @@ export default function SuperAdminWalletScreen() {
 
     if (activeTab === 'team') return (
       <>
-        {renderKpis([['Team Members', String(teamSummary.total_team_members || 0)], ['Parent Partners', String(teamSummary.active_parent_partners || 0)]])}
-        {renderKpis([['Team Commission', money(teamSummary.total_team_commission)], ['Override Commission', money(teamSummary.total_override_commission)]])}
+        {renderKpis('Team commission', money(teamSummary.total_team_commission), [['Override', money(teamSummary.total_override_commission)], ['Members', String(teamSummary.total_team_members || 0)], ['Parents', String(teamSummary.active_parent_partners || 0)]])}
         {rows.length === 0 && <Text style={styles.emptyDesc}>No team commissions</Text>}
         {rows.map((t) => (
           <Card key={t.id} style={styles.reqCard}>
@@ -605,59 +605,31 @@ export default function SuperAdminWalletScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>{i18n.t('wallet.wallet_settlements', 'Wallet & Settlements')}</Text>
-        </View>
-        <TouchableOpacity
-          style={{ padding: 7, borderRadius: 8, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }}
-          onPress={() => load(true)}
-          accessibilityLabel="Refresh"
-        >
-          <Icon name="refresh-cw" size={16} color={colors.primary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader title="Wallet & Settlements" />
 
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 48 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[colors.primary]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh()} colors={[colors.primary]} />}
         keyboardShouldPersistTaps="handled"
       >
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tabScroll}>
+        <View style={{ paddingHorizontal: spacing.md }}>
+          {renderHero()}
+          {!!summaryError && <Text style={styles.summaryError}>Totals not updated: {summaryError}</Text>}
+        </View>
+
+        <ScrollView ref={tabBar} horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={{ paddingHorizontal: spacing.sm }}>
           {WALLET_TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
-              <TouchableOpacity
-                key={tab.id}
-                style={[styles.tabButton, { backgroundColor: active ? colors.primary : colors.card, borderColor: active ? colors.primary : colors.border }]}
-                onPress={() => setActiveTab(tab.id)}
-                activeOpacity={0.7}
-              >
-                <Text style={{ fontSize: 15 }}>{tab.icon}</Text>
-                <Text style={[styles.tabButtonText, { color: active ? '#FFF' : colors.text }]}>{tab.label}</Text>
+              <TouchableOpacity key={tab.id} onLayout={(e) => { tabX.current[tab.id] = e.nativeEvent.layout.x; }} onPress={() => setActiveTab(tab.id)} accessibilityRole="tab" accessibilityState={{ selected: active }} style={[styles.tab, active && { borderBottomColor: colors.primary }]}>
+                <Text style={{ fontSize: 14, fontWeight: active ? '800' : '600', color: active ? colors.primary : colors.textMid }}>{tab.label}</Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
 
-        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: spacing.md }}>
-          <TouchableOpacity style={styles.actionRowBtn} onPress={() => setManualVisible(true)}>
-            <Icon name="plus-circle" size={15} color={colors.primary} />
-            <Text style={styles.actionRowBtnText}>Manual Adjust</Text>
-          </TouchableOpacity>
-          {activeTab !== 'reconciliation' && (
-            <TouchableOpacity style={[styles.actionRowBtn, { backgroundColor: colors.primary }]} onPress={handleExport} disabled={exporting}>
-              {exporting ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="download" size={15} color="#fff" />}
-              <Text style={[styles.actionRowBtnText, { color: '#fff' }]}>Export CSV</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {activeTab !== 'overview' && activeTab !== 'reconciliation' && (
+        {activeTab !== 'reconciliation' && (
           <View style={styles.searchBox}>
             <Icon name="search" size={16} color={colors.textLight} />
             <TextInput
@@ -679,7 +651,7 @@ export default function SuperAdminWalletScreen() {
 
         <View style={styles.contentList}>
           {loading ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+            <PageLoader color={colors.primary} style={{ marginTop: 40 }} />
           ) : loadError ? (
             <View style={{ alignItems: 'center', paddingVertical: 40, gap: 12 }}>
               <Text style={styles.emptyDesc}>{loadError}</Text>
@@ -711,56 +683,10 @@ export default function SuperAdminWalletScreen() {
         </View>
       </Modal>
 
-      {/* Manual wallet adjustment */}
-      <Modal visible={manualVisible} transparent animationType="fade" onRequestClose={() => setManualVisible(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Manual Wallet Adjustment</Text>
-            <Text style={styles.modalSub}>Credit or debit a partner wallet directly (creates a ledger entry).</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {(['credit', 'debit'] as const).map((t) => {
-                const tone = t === 'credit' ? colors.primary : colors.danger;
-                return (
-                  <TouchableOpacity key={t} style={[styles.typeBtn, manualType === t && { backgroundColor: tone, borderColor: tone }]} onPress={() => setManualType(t)}>
-                    <Text style={[styles.typeBtnText, manualType === t && { color: '#fff' }]}>{t === 'credit' ? 'Credit +' : 'Debit −'}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={styles.modalLabel}>Partner *</Text>
-            <TouchableOpacity style={styles.modalInput} onPress={() => setPickerVisible(true)}>
-              <Text style={{ fontSize: 13, color: manualPartner ? colors.text : colors.textLight }}>
-                {manualPartner ? `${manualPartner.label}${manualPartner.sub ? ` (${manualPartner.sub})` : ''}` : 'Choose a partner'}
-              </Text>
-            </TouchableOpacity>
-            <Text style={styles.modalLabel}>Amount (₹) *</Text>
-            <TextInput style={styles.modalInput} placeholder="0.00" placeholderTextColor={colors.textLight} value={manualAmount} onChangeText={setManualAmount} keyboardType="decimal-pad" />
-            <Text style={styles.modalLabel}>Description</Text>
-            <TextInput style={styles.modalInput} placeholder="Reason for adjustment" placeholderTextColor={colors.textLight} value={manualDesc} onChangeText={setManualDesc} />
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setManualVisible(false)} disabled={submitting}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalConfirmBtn, { backgroundColor: manualType === 'credit' ? colors.primary : colors.danger }]} onPress={handleManualAdjust} disabled={submitting}>
-                {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>{manualType === 'credit' ? 'Credit' : 'Debit'}</Text>}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-        {/* Nested so iOS can show it above the adjustment dialog */}
-        <SearchPickerModal
-          visible={pickerVisible}
-          title="Choose Partner"
-          search={searchPartners}
-          onClose={() => setPickerVisible(false)}
-          onSelect={(p) => { setManualPartner(p); setPickerVisible(false); }}
-        />
-      </Modal>
-
       {/* New fund request */}
       <Modal visible={fundVisible} transparent animationType="fade" onRequestClose={() => setFundVisible(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <ScrollView style={[styles.modalCard, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>New Fund Request</Text>
             <Text style={styles.modalSub}>Records a bank transfer into the RazorpayX business account.</Text>
             <Text style={styles.modalLabel}>Amount (₹) *</Text>
@@ -777,7 +703,7 @@ export default function SuperAdminWalletScreen() {
                 {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalConfirmText}>Create</Text>}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -786,94 +712,29 @@ export default function SuperAdminWalletScreen() {
 
 const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
+  hero: { backgroundColor: '#0369A1', borderRadius: 24, padding: 20, overflow: 'hidden' },
+  circleBig: { position: 'absolute', width: 220, height: 220, borderRadius: 110, right: -70, top: -90, backgroundColor: 'rgba(255,255,255,0.09)' },
+  circleSmall: { position: 'absolute', width: 120, height: 120, borderRadius: 60, right: 60, top: 60, backgroundColor: 'rgba(255,255,255,0.06)' },
+  heroLabel: { fontSize: 13.5, fontWeight: '600', color: '#E0F2FE' },
+  heroAmount: { fontSize: 34, lineHeight: 42, fontWeight: '800', color: '#FFFFFF', marginTop: 2 },
+  heroButtons: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  heroButton: { flex: 1, minHeight: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  heroButtonLine: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)' },
+  heroButtonText: { fontSize: 14.5, fontWeight: '800' },
+  heroStats: { flexDirection: 'row', marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.22)' },
+  heroStat: { flex: 1, paddingHorizontal: 4 },
+  heroStatLine: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.22)', paddingLeft: 12 },
+  heroStatValue: { fontSize: 15.5, fontWeight: '800', color: '#FFFFFF' },
+  heroStatLabel: { fontSize: 12, color: '#E0F2FE', marginTop: 2 },
+  summaryError: { fontSize: 13, fontWeight: '600', color: C.danger, marginTop: 8 },
+  tabs: { flexGrow: 0, marginTop: 10, borderBottomWidth: 1, borderBottomColor: C.border },
+  tab: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   container: {
     flex: 1,
     backgroundColor: C.bg,
   },
-  tabScroll: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-  },
-  tabButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  tabButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  header: {
-    backgroundColor: C.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  backBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: C.text,
-  },
-  overviewCard: {
-    backgroundColor: C.card,
-    borderRadius: 8,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  overviewLabel: {
-    fontSize: 11,
-    color: C.textLight,
-    fontWeight: '600',
-  },
-  overviewAmount: {
-    fontSize: 24,
-    fontWeight: '800',
-    marginVertical: 4,
-  },
-  overviewSub: {
-    fontSize: 11,
-    color: C.textMid,
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    marginBottom: spacing.sm,
-    gap: spacing.sm,
-  },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: spacing.md, marginTop: spacing.sm, paddingHorizontal: 12, height: 44, borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
   searchInput: { flex: 1, fontSize: 14, color: C.text, padding: 0 },
-  miniKpi: {
-    flex: 1,
-    backgroundColor: C.card,
-    borderRadius: 8,
-    padding: spacing.sm,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  miniKpiLabel: {
-    fontSize: 10,
-    color: C.textLight,
-    fontWeight: '600',
-  },
-  miniKpiValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: C.text,
-    marginTop: 2,
-  },
   filterRow: {
     flexDirection: 'row',
     marginBottom: spacing.sm,
@@ -1048,19 +909,6 @@ const createThemedStyles = (C: ThemeColors) => {
     fontSize: 12,
     fontWeight: '800',
     color: C.primary,
-  },
-  typeBtn: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 9,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  typeBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: C.textMid,
   },
   pager: {
     flexDirection: 'row',

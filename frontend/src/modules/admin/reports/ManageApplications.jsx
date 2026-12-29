@@ -1886,6 +1886,14 @@ export default function ManageApplications() {
                   </div>
                 </div>
 
+                {/* What the customer asked for: Loan on Credit Card and Smart EMI leads */}
+                {(appDetail.metadata?.loan_required_amount || appDetail.metadata?.smart_emi_amount || appDetail.metadata?.requested_tenure) && (
+                  <div style={{ background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '12px', padding: '16px', display: 'flex', flexWrap: 'wrap', gap: '12px 28px', fontSize: '12.5px' }}>
+                    <div><span style={{ color: C.textLight }}>Requested Amount:</span> <strong style={{ color: C.text }}>{Number(appDetail.metadata.loan_required_amount || appDetail.metadata.smart_emi_amount) > 0 ? `₹${Number(appDetail.metadata.loan_required_amount || appDetail.metadata.smart_emi_amount).toLocaleString('en-IN')}` : '—'}</strong></div>
+                    <div><span style={{ color: C.textLight }}>Requested Tenure:</span> <strong style={{ color: C.text }}>{appDetail.metadata.requested_tenure || '—'}</strong></div>
+                  </div>
+                )}
+
                 {isHdfcCheckLoanApplication(appDetail) ? (
                   <>
                     {/* Form 1 : Quick details */}

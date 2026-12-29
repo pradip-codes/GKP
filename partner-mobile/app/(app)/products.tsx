@@ -11,12 +11,12 @@ import {
   Alert,
   TextInput,
   Image,
-  Modal,
   ScrollView,
   Dimensions,
   Keyboard,
   BackHandler,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';

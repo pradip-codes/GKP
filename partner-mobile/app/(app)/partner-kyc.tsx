@@ -8,6 +8,7 @@ import * as ImagePickerVideo from 'expo-image-picker';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { BankPicker } from '../../components/BankPicker';
+import { AadhaarVerify } from '../../components/AadhaarVerify';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import apiClient from '../../services/api';
@@ -36,6 +37,9 @@ export default function PartnerKycScreen() {
   // Form states
   const [panNumber, setPanNumber] = useState<string>('');
   const [panImageUri, setPanImageUri] = useState<string | null>(null);
+
+  const [aadhaarNumber, setAadhaarNumber] = useState<string>('');
+  const [aadhaarError, setAadhaarError] = useState<string | null>(null);
 
   const [accountNumber, setAccountNumber] = useState<string>('');
   const [ifscCode, setIfscCode] = useState<string>('');
@@ -74,6 +78,18 @@ export default function PartnerKycScreen() {
   useEffect(() => {
     loadKyc();
   }, [loadKyc]);
+
+  // Only the statuses, so details typed in the other steps are kept
+  const refreshStatus = async () => {
+    const res = await fetchPartnerKycDetails().catch(() => null);
+    if (res?.success && res.data) setKycData(res.data);
+  };
+
+  const showResult = (res: any, label: string) => {
+    const status = res?.data?.verification_status;
+    const title = status === 'approved' ? `${label} Verified` : status === 'rejected' ? `${label} Rejected` : `${label} Saved`;
+    Alert.alert(title, res?.message || 'Details saved successfully.');
+  };
 
   const handlePickImage = async (type: 'pan' | 'cheque') => {
     try {
@@ -158,8 +174,8 @@ export default function PartnerKycScreen() {
 
     try {
       setSubmitting(true);
-      await submitPartnerKycPan(panNumber.trim().toUpperCase(), panImageUri || undefined);
-      Alert.alert(i18n.t('app_app_partner_kyc.alert_success','Success'), i18n.t('app_app_partner_kyc.alertmsg_pan_card_details_saved_success','PAN card details saved successfully.'));
+      const res = await submitPartnerKycPan(panNumber.trim().toUpperCase(), panImageUri || undefined);
+      showResult(res, 'PAN');
       loadKyc();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to save PAN details');
@@ -176,14 +192,14 @@ export default function PartnerKycScreen() {
 
     try {
       setSubmitting(true);
-      await submitPartnerKycCheque({
+      const res = await submitPartnerKycCheque({
         account_number: accountNumber.trim(),
         ifsc_code: ifscCode.trim().toUpperCase(),
         bank_name: bankName.trim() || undefined,
         account_holder_name: accountHolderName.trim() || undefined,
         chequeImageUri: chequeImageUri || undefined,
       });
-      Alert.alert(i18n.t('app_app_partner_kyc.alert_success','Success'), i18n.t('app_app_partner_kyc.alertmsg_bank_details_cheque_proof_su','Bank details & cheque proof submitted successfully.'));
+      showResult(res, 'Bank Account');
       loadKyc();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to save bank details');
@@ -193,8 +209,8 @@ export default function PartnerKycScreen() {
   };
 
   const handleFinalSubmit = async () => {
-    if (uploadedCount < 3) {
-      Alert.alert(i18n.t('app_app_partner_kyc.alert_incomplete_kyc','Incomplete KYC'), i18n.t('app_app_partner_kyc.alertmsg_please_upload_all_3_items_firs','Please upload all 3 items first: PAN Card, Cancelled Cheque / Bank Proof, and Verification Video.'));
+    if (uploadedCount < 4) {
+      Alert.alert(i18n.t('app_app_partner_kyc.alert_incomplete_kyc','Incomplete KYC'), 'Please complete all 4 steps first: PAN Card, Bank Proof, Aadhaar OTP and Verification Video.');
       return;
     }
     try {
@@ -204,6 +220,7 @@ export default function PartnerKycScreen() {
       loadKyc();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to submit KYC for review');
+      refreshStatus();
     } finally {
       setSubmitting(false);
     }
@@ -223,21 +240,27 @@ export default function PartnerKycScreen() {
   };
   const videoUploaded = !!kycData?.video;
   const videoStatus = kycData?.video?.verification_status || (videoUploaded ? 'pending' : 'missing');
-  const uploadedCount = [docStatus('pan'), docStatus('cancelled_cheque'), videoStatus].filter((s) => s !== 'missing').length;
+  const aadhaarStatus = aadhaarError ? 'rejected' : kycData?.aadhaar?.status || 'missing';
+  const uploadedCount = [docStatus('pan'), docStatus('cancelled_cheque'), videoStatus].filter((s) => s !== 'missing').length
+    + (['approved', 'pending'].includes(aadhaarStatus) ? 1 : 0); // a failed Aadhaar OTP is still to do
 
-  const progressPct = Math.round((uploadedCount / 3) * 100);
+  const progressPct = Math.round((uploadedCount / 4) * 100);
   const steps = [
-    { key: 'pan', num: 1, label: 'PAN Card', status: docStatus('pan'), icon: 'credit-card' },
-    { key: 'bank', num: 2, label: 'Bank Proof', status: docStatus('cancelled_cheque'), icon: 'building' },
-    { key: 'video', num: 3, label: 'Video KYC', status: videoStatus, icon: 'video' },
+    { key: 'pan', num: 1, label: 'PAN', status: docStatus('pan'), icon: 'credit-card' },
+    { key: 'bank', num: 2, label: 'Bank', status: docStatus('cancelled_cheque'), icon: 'building' },
+    { key: 'aadhaar', num: 3, label: 'Aadhaar', status: aadhaarStatus, icon: 'user' },
+    { key: 'video', num: 4, label: 'Video', status: videoStatus, icon: 'video' },
   ];
 
   const statusMeta: Record<string, { label: string; bg: string; fg: string; border: string }> = {
-    approved: { label: 'Approved', bg: isDark ? 'rgba(16,185,129,0.18)' : '#DCFCE7', fg: isDark ? '#34D399' : '#047857', border: isDark ? 'rgba(16,185,129,0.35)' : '#86EFAC' },
+    approved: { label: 'Verified', bg: isDark ? 'rgba(16,185,129,0.18)' : '#DCFCE7', fg: isDark ? '#34D399' : '#047857', border: isDark ? 'rgba(16,185,129,0.35)' : '#86EFAC' },
     pending: { label: 'Under Review', bg: isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7', fg: isDark ? '#FBBF24' : '#B45309', border: isDark ? 'rgba(245,158,11,0.35)' : '#FCD34D' },
     rejected: { label: 'Rejected', bg: isDark ? 'rgba(239,68,68,0.18)' : '#FEE2E2', fg: isDark ? '#F87171' : '#B91C1C', border: isDark ? 'rgba(239,68,68,0.35)' : '#FCA5A5' },
     missing: { label: 'Required', bg: isDark ? 'rgba(148,163,184,0.14)' : '#F1F5F9', fg: isDark ? '#94A3B8' : '#475569', border: isDark ? 'rgba(148,163,184,0.25)' : '#CBD5E1' },
   };
+  const StatusReason = ({ text }: { text?: string | null }) => (text ? (
+    <Text style={{ fontSize: 12, lineHeight: 17, fontWeight: '600', color: statusMeta.rejected.fg }}>{text}</Text>
+  ) : null);
   const StatusChip = ({ status }: { status: string }) => {
     const meta = statusMeta[status] || statusMeta.missing;
     return (
@@ -318,7 +341,7 @@ export default function PartnerKycScreen() {
                   ? 'Our compliance team is reviewing your uploaded documents.'
                   : isRejected
                   ? `Reason: ${rejectionReason || 'Please correct and re-upload rejected documents.'}`
-                  : `${uploadedCount} of 3 verification steps completed. Finish all to unlock payouts.`}
+                  : `${uploadedCount} of 4 steps completed. Finish all to unlock payouts.`}
               </Text>
             </View>
           </View>
@@ -370,6 +393,7 @@ export default function PartnerKycScreen() {
             </View>
             <StatusChip status={docStatus('pan')} />
           </View>
+          {docStatus('pan') === 'rejected' && <StatusReason text={getDoc('pan')?.rejection_reason} />}
 
           <View style={styles.inputGroup}>
             <View style={styles.labelRow}>
@@ -442,6 +466,7 @@ export default function PartnerKycScreen() {
             </View>
             <StatusChip status={docStatus('cancelled_cheque')} />
           </View>
+          {docStatus('cancelled_cheque') === 'rejected' && <StatusReason text={getDoc('cancelled_cheque')?.rejection_reason} />}
 
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>{i18n.t('partner_kyc.account_holder_name', 'Account Holder Name')}</Text>
@@ -524,14 +549,63 @@ export default function PartnerKycScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Step 3: Face Verification Video */}
+        {/* Step 3: Aadhaar by OTP */}
+        <View style={[styles.sectionCard, aadhaarStatus === 'approved' && styles.cardDoneBorder]}>
+          <View style={styles.sectionHeader}>
+            <View style={[styles.stepNum, aadhaarStatus === 'approved' && styles.stepNumDone]}>
+              {aadhaarStatus === 'approved' ? (
+                <Icon name="check" size={13} color="#FFFFFF" />
+              ) : (
+                <Text style={styles.stepNumText}>3</Text>
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.sectionTitle}>Aadhaar Verification</Text>
+              <Text style={styles.sectionSub}>
+                {kycData?.aadhaar?.last4 ? `Aadhaar ending ${kycData.aadhaar.last4}` : 'With an OTP to your Aadhaar-linked mobile'}
+              </Text>
+            </View>
+            <StatusChip status={aadhaarStatus} />
+          </View>
+          {aadhaarStatus === 'rejected' && !aadhaarError && <StatusReason text={kycData?.aadhaar?.message} />}
+          {aadhaarStatus === 'pending' && !!kycData?.aadhaar?.message && (
+            <Text style={styles.sectionSub}>{kycData.aadhaar.message}</Text>
+          )}
+
+          {(aadhaarStatus === 'missing' || aadhaarStatus === 'rejected') && (
+            <View style={styles.inputGroup}>
+              <View style={styles.labelRow}>
+                <Text style={styles.inputLabel}>12-Digit Aadhaar Number *</Text>
+                <Text style={styles.charCount}>{aadhaarNumber.length}/12</Text>
+              </View>
+              <TextInput
+                style={[styles.input, styles.monoInput]}
+                placeholder="Enter Aadhaar number"
+                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                keyboardType="number-pad"
+                maxLength={12}
+                value={aadhaarNumber}
+                onChangeText={(v) => { setAadhaarNumber(v.replace(/\D/g, '')); setAadhaarError(null); }}
+              />
+              <AadhaarVerify
+                key={aadhaarNumber}
+                aadhaar={aadhaarNumber}
+                verifyUrl="/partner/kyc/verify-aadhaar"
+                onDone={() => { setAadhaarError(null); setAadhaarNumber(''); refreshStatus(); }}
+                onFailed={setAadhaarError}
+              />
+            </View>
+          )}
+        </View>
+
+        {/* Step 4: Face Verification Video */}
         <View style={[styles.sectionCard, videoStatus === 'approved' && styles.cardDoneBorder]}>
           <View style={styles.sectionHeader}>
             <View style={[styles.stepNum, videoStatus === 'approved' && styles.stepNumDone]}>
               {videoStatus === 'approved' ? (
                 <Icon name="check" size={13} color="#FFFFFF" />
               ) : (
-                <Text style={styles.stepNumText}>3</Text>
+                <Text style={styles.stepNumText}>4</Text>
               )}
             </View>
             <View style={{ flex: 1 }}>
@@ -601,12 +675,12 @@ export default function PartnerKycScreen() {
           <View style={styles.submitCard}>
             <View style={styles.submitMetaRow}>
               <Text style={styles.submitMetaTitle}>Ready to Submit?</Text>
-              <Text style={styles.submitMetaCount}>{uploadedCount}/3 Completed</Text>
+              <Text style={styles.submitMetaCount}>{uploadedCount}/4 Completed</Text>
             </View>
             <TouchableOpacity
               style={[
                 styles.finalSubmitBtn,
-                (submitting || uploadedCount < 3) && styles.finalSubmitMuted,
+                (submitting || uploadedCount < 4) && styles.finalSubmitMuted,
               ]}
               onPress={handleFinalSubmit}
               disabled={submitting}
@@ -623,9 +697,9 @@ export default function PartnerKycScreen() {
                 </>
               )}
             </TouchableOpacity>
-            {uploadedCount < 3 && (
+            {uploadedCount < 4 && (
               <Text style={styles.submitHint}>
-                Complete all 3 steps above to unlock instant review submission.
+                Complete all 4 steps above to submit.
               </Text>
             )}
           </View>

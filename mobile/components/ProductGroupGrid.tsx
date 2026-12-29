@@ -16,12 +16,14 @@ interface ProductGroupGridProps {
   onOpen: (kind: TileKind, key: string) => void;
   /** Which tab is open first */
   initialKind?: TileKind;
+  /** When the page's own buttons already choose between the two tabs */
+  hideTabs?: boolean;
 }
 
 const SHORT_UNITS: Record<string, string> = { credit_card: 'Card', loans: 'Loan', insurance: 'Plan' };
 
 /** First view of a product page: every company (or product type) with its number of products. */
-export const ProductGroupGrid: React.FC<ProductGroupGridProps> = ({ group, products, search, onOpen, initialKind = 'company' }) => {
+export const ProductGroupGrid: React.FC<ProductGroupGridProps> = ({ group, products, search, onOpen, initialKind = 'company', hideTabs = false }) => {
   const page = GROUP_PAGES[group];
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
@@ -90,7 +92,7 @@ export const ProductGroupGrid: React.FC<ProductGroupGridProps> = ({ group, produ
 
   return (
     <View>
-      <View style={[styles.tabs, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+      {!hideTabs && <View style={[styles.tabs, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
         {([['company', page.companies], ['type', page.types]] as [TileKind, string][]).map(([key, label]) => (
           <TouchableOpacity
             key={key}
@@ -102,7 +104,7 @@ export const ProductGroupGrid: React.FC<ProductGroupGridProps> = ({ group, produ
             <Text style={[styles.tabText, { color: kind === key ? '#FFFFFF' : colors.textMid }]}>{label}</Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </View>}
       <View style={{ height: 12 }} />
       {tiles.length > 0 ? (
         <View style={[styles.grid, compact && { gap: 8 }]}>{tiles.map(renderTile)}</View>

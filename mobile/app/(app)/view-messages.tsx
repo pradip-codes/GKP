@@ -6,7 +6,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   RefreshControl,
   Alert,
 } from 'react-native';
@@ -14,10 +13,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors as lightColors, darkColors } from '../../theme/colors';
+import type { ThemeColors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
 
 interface AuditUser {
   id: string;
@@ -58,7 +58,8 @@ export default function ViewMessagesScreen() {
   useTranslation();
   const router = useRouter();
   const { isDark, colors: themeC } = useTheme();
-  const styles = React.useMemo(() => createStyles(isDark), [isDark]);
+  const accent = isDark ? themeC.primaryDark : themeC.primary; // solid enough for white text in dark mode
+  const styles = React.useMemo(() => createStyles(themeC, isDark), [themeC, isDark]);
 
   // Step 1: Search & select account
   const [searchQuery, setSearchQuery] = useState('');
@@ -240,27 +241,10 @@ export default function ViewMessagesScreen() {
     '';
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-            <Icon name="chevron-left" size={24} color={themeC.text} />
-          </TouchableOpacity>
-          <View style={styles.shieldIcon}>
-            <Icon name="shield" size={18} color="#EF4444" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Super Admin Messenger Audit</Text>
-            <Text style={styles.subtitle}>
-              {activeConv
-                ? activeConv.title || activeConv.other_user_name || 'Conversation Thread'
-                : selectedUser
-                ? `Auditing ${selectedUser.full_name || selectedUser.name || 'Account'}`
-                : 'Inspect past conversations in read-only mode'}
-            </Text>
-          </View>
-          {selectedUser && (
+        <ScreenHeader title="Message Audit" onBack={activeConv || selectedUser ? handleBack : undefined} right={selectedUser && (
             <TouchableOpacity
               style={styles.switchBtn}
               onPress={() => {
@@ -272,15 +256,14 @@ export default function ViewMessagesScreen() {
             >
               <Text style={styles.switchBtnText}>Switch</Text>
             </TouchableOpacity>
-          )}
-        </View>
+          )} />
 
         {/* Read-Only Audit Banner */}
         {selectedUser && (
           <View style={styles.auditBanner}>
             <Icon name="lock" size={13} color="#DC2626" />
             <Text style={styles.auditBannerText} numberOfLines={2}>
-              READ-ONLY AUDIT MODE: Viewing {selectedUser.full_name || selectedUser.name} ({selectedCode}) • Cannot Send or Modify
+              READ-ONLY AUDIT MODE: Viewing {selectedUser.full_name || selectedUser.name} ({selectedCode}){activeConv ? ` with ${activeConv.title || activeConv.other_user_name || 'this chat'}` : ''} • Cannot Send or Modify
             </Text>
           </View>
         )}
@@ -294,7 +277,7 @@ export default function ViewMessagesScreen() {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={() => searchAccounts(searchQuery, true)}
-                tintColor={'#008A60'}
+                tintColor={accent}
               />
             }
           >
@@ -326,7 +309,7 @@ export default function ViewMessagesScreen() {
 
             {searching ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color={'#008A60'} />
+                <PageLoader color={accent} />
                 <Text style={styles.loadingText}>Searching accounts...</Text>
               </View>
             ) : usersPaged.items.length === 0 ? (
@@ -369,7 +352,7 @@ export default function ViewMessagesScreen() {
                       </View>
                       <View style={styles.viewBtn}>
                         <Text style={styles.viewBtnText}>Inspect</Text>
-                        <Icon name="chevron-right" size={14} color={'#008A60'} />
+                        <Icon name="chevron-right" size={14} color={accent} />
                       </View>
                     </TouchableOpacity>
                   );
@@ -387,7 +370,7 @@ export default function ViewMessagesScreen() {
               <RefreshControl
                 refreshing={loadingConvs}
                 onRefresh={() => loadConversations(selectedUser.id)}
-                tintColor={'#008A60'}
+                tintColor={accent}
               />
             }
           >
@@ -409,7 +392,7 @@ export default function ViewMessagesScreen() {
 
             {loadingConvs ? (
               <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color={'#008A60'} />
+                <PageLoader color={accent} />
                 <Text style={styles.loadingText}>Loading conversations...</Text>
               </View>
             ) : convsPaged.items.length === 0 ? (
@@ -444,7 +427,7 @@ export default function ViewMessagesScreen() {
                         </View>
                         <Text style={styles.userMeta} numberOfLines={2}>{lastMsg}</Text>
                       </View>
-                      <Icon name="chevron-right" size={18} color={'#008A60'} />
+                      <Icon name="chevron-right" size={18} color={accent} />
                     </TouchableOpacity>
                   );
                 })}
@@ -462,13 +445,13 @@ export default function ViewMessagesScreen() {
                 <RefreshControl
                   refreshing={loadingMsgs}
                   onRefresh={() => loadMessages(activeConv, selectedUser.id)}
-                  tintColor={'#008A60'}
+                  tintColor={accent}
                 />
               }
             >
               {loadingMsgs ? (
                 <View style={styles.centerBox}>
-                  <ActivityIndicator size="large" color={'#008A60'} />
+                  <PageLoader color={accent} />
                   <Text style={styles.loadingText}>Loading messages...</Text>
                 </View>
               ) : messages.length === 0 ? (
@@ -516,47 +499,22 @@ export default function ViewMessagesScreen() {
   );
 }
 
-const createStyles = (isDark: boolean) => {
-  const C = isDark ? darkColors : lightColors;
+const createStyles = (C: ThemeColors, isDark: boolean) => {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: C.bg },
     container: { flex: 1, backgroundColor: C.bg },
     flex1: { flex: 1 },
     scrollContent: { padding: spacing.md, paddingBottom: 48 },
     threadContent: { padding: spacing.md, paddingBottom: 24, gap: 10 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.md,
-      paddingTop: 10,
-      paddingBottom: spacing.sm,
-      backgroundColor: C.bg,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 8,
-    },
-    backBtn: { padding: 4 },
-    shieldIcon: {
-      width: 34,
-      height: 34,
-      borderRadius: 8,
-      backgroundColor: '#EF444418',
-      borderWidth: 1,
-      borderColor: '#EF444440',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    title: { fontSize: 17, fontWeight: '800', color: C.text },
-    subtitle: { fontSize: 11.5, color: C.textMid, marginTop: 1 },
     switchBtn: {
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: '#008A6018',
+      backgroundColor: (isDark ? C.primaryDark : C.primary) + '18',
       borderWidth: 1,
-      borderColor: '#008A6040',
+      borderColor: (isDark ? C.primaryDark : C.primary) + '40',
     },
-    switchBtnText: { fontSize: 12, fontWeight: '700', color: '#008A60' },
+    switchBtnText: { fontSize: 12, fontWeight: '700', color: (isDark ? C.primaryDark : C.primary) },
     auditBanner: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -625,11 +583,11 @@ const createStyles = (isDark: boolean) => {
       width: 42,
       height: 42,
       borderRadius: 21,
-      backgroundColor: '#008A6018',
+      backgroundColor: (isDark ? C.primaryDark : C.primary) + '18',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    avatarText: { fontSize: 16, fontWeight: '800', color: '#008A60' },
+    avatarText: { fontSize: 16, fontWeight: '800', color: (isDark ? C.primaryDark : C.primary) },
     userTopRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     userName: { fontSize: 14.5, fontWeight: '800', color: C.text, flexShrink: 1 },
     roleBadge: {
@@ -648,11 +606,11 @@ const createStyles = (isDark: boolean) => {
       paddingHorizontal: 10,
       paddingVertical: 6,
       borderRadius: 8,
-      backgroundColor: '#008A6015',
+      backgroundColor: (isDark ? C.primaryDark : C.primary) + '15',
       borderWidth: 1,
-      borderColor: '#008A6040',
+      borderColor: (isDark ? C.primaryDark : C.primary) + '40',
     },
-    viewBtnText: { fontSize: 12, fontWeight: '700', color: '#008A60' },
+    viewBtnText: { fontSize: 12, fontWeight: '700', color: (isDark ? C.primaryDark : C.primary) },
     convHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     convTime: { fontSize: 11, color: C.textLight },
     msgBubble: {
@@ -668,9 +626,9 @@ const createStyles = (isDark: boolean) => {
     },
     msgBubbleRight: {
       alignSelf: 'flex-end',
-      backgroundColor: '#008A60',
+      backgroundColor: (isDark ? C.primaryDark : C.primary),
     },
-    msgSender: { fontSize: 11, fontWeight: '800', color: '#008A60', marginBottom: 3 },
+    msgSender: { fontSize: 11, fontWeight: '800', color: (isDark ? C.primaryDark : C.primary), marginBottom: 3 },
     msgText: { fontSize: 13.5, color: C.text, lineHeight: 19 },
     msgTime: { fontSize: 10, color: C.textLight, marginTop: 4, alignSelf: 'flex-end' },
     readOnlyFooter: {
@@ -703,11 +661,11 @@ const createStyles = (isDark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#008A60', borderColor: '#008A60' },
+    limitPillActive: { backgroundColor: (isDark ? C.primaryDark : C.primary), borderColor: (isDark ? C.primaryDark : C.primary) },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#008A60', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: (isDark ? C.primaryDark : C.primary), paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },

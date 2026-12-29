@@ -13,6 +13,7 @@ import {
   Alert,
 } from 'react-native';
 import { router } from 'expo-router';
+import { resolvePushTarget } from '../../services/pushNotification';
 import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
@@ -131,6 +132,9 @@ export default function NotificationsScreen() {
       router.push({ pathname: '/customer-details', params: { id: custId } });
     } else if (item.metadata?.product_id) {
       router.push('/products');
+    } else {
+      const target = resolvePushTarget(item);
+      if (!target.endsWith('/notifications')) router.push(target as any);
     }
 
     // 2. Mark Read on Backend if not already read

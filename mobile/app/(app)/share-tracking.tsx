@@ -36,6 +36,7 @@ interface ShareTrackingData {
 export default function ShareTrackingScreen() {
   useTranslation(); // subscribe to language changes
   const { isDark,  colors  } = useTheme();
+  const accent = isDark ? colors.primaryDark : colors.primary; // solid enough for white text in dark mode
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -79,7 +80,7 @@ export default function ShareTrackingScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#008A60'} />
+        <ActivityIndicator size="large" color={accent} />
         <Text style={styles.loadingText}>{i18n.t('share_tracking.loading_share_tracking','Loading share tracking...')} </Text>
       </View>
     );
@@ -183,17 +184,17 @@ export default function ShareTrackingScreen() {
 
               <View style={styles.metricsRow}>
                 <View style={styles.metricItem}>
-                  <Icon name="mouse-pointer" size={16} color={'#008A60'} />
+                  <Icon name="mouse-pointer" size={16} color={accent} />
                   <Text style={styles.metricValue}>{item.total_clicks || 0}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('share_tracking.clicks','Clicks')} </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Icon name="users" size={16} color={'#008A60'} />
+                  <Icon name="users" size={16} color={accent} />
                   <Text style={styles.metricValue}>{item.unique_clicks || 0}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('share_tracking.unique','Unique')} </Text>
                 </View>
                 <View style={styles.metricItem}>
-                  <Icon name="check-circle" size={16} color={'#008A60'} />
+                  <Icon name="check-circle" size={16} color={accent} />
                   <Text style={styles.metricValue}>{item.conversions || 0}</Text>
                   <Text style={styles.metricLabel}>{i18n.t('share_tracking.converted','Converted')} </Text>
                 </View>
@@ -213,7 +214,7 @@ export default function ShareTrackingScreen() {
                   }
                 }}
               >
-                <Icon name="link" size={14} color={'#008A60'} />
+                <Icon name="link" size={14} color={accent} />
                 <Text style={styles.viewLinkText}>{i18n.t('share_tracking.view_link','View Link')} </Text>
               </TouchableOpacity>
             </Card>
@@ -302,8 +303,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: '#008A60',
-    borderColor: '#008A60',
+    backgroundColor: (isDark ? colors.primaryDark : colors.primary),
+    borderColor: (isDark ? colors.primaryDark : colors.primary),
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -328,7 +329,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   summaryValue: {
     fontSize: typography.sizes.xl,
     fontWeight: typography.weights.bold,
-    color: '#008A60',
+    color: (isDark ? colors.primaryDark : colors.primary),
   },
   summaryLabel: {
     fontSize: typography.sizes.xs,
@@ -432,7 +433,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   viewLinkText: {
     marginLeft: spacing.sm,
     fontSize: typography.sizes.sm,
-    color: '#008A60',
+    color: (isDark ? colors.primaryDark : colors.primary),
     fontWeight: typography.weights.semibold,
   },
 });

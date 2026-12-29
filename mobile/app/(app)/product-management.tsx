@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Alert, RefreshControl } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -8,6 +9,8 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
+import { KpiPanel } from '../../components/attendance/attendanceKit';
 
 interface Product {
   id: string;
@@ -237,7 +240,7 @@ export default function ProductManagementScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <PageLoader color={colors.primary} />
         <Text style={styles.loadingText}>{i18n.t('product_management.loading_products','Loading products...')} </Text>
       </View>
     );
@@ -246,18 +249,12 @@ export default function ProductManagementScreen() {
   return (
     <View style={styles.container}>
       {/* Super Admin Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={[styles.title, { flex: 1 }]}>{i18n.t('product_management.product_management','Product Catalog Master')} </Text>
-        <TouchableOpacity
+      <ScreenHeader title="Product Catalog" right={(<TouchableOpacity
           style={styles.addButton}
           onPress={handleCreateProduct}
         >
           <Text style={styles.addButtonText}>{i18n.t('product_management.add_product','+ Create')} </Text>
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       <ScrollView
         style={{ flex: 1 }}
@@ -265,24 +262,17 @@ export default function ProductManagementScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProducts(true)} colors={[colors.primary]} />}
         keyboardShouldPersistTaps="handled"
       >
-        {/* 4 KPI Summary Cards */}
-        <View style={styles.kpiGrid}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Total Products</Text>
-            <Text style={[styles.kpiValue, { color: colors.primary }]}>{products.length}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Active</Text>
-            <Text style={[styles.kpiValue, { color: colors.primary }]}>{activeProductsCount}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Featured</Text>
-            <Text style={[styles.kpiValue, { color: '#D97706' }]}>{featuredProductsCount}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Commission On</Text>
-            <Text style={[styles.kpiValue, { color: '#6366F1' }]}>{commissionEnabledCount}</Text>
-          </View>
+        {/* Counts of the products listed below */}
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+          <KpiPanel
+            title="Products"
+            main={products.length}
+            items={[
+              { key: 'active', label: 'Active', count: activeProductsCount },
+              { key: 'featured', label: 'Featured', count: featuredProductsCount },
+              { key: 'commission', label: 'Commission on', count: commissionEnabledCount },
+            ]}
+          />
         </View>
 
         <View style={styles.searchContainer}>
@@ -835,26 +825,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: colors.textLight,
     fontSize: typography.sizes.sm,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    backgroundColor: colors.card,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
-  },
-  title: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: colors.text,
-  },
   addButton: {
     backgroundColor: colors.primary,
     paddingHorizontal: 14,
@@ -865,32 +835,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: '#FFFFFF',
     fontSize: typography.sizes.sm,
     fontWeight: typography.weights.bold,
-  },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-  },
-  kpiCard: {
-    width: '48.5%',
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  kpiLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textLight,
-  },
-  kpiValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: 2,
   },
   searchContainer: {
     flexDirection: 'row',

@@ -141,7 +141,7 @@ export const MinimalDock: React.FC<MinimalDockProps> = ({ items }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const activeColor = isDark ? '#2DD4BF' : colors.primary;
+  const activeColor = colors.primary;
   const inactiveColor = isDark ? 'rgba(255, 255, 255, 0.45)' : 'rgba(15, 23, 42, 0.42)';
 
   // Calculate bottom offset for iPhone home indicator or Android navigation bar
@@ -154,7 +154,7 @@ export const MinimalDock: React.FC<MinimalDockProps> = ({ items }) => {
           styles.dockPill,
           {
             bottom: bottomOffset,
-            backgroundColor: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)',
+            backgroundColor: isDark ? colors.card : 'rgba(255, 255, 255, 0.94)',
             borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
             shadowColor: isDark ? '#000000' : '#07152B',
             shadowOpacity: isDark ? 0.45 : 0.12,
@@ -188,7 +188,7 @@ export const MinimalDock: React.FC<MinimalDockProps> = ({ items }) => {
                   style={[
                     styles.iconCapsule,
                     focused && {
-                      backgroundColor: isDark ? 'rgba(45, 212, 191, 0.14)' : 'rgba(13, 92, 171, 0.10)',
+                      backgroundColor: colors.primarySoft,
                     }
                   ]}
                 >
@@ -200,7 +200,7 @@ export const MinimalDock: React.FC<MinimalDockProps> = ({ items }) => {
                       style={[
                         styles.badge,
                         {
-                          borderColor: isDark ? '#0F172A' : '#FFFFFF',
+                          borderColor: isDark ? colors.card : '#FFFFFF',
                         }
                       ]}
                     >

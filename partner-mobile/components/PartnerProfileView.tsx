@@ -10,17 +10,17 @@ import {
   Alert,
   RefreshControl,
   Image,
-  Modal,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardModal as Modal } from './KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../contexts/ThemeContext';
 import { BankPicker } from './BankPicker';
 import { useAuth } from '../contexts/AuthContext';
-import { colors as lightThemeColors, darkColors, ThemeColors } from '../theme/colors';
+import { ThemeColors } from '../theme/colors';
+import { ScreenHeader } from './ScreenKit';
 import { spacing } from '../theme/spacing';
 import apiClient from '../services/api';
 import { fetchPartnerProfile } from '../services/partner.service';
@@ -43,12 +43,10 @@ const TABS: { id: TabId; label: string; icon: keyof typeof Ionicons.glyphMap }[]
 ];
 
 export default function PartnerProfileView() {
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
 
-  const { isDark } = useTheme();
-  const C = isDark ? darkColors : lightThemeColors;
+  const { isDark, colors: C } = useTheme();
   const styles = useMemo(() => createThemedStyles(isDark, C, isWide), [isDark, C, isWide]);
   const { user, logout, reloadUser } = useAuth();
 
@@ -352,26 +350,28 @@ export default function PartnerProfileView() {
   const kycStatus = String(p.kyc_status || user?.kyc_status || 'pending').toLowerCase();
   const isKycApproved = kycStatus === 'approved';
   const isBankVerified = p.bank_verified === true;
+  const accountStatus = String(user?.status || 'active').toLowerCase();
+  const statusColor =
+    accountStatus === 'active' ? (isDark ? C.success : '#15803D')
+    : accountStatus === 'pending' ? (isDark ? C.warning : '#B45309')
+    : C.error;
   const avatarUri =
     (p.profile_photo_url || user?.profile_photo_url)
       ? resolveMediaUrl(p.profile_photo_url || user?.profile_photo_url)
       : null;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color={C.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Partner Profile Hub</Text>
-          <Text style={styles.headerSubtitle}>Personal, business, bank &amp; security</Text>
-        </View>
-        <TouchableOpacity onPress={() => setIsEditing(true)} style={styles.editTopBtn}>
-          <Ionicons name="create-outline" size={16} color={C.primary} />
-          <Text style={styles.editTopBtnText}>Edit</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      <ScreenHeader
+        title="Profile Hub"
+        subtitle="Personal, business, bank & security"
+        right={
+          <TouchableOpacity onPress={() => setIsEditing(true)} style={styles.editTopBtn} accessibilityRole="button">
+            <Ionicons name="create-outline" size={16} color={C.primary} />
+            <Text style={styles.editTopBtnText}>Edit</Text>
+          </TouchableOpacity>
+        }
+      />
 
       {loading ? (
         <View style={styles.center}>
@@ -392,68 +392,33 @@ export default function PartnerProfileView() {
             />
           }
         >
-          {/* Banner Header Card */}
-          <View style={styles.bannerCard}>
-            <View style={styles.bannerBand}>
-              <View style={styles.bannerAccent} />
-            </View>
-            <View style={styles.bannerBody}>
-              <TouchableOpacity
-                style={styles.avatarWrap}
-                onPress={() => handlePickPhoto('/partner/profile/photo', 'photo')}
-              >
-                <View style={styles.avatar}>
-                  {avatarUri && !imgError ? (
-                    <Image
-                      source={{ uri: avatarUri }}
-                      style={styles.avatarImg}
-                      onError={() => setImgError(true)}
-                    />
-                  ) : (
-                    <Ionicons name="person" size={44} color={C.primary} />
-                  )}
-                </View>
-                <View style={styles.cameraBadge}>
-                  <Ionicons name="camera" size={14} color="#FFFFFF" />
-                </View>
-              </TouchableOpacity>
+          {/* Photo, name, ID and account status */}
+          <View style={styles.identity}>
+            <TouchableOpacity
+              onPress={() => handlePickPhoto('/partner/profile/photo', 'photo')}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo"
+            >
+              <View style={styles.avatar}>
+                {avatarUri && !imgError ? (
+                  <Image source={{ uri: avatarUri }} style={styles.avatarImg} onError={() => setImgError(true)} />
+                ) : (
+                  <Ionicons name="person" size={36} color={C.primary} />
+                )}
+              </View>
+              <View style={styles.cameraBadge}>
+                <Ionicons name="camera" size={12} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
 
-              <View style={styles.bannerIdentity}>
-                <Text style={styles.bannerName}>{fullName}</Text>
-                <View style={styles.badgeRow}>
-                  <View style={styles.codeBadge}>
-                    <Text style={styles.codeBadgeText}>{partnerCode}</Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.kycPill,
-                      {
-                        backgroundColor: isKycApproved
-                          ? C.successSoft
-                          : kycStatus === 'rejected'
-                          ? C.errorSoft
-                          : C.warningSoft,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.kycPillText,
-                        {
-                          color: isKycApproved
-                            ? isDark
-                              ? C.accent
-                              : '#15803D'
-                            : kycStatus === 'rejected'
-                            ? C.error
-                            : C.warning,
-                        },
-                      ]}
-                    >
-                      KYC: {kycStatus}
-                    </Text>
-                  </View>
-                </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.identityName} numberOfLines={2}>{fullName}</Text>
+              <Text style={styles.identityId}>ID: {partnerCode}</Text>
+              <View style={styles.statusRow}>
+                <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+                <Text style={styles.statusLabel}>
+                  Account Status: <Text style={[styles.statusValue, { color: statusColor }]}>{accountStatus}</Text>
+                </Text>
               </View>
             </View>
           </View>
@@ -462,6 +427,7 @@ export default function PartnerProfileView() {
           <View style={styles.mainLayout}>
             <ScrollView
               horizontal={!isWide}
+              style={{ flexGrow: 0 }}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={isWide ? styles.sidebarTabs : styles.mobileTabsRow}
             >
@@ -876,7 +842,7 @@ export default function PartnerProfileView() {
         onRequestClose={closeEmailModal}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <ScrollView style={[styles.modalSheet, { flexGrow: 0 }]} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>Change Email Address</Text>
             {emailStep === 'request' ? (
               <View style={{ gap: 10 }}>
@@ -941,7 +907,7 @@ export default function PartnerProfileView() {
                 </View>
               </View>
             )}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -953,7 +919,7 @@ export default function PartnerProfileView() {
         onRequestClose={closeMobileModal}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+          <ScrollView style={[styles.modalSheet, { flexGrow: 0 }]} contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>Change Mobile Number</Text>
             {mobileStep === 'request' ? (
               <View style={{ gap: 10 }}>
@@ -1017,7 +983,7 @@ export default function PartnerProfileView() {
                 </View>
               </View>
             )}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -1028,28 +994,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors, isWide: boolean) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: C.bg },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: C.card,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 10,
-    },
-    iconBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: 10,
-      backgroundColor: C.bgSecondary,
-      borderWidth: 1,
-      borderColor: C.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    headerTitle: { fontSize: 17, fontWeight: '700', color: C.text },
-    headerSubtitle: { fontSize: 12, color: C.textMid },
     editTopBtn: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1064,48 +1008,21 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors, isWide: boolean) =>
     editTopBtnText: { fontSize: 12.5, fontWeight: '700', color: C.primary },
     scroll: { flex: 1 },
     scrollContent: {
-      padding: spacing.md,
-      paddingBottom: 40,
-      gap: 16,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 12,
+      gap: 12,
       maxWidth: 960,
       width: '100%',
       alignSelf: 'center',
     },
-    bannerCard: {
-      backgroundColor: C.card,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: C.border,
-      overflow: 'hidden',
-    },
-    bannerBand: { height: 104, backgroundColor: C.primary, overflow: 'hidden' },
-    bannerAccent: {
-      position: 'absolute',
-      right: -30,
-      bottom: -40,
-      width: 240,
-      height: 120,
-      borderRadius: 999,
-      backgroundColor: C.primaryDark,
-      opacity: 0.75,
-    },
-    bannerBody: {
-      paddingHorizontal: 20,
-      paddingBottom: 18,
-      marginTop: -44,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'flex-end',
-      gap: 14,
-    },
-    avatarWrap: { position: 'relative' },
+    identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     avatar: {
-      width: 88,
-      height: 88,
-      borderRadius: 44,
-      backgroundColor: C.bgSecondary,
-      borderWidth: 4,
-      borderColor: C.card,
+      width: 76,
+      height: 76,
+      borderRadius: 38,
+      backgroundColor: C.primarySoft,
+      borderWidth: 2,
+      borderColor: C.primary,
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
@@ -1113,40 +1030,34 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors, isWide: boolean) =>
     avatarImg: { width: '100%', height: '100%' },
     cameraBadge: {
       position: 'absolute',
-      bottom: 2,
-      right: 2,
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      bottom: 0,
+      right: -2,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
       backgroundColor: C.primaryDark,
       borderWidth: 2,
-      borderColor: C.card,
+      borderColor: C.bg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    bannerIdentity: { flex: 1, minWidth: 180, gap: 6 },
-    bannerName: { fontSize: 20, fontWeight: '800', color: C.text },
-    badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-    codeBadge: {
-      backgroundColor: C.primarySoft,
-      borderWidth: 1,
-      borderColor: C.primary + '40',
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-    },
-    codeBadgeText: { fontSize: 12, fontWeight: '800', color: C.primary },
+    identityName: { fontSize: 19, fontWeight: '800', color: C.text },
+    identityId: { fontSize: 13, fontWeight: '700', color: C.primary, marginTop: 2 },
+    statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+    statusLabel: { fontSize: 12.5, color: C.textMid },
+    statusValue: { fontWeight: '800', textTransform: 'capitalize' },
     kycPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
     kycPillText: { fontSize: 11.5, fontWeight: '800', textTransform: 'capitalize' },
-    mainLayout: { flexDirection: isWide ? 'row' : 'column', gap: 14 },
+    mainLayout: { flexDirection: isWide ? 'row' : 'column', gap: 10 },
     sidebarTabs: { width: 220, gap: 6 },
-    mobileTabsRow: { gap: 8, paddingVertical: 2 },
+    mobileTabsRow: { gap: 8 },
     tabBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       paddingHorizontal: 14,
-      paddingVertical: 11,
+      paddingVertical: 9,
       borderRadius: 12,
       backgroundColor: C.card,
       borderWidth: 1,
@@ -1160,8 +1071,8 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors, isWide: boolean) =>
       borderRadius: 16,
       borderWidth: 1,
       borderColor: C.border,
-      padding: 18,
-      gap: 12,
+      padding: 14,
+      gap: 10,
     },
     cardTitle: { fontSize: 16, fontWeight: '800', color: C.text },
     cardHeadBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

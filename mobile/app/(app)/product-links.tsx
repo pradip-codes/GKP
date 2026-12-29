@@ -1,45 +1,49 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput,
-  ActivityIndicator, Alert, Clipboard, Modal, RefreshControl, Linking,
+  ActivityIndicator, Alert, Clipboard, RefreshControl, Linking,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
+import type { ThemeColors } from '../../theme/colors';
 import { useAuth } from '../../contexts/AuthContext';
 import { canExportData } from '../../utils/subAdminUtils';
 import { typography } from '../../theme/typography';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
+import { KpiPanel } from '../../components/attendance/attendanceKit';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Super Admin palette — mirrors website frontend/src/contexts/ThemeContext.jsx
 // (LIGHT / DARK tokens) so this page matches the super admin panel theme exactly.
 // ─────────────────────────────────────────────────────────────────────────────
-const getSAColors = (isDark: boolean) => ({
-  bg: isDark ? '#0F172A' : '#F8FAFC',
-  bgSecondary: isDark ? '#1E293B' : '#EFF6FF',
-  card: isDark ? '#1E293B' : '#FFFFFF',
+const getSAColors = (isDark: boolean, panel: ThemeColors) => ({
+  bg: panel.bg,
+  bgSecondary: panel.primarySoft,
+  card: panel.card,
   text: isDark ? '#F1F5F9' : '#101828',
   textMid: isDark ? '#CBD5E1' : '#475569',
   textLight: isDark ? '#94A3B8' : '#64748B',
-  primary: '#008A60',
-  primaryDark: '#008A60',
-  primaryLight: '#008A60',
+  primary: isDark ? panel.primaryDark : panel.primary,
+  primaryDark: panel.primaryDark,
+  primaryLight: panel.primaryLight,
   green: isDark ? '#10B981' : '#008A60',
   successSoft: isDark ? 'rgba(16,185,129,0.15)' : '#DDF8EA',
   red: isDark ? '#F87171' : '#F04444',
   errorSoft: isDark ? 'rgba(248,113,113,0.15)' : '#FEE2E2',
   amber: isDark ? '#FBBF24' : '#F59E0B',
   amberSoft: isDark ? 'rgba(245,158,11,0.15)' : '#FEF3C7',
-  blue: isDark ? '#008A60' : '#008A60',
-  blueSoft: isDark ? 'rgba(96,165,250,0.15)' : '#EAF2FF',
+  blue: isDark ? panel.primaryDark : panel.primary,
+  blueSoft: panel.primarySoft,
   cyan: isDark ? '#22D3EE' : '#0891B2',
   cyanSoft: isDark ? 'rgba(34,211,238,0.15)' : '#CFFAFE',
-  border: isDark ? '#334155' : '#E2E8F0',
-  borderLight: isDark ? '#334155' : '#F1F5F9',
-  inputBg: isDark ? '#0F172A' : '#FFFFFF',
+  border: panel.border,
+  borderLight: isDark ? panel.border : '#F1F5F9',
+  inputBg: isDark ? panel.bg : '#FFFFFF',
   overlay: 'rgba(3,10,8,0.65)',
 });
 
@@ -133,8 +137,8 @@ export default function ProductLinksScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const canExport = canExportData(user);
-  const { isDark } = useTheme();
-  const C = useMemo(() => getSAColors(isDark), [isDark]);
+  const { isDark, colors: panelColors } = useTheme();
+  const C = useMemo(() => getSAColors(isDark, panelColors), [isDark, panelColors]);
   const styles = useMemo(() => createStyles(C), [C]);
 
   const [activeTab, setActiveTab] = useState<TabKey>('global');
@@ -771,6 +775,8 @@ export default function ProductLinksScreen() {
         </View>
       )}
 
+      <ScreenHeader title="Product & Bank Links" />
+
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 48 }}
@@ -778,17 +784,7 @@ export default function ProductLinksScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <TouchableOpacity onPress={() => router.back()} style={{ padding: 4 }}>
-              <Ionicons name="chevron-back" size={24} color={C.text} />
-            </TouchableOpacity>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Product & Bank Link Management</Text>
-              <Text style={styles.headerSubtitle}>
-                Manage global product links, bank direct process links, and employee referral links
-              </Text>
-            </View>
-          </View>
+          
 
           <View style={styles.headerActions}>
             {activeTab === 'bank_direct_links' && (
@@ -957,8 +953,8 @@ export default function ProductLinksScreen() {
 
                     {/* Dynamic URLs */}
                     <View style={styles.urlBlock}>
-                      <UrlRow label="Public" tagColor={C.green} tagBg={C.successSoft} url={p.public_url} onCopy={handleCopy} C={C} />
-                      <UrlRow label="Partner" tagColor={C.primary} tagBg={`${C.primary}22`} url={p.partner_url} onCopy={handleCopy} C={C} />
+                      <UrlRow label="Public" tagColor={C.green} tagBg={C.successSoft} url={p.public_url} onCopy={handleCopy} C={C} styles={styles} />
+                      <UrlRow label="Partner" tagColor={C.primary} tagBg={`${C.primary}22`} url={p.partner_url} onCopy={handleCopy} C={C} styles={styles} />
                     </View>
 
                     <View style={styles.metaRow}>
@@ -1044,20 +1040,17 @@ export default function ProductLinksScreen() {
         {/* ─────────────── BANK DIRECT PROCESS LINKS ─────────────── */}
         {activeTab === 'bank_direct_links' && (
           <View>
-            {/* KPI cards */}
-            <View style={styles.kpiGrid}>
-              <KpiCard label="Total Partner Banks" value={banks.length} icon="business" color={C.primary} bg={`${C.primary}22`} borderColor={C.primary} C={C} styles={styles} />
-              <KpiCard label="Direct Link Configured" value={configuredBankCount} icon="checkmark-circle" color={C.green} bg={C.successSoft} borderColor={C.green} C={C} styles={styles} />
-              <KpiCard label="Missing Direct Link" value={Math.max(0, banks.length - configuredBankCount)} icon="link-outline" color={C.amber} bg={C.amberSoft} borderColor={C.amber} C={C} styles={styles} />
-              <KpiCard
-                label="Direct Apply Enabled"
-                value={banks.filter((b) => b.direct_process_enabled !== false && b.direct_process_url).length}
-                icon="link"
-                color={C.cyan}
-                bg={C.cyanSoft}
-                borderColor={C.cyan}
-                C={C}
-                styles={styles}
+            <View style={{ paddingHorizontal: 12, marginTop: 4, marginBottom: 12 }}>
+              <KpiPanel
+                title="Partner banks"
+                main={banks.length}
+                selected={bankFilterStatus}
+                onSelect={(key) => setBankFilterStatus(key === 'ALL' ? 'all' : (key as typeof bankFilterStatus))}
+                items={[
+                  { key: 'configured', label: 'With link', count: configuredBankCount },
+                  { key: 'missing', label: 'Missing link', count: Math.max(0, banks.length - configuredBankCount) },
+                  { key: 'direct', label: 'Direct apply', count: banks.filter((b) => b.direct_process_enabled !== false && b.direct_process_url).length, fixed: true },
+                ]}
               />
             </View>
 
@@ -1918,20 +1911,6 @@ function TabButton({ label, badge, active, onPress, C, styles }: any) {
   );
 }
 
-function KpiCard({ label, value, icon, color, bg, borderColor, styles }: any) {
-  return (
-    <View style={[styles.kpiCard, { borderLeftColor: borderColor }]}>
-      <View style={[styles.kpiIcon, { backgroundColor: bg }]}>
-        <Ionicons name={icon} size={20} color={color} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.kpiLabel}>{label}</Text>
-        <Text style={[styles.kpiValue, { color }]}>{value}</Text>
-      </View>
-    </View>
-  );
-}
-
 function UrlRow({ label, tagColor, tagBg, url, onCopy, C, styles }: any) {
   return (
     <View style={{ marginBottom: 8 }}>
@@ -1951,7 +1930,7 @@ function UrlRow({ label, tagColor, tagBg, url, onCopy, C, styles }: any) {
 function LoadingCard({ label, C, styles }: any) {
   return (
     <View style={styles.stateCard}>
-      <ActivityIndicator color={C.primary} />
+      <PageLoader color={C.primary} />
       <Text style={[styles.metaText, { marginTop: 10 }]}>{label}</Text>
     </View>
   );
@@ -1984,10 +1963,8 @@ const createStyles = (C: SAColors) =>
     },
     toastText: { color: '#fff', fontWeight: '700', fontSize: 13, flex: 1 },
 
-    header: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 12 },
-    headerTitle: { fontSize: 22, fontWeight: '800', color: C.text },
-    headerSubtitle: { fontSize: 12.5, color: C.textLight, marginTop: 4, lineHeight: 18 },
-    headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+    header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
+    headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 
     primaryBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -2070,15 +2047,6 @@ const createStyles = (C: SAColors) =>
     },
     bankLogoText: { fontSize: 13, fontWeight: '800' },
 
-    kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, marginTop: 4 },
-    kpiCard: {
-      width: '46%', margin: '2%', flexDirection: 'row', alignItems: 'center', gap: 10,
-      backgroundColor: C.card, borderRadius: 12, padding: 12, borderLeftWidth: 4,
-      borderWidth: 1, borderColor: C.border,
-    },
-    kpiIcon: { width: 38, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-    kpiLabel: { fontSize: 10.5, color: C.textLight, fontWeight: '700' },
-    kpiValue: { fontSize: 19, fontWeight: '900', marginTop: 2 },
 
     chipRow: { gap: 8, paddingVertical: 10 },
     chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: C.bgSecondary, borderWidth: 1, borderColor: C.border },

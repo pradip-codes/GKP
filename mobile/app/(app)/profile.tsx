@@ -7,9 +7,9 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
-  Modal,
   ActivityIndicator,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -442,7 +442,7 @@ function StandardProfileScreen() {
       {/* Change Email Modal */}
       <Modal visible={emailModalVisible} transparent animationType="fade" onRequestClose={closeEmailModal}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <ScrollView style={[styles.modalContent, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{i18n.t('profile.change_email_address','Change Email Address')} </Text>
             {emailStep === 'request' ? (
               <View>
@@ -490,14 +490,14 @@ function StandardProfileScreen() {
                 </View>
               </View>
             )}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
       {/* Change Mobile Modal */}
       <Modal visible={mobileModalVisible} transparent animationType="fade" onRequestClose={closeMobileModal}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <ScrollView style={[styles.modalContent, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{i18n.t('profile.change_mobile_number','Change Mobile Number')} </Text>
             {mobileStep === 'request' ? (
               <View>
@@ -544,7 +544,7 @@ function StandardProfileScreen() {
                 </View>
               </View>
             )}
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </ScrollView>

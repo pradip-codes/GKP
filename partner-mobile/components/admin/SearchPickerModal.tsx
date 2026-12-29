@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardModal as Modal } from '../KeyboardSpace';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { Icon } from '../Icon';

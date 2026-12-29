@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import ThemeContext from '../../contexts/ThemeContext';
 import { LoadingState } from '../../components/LoadingState';
+import { SidebarLogout } from '../../components/SidebarLogout';
+import { useKeyboardOpen } from '../../components/KeyboardSpace';
 import { MinimalDock } from '../../components/MinimalDock';
 import { PartnerDock } from '../../components/PartnerDock';
 import { EmployeeTopBar } from '../../components/EmployeeTopBar';
@@ -55,6 +57,7 @@ export default function AppLayout() {
   const { colors, isDark } = theme;
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
 
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [notificationUnread, setNotificationUnread] = useState<number>(0);
@@ -265,6 +268,12 @@ export default function AppLayout() {
       return '/employee-tasks';
     }
 
+    // The home page's tiles: an admin has no wallet to pay from, so they open the records (website OpenService)
+    if (['SUPER_ADMIN', 'ADMIN'].includes(role) && ['/recharge', '/travel'].includes(pathname)) {
+      const blocked = role === 'ADMIN' && (isOperatorUser || /OPERATIONAL[\s_]*HEAD|OPERATIONS[\s_]*HEAD/i.test(userDesignation || ''));
+      return blocked ? roleHome : pathname === '/travel' ? '/admin-service-desk' : '/admin-recharges';
+    }
+
     // Website RoleRoute & AdminLayout parity: enforce role/designation route guards
     if (role && !isSaPanel) {
       const isOpHead = /OPERATIONAL[\s_]*HEAD|OPERATIONS[\s_]*HEAD/i.test(userDesignation || '');
@@ -277,7 +286,7 @@ export default function AppLayout() {
       }
 
       // Restricted operator designations (KYC, PAN, QD, Remark, Final, Card Activation, Querable, Curable, Sales Exec, Backend)
-      if (isOperatorUser) {
+      if (isOperatorUser && roleHome !== '/dashboard') {
         const opAllowed = ['/op-queue', '/work', '/messenger', '/attendance', '/notifications', '/support', '/settings', '/profile', '/security', '/more', '/application-details', '/lead-details', '/customer-details'];
         if (isSalesExec) opAllowed.push('/admin-dashboard', '/leads', '/products');
         if (isBackend) opAllowed.push('/admin-dashboard', '/admin-bank-applications', '/admin-loans', '/admin-insurance', '/leads', '/products');
@@ -287,7 +296,7 @@ export default function AppLayout() {
           return roleHome;
         }
       } else if (role === 'ADMIN') {
-        if (isOpHead && ['/admin-withdrawals', '/admin-service-desk', '/admin-designation-rules'].some((p) => pathname.startsWith(p))) {
+        if (isOpHead && ['/admin-withdrawals', '/admin-service-desk', '/admin-recharges', '/admin-designation-rules'].some((p) => pathname.startsWith(p))) {
           return roleHome;
         }
       } else if (role === 'HR') {
@@ -307,8 +316,7 @@ export default function AppLayout() {
       } else if (role === 'EMPLOYEE') {
         if (
           pathname.startsWith('/admin-') ||
-          pathname.startsWith('/op-queue') ||
-          pathname.startsWith('/work') ||
+          (!isOperatorUser && (pathname.startsWith('/op-queue') || pathname.startsWith('/work'))) ||
           pathname.startsWith('/hr-') ||
           pathname.startsWith('/bulk-sms-dashboard') ||
           pathname.startsWith('/commission-rules') ||
@@ -325,6 +333,7 @@ export default function AppLayout() {
 
   const lastRedirectRef = useRef<string | null>(null);
   useEffect(() => {
+    if (!redirectTarget) lastRedirectRef.current = null; // arrived: the same redirect may be needed again later
     if (isAuthenticated && !isLoading && redirectTarget && lastRedirectRef.current !== redirectTarget) {
       lastRedirectRef.current = redirectTarget;
       router.replace(redirectTarget as any);
@@ -453,38 +462,23 @@ export default function AppLayout() {
   const empApproved = !empStatus || empStatus === 'APPROVED' || empStatus === 'ACTIVE';
   const isManagerOrTL = /BRANCH[\s_]*HEAD|SENIOR[\s_]*MANAGER|MANAGER|TEAM[\s_]*LEADER/i.test(userDesignation || '') || ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(role);
 
-  // Employee sidebar — mirrors the website EmployeeLayout navItems exactly
-  const employeeSidebarItems: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap; route: string; match: string; section?: boolean }[] = empApproved ? [
+  // Employee sidebar. Profile, settings, referrals and the HR Department pages are in the profile menu (EmployeeTopBar)
+  const employeeSidebarItems: { id: string; label: string; icon: keyof typeof Ionicons.glyphMap; route: string; match: string }[] = empApproved ? [
     { id: 'dashboard', label: 'Dashboard', icon: 'grid', route: roleHome, match: hasDesignation ? '/dashboard' : '/employee-dashboard' },
     { id: 'attendance', label: 'My Attendance', icon: 'calendar', route: '/(app)/attendance', match: '/attendance' },
     { id: 'update-tasks', label: 'Update Tasks', icon: 'checkbox', route: '/(app)/employee-tasks', match: '/employee-tasks' },
-    { id: 'referrals', label: 'My Referrals', icon: 'person-add', route: '/(app)/employee-referrals', match: '/employee-referrals' },
-    { id: 'credit-cards', label: 'Credit Cards', icon: 'card', route: '/(app)/employee-credit-cards', match: '/employee-credit-cards' },
-    { id: 'cobrand-cards', label: 'Co-Brand Cards', icon: 'gift', route: '/(app)/employee-credit-cards?tab=cobrand', match: '/employee-credit-cards' },
-    { id: 'loan-on-card', label: 'Loan on Credit Card', icon: 'cash', route: '/(app)/employee-loan-on-card', match: '/employee-loan-on-card' },
-    { id: 'smart-emi', label: 'Smart EMI on Credit Card', icon: 'phone-portrait', route: '/(app)/employee-smart-emi', match: '/employee-smart-emi' },
-    { id: 'loans', label: 'Loans', icon: 'business', route: '/(app)/employee-loans', match: '/employee-loans' },
-    { id: 'insurance', label: 'Insurance', icon: 'shield', route: '/(app)/employee-insurance', match: '/employee-insurance' },
-    { id: 'recharge', label: 'Recharge & Bills', icon: 'flash', route: '/(app)/recharge', match: '/recharge' },
-    { id: 'travel', label: 'Travel & Transit', icon: 'airplane', route: '/(app)/travel', match: '/travel' },
+    ...(isOperatorUser ? [{ id: 'op-queue', label: 'Operational Queue', icon: 'briefcase' as const, route: '/(app)/op-queue', match: '/op-queue' }] : []),
+    { id: 'products', label: 'Products', icon: 'pricetags', route: '/(app)/products?category=all', match: '/products' },
     { id: 'applications', label: 'My Applications', icon: 'albums', route: '/(app)/applications', match: '/applications' },
     { id: 'sales-report', label: 'Daily Sales Report', icon: 'document-text', route: '/(app)/employee-sales-report', match: '/employee-sales-report' },
     { id: 'messenger', label: 'Messenger', icon: 'chatbubble', route: '/(app)/messenger', match: '/messenger' },
     { id: 'contests', label: 'Contests', icon: 'trophy', route: '/(app)/employee-contests', match: '/employee-contests' },
     ...(isManagerOrTL ? [{ id: 'team', label: 'My Team Architecture', icon: 'people' as const, route: '/(app)/employee-team', match: '/employee-team' }] : []),
-    { id: 'profile', label: 'Employee Profile', icon: 'person', route: '/(app)/employee-profile', match: '/employee-profile' },
-    { id: 'settings', label: 'Settings & Preferences', icon: 'settings', route: '/(app)/employee-settings', match: '/employee-settings' },
-    // HR Department section — same grouping as website EmployeeLayout
-    { id: 'hr-section', label: 'HR Department', icon: 'briefcase' as const, route: '', match: '', section: true },
-    { id: 'documents', label: 'Documents & Reports', icon: 'folder', route: '/(app)/employee-payroll?tab=documents', match: '/employee-payroll' },
-    { id: 'salary', label: 'My Salary', icon: 'cash', route: '/(app)/employee-payroll?tab=salary', match: '/employee-payroll' },
-    { id: 'payslip', label: 'My Payslip Requests', icon: 'receipt', route: '/(app)/employee-payroll?tab=payslips', match: '/employee-payroll' },
+    { id: 'support', label: 'Support', icon: 'headset', route: '/(app)/support', match: '/support' },
   ] : [
     { id: 'dashboard', label: 'Dashboard', icon: 'grid', route: roleHome, match: hasDesignation ? '/dashboard' : '/employee-dashboard' },
-    { id: 'referrals', label: 'My Referrals', icon: 'person-add', route: '/(app)/employee-referrals', match: '/employee-referrals' },
     { id: 'onboarding', label: 'Employee Onboarding & KYC', icon: 'checkmark-circle', route: '/(app)/employee-onboarding', match: '/employee-onboarding' },
-    { id: 'profile', label: 'Employee Profile', icon: 'person', route: '/(app)/employee-profile', match: '/profile' },
-    { id: 'settings', label: 'Settings & Preferences', icon: 'settings', route: '/(app)/employee-settings', match: '/employee-settings' },
+    { id: 'support', label: 'Support', icon: 'headset', route: '/(app)/support', match: '/support' },
   ];
 
   if (isPendingCandidate) {
@@ -495,7 +489,7 @@ export default function AppLayout() {
 
   return (
     <ThemeContext.Provider value={themeValue}>
-    <View style={{ flex: 1, backgroundColor: panelColors.bg, paddingBottom: dockClearance }}>
+    <View style={{ flex: 1, backgroundColor: panelColors.bg, paddingBottom: keyboardOpen ? 0 : dockClearance }}>
       {/* Employee navbar — shown on every employee panel page */}
       {showEmployeeNav && (
         <View style={{ paddingHorizontal: 16, paddingTop: 8, backgroundColor: colors.bg }}>
@@ -632,6 +626,7 @@ export default function AppLayout() {
       <Tabs.Screen name="travel" />
       <Tabs.Screen name="recharge" />
       <Tabs.Screen name="admin-service-desk" />
+      <Tabs.Screen name="admin-recharges" />
       <Tabs.Screen name="marketing" />
       <Tabs.Screen name="training" />
       <Tabs.Screen name="vault" />
@@ -688,7 +683,8 @@ export default function AppLayout() {
       <Tabs.Screen name="bulk-upload-audit" />
       </Tabs>
       {isAuthenticated && <CallManager key={user?.id} />}
-      {['ADMIN', 'HR'].includes(role) ? (
+      {/* While typing, the space is for the page: the input sits right above the keyboard */}
+      {keyboardOpen ? null : ['ADMIN', 'HR'].includes(role) ? (
         <MinimalDock items={dockItems} />
       ) : (
         <PartnerDock items={dockItems as any} />
@@ -736,13 +732,6 @@ export default function AppLayout() {
               </View>
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
                 {employeeSidebarItems.map((item) => {
-                  if (item.section) {
-                    return (
-                      <Text key={item.id} style={{ fontSize: 10, fontWeight: '800', color: panelColors.textLight, textTransform: 'uppercase', letterSpacing: 1, marginTop: 14, marginBottom: 4, marginLeft: 6 }}>
-                        {item.label}
-                      </Text>
-                    );
-                  }
                   const isActive = pathname === item.match || pathname.startsWith(item.match + '/');
                   const itemLocked = isCheckpointLocked && item.route !== '/(app)/employee-tasks';
                   return (
@@ -770,6 +759,7 @@ export default function AppLayout() {
                   );
                 })}
               </ScrollView>
+              <SidebarLogout onClose={() => setEmployeeMenuOpen(false)} />
             </View>
           </View>
         </View>

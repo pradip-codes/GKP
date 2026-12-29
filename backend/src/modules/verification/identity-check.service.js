@@ -86,10 +86,10 @@ const requireValidIdentity = (readDetails) => async (req, res, next) => {
 
 const isAadhaarVerified = async (aadhaar, owner) => Boolean((await saved(aadhaarCheck(aadhaar, owner)))?.verified);
 
-/** Checks the OTP and remembers a success. */
-const confirmAadhaar = async (aadhaar, owner, refId, otp) => {
+/** Checks the OTP and remembers a success. With keepFailure a failed check is remembered too, but never over a success. */
+const confirmAadhaar = async (aadhaar, owner, refId, otp, { keepFailure = false } = {}) => {
   const outcome = await client.verifyAadhaar(clean(aadhaar), refId, otp);
-  if (outcome.verified) await save(aadhaarCheck(aadhaar, owner), outcome);
+  if (outcome.verified || (keepFailure && !await isAadhaarVerified(aadhaar, owner))) await save(aadhaarCheck(aadhaar, owner), outcome);
   return outcome.verified;
 };
 
@@ -118,16 +118,20 @@ const PEOPLE = {
     WHERE a.id::text = $1`,
 };
 
-/** What a reviewer sees for one person, or null when there is no such person. With run, missing checks are made now. */
-const reviewPerson = async (type, id, { run = false } = {}) => {
+/** What a reviewer sees for one person, or null when there is no such person. With run, missing checks are made now. kinds limits it to some of them. */
+const reviewPerson = async (type, id, { run = false, kinds: only, waitMs = 40000 } = {}) => {
   const { rows: [person] } = await query(PEOPLE[type], [id]);
   if (!person) return null;
-  const details = { ...person, account: decrypt(person.account) };
-  if (run) await runChecks(details, 40000);
+  const wanted = (kind) => !only || only.includes(kind);
+  const details = {
+    ...person, account: wanted('bank') ? decrypt(person.account) : null,
+    ...(wanted('pan') ? {} : { pan: null }), ...(wanted('gst') ? {} : { gst: null }),
+  };
+  if (run) await runChecks(details, waitMs);
   const checks = checksFor(details);
   if (/^\d{12}$/.test(clean(person.aadhaar))) checks.push(aadhaarCheck(person.aadhaar, person.owner));
   const kinds = type === 'application' ? ['pan', ...(person.aadhaar ? ['aadhaar'] : [])] : ['pan', 'aadhaar', 'bank', ...(person.gst ? ['gst'] : [])];
-  return Promise.all(kinds.map(async (kind) => {
+  return Promise.all(kinds.filter(wanted).map(async (kind) => {
     const check = checks.find((c) => c.kind === kind);
     if (!check) return { kind, status: 'no_details' };
     const found = await saved(check);

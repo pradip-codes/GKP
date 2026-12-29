@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert, Switch, RefreshControl, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Alert, Switch, RefreshControl } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { Icon } from '../../../components/Icon';
-import { colors, darkColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import {
   fetchWorkingHoursConfig,
@@ -27,6 +27,8 @@ import {
 import { fetchEmployeesList, toggleEmployeeStatus, deleteEmployee } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 interface User {
   id: string;
@@ -66,7 +68,7 @@ const DEFAULT_SCHEDULE: Record<string, WorkingDaySchedule> = {
 export default function AdminWorkingHoursScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
-  const C = isDark ? darkColors : colors;
+  const C = colors;
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'users' | 'extensions' | 'policies' | 'holidays'>('users');
   const [userPage, setUserPage] = useState(1);
@@ -411,34 +413,6 @@ export default function AdminWorkingHoursScreen() {
     flex: 1,
     backgroundColor: C.bg,
     },
-    header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    backgroundColor: C.card,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    },
-    backBtn: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: C.border,
-    marginRight: spacing.sm,
-    },
-    headerTextCol: {
-    flex: 1,
-    },
-    headerTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: C.text,
-    },
-    headerSub: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginTop: 2,
-    },
     actionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -465,38 +439,6 @@ export default function AdminWorkingHoursScreen() {
     fontSize: 11,
     fontWeight: '700',
     color: colors.text,
-    },
-    kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 12,
-    gap: 8,
-    paddingTop: 2,
-    paddingBottom: 8,
-    backgroundColor: C.card,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    },
-    kpiCard: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: C.bgSecondary,
-    borderWidth: 1,
-    borderColor: C.border,
-    alignItems: 'center',
-    },
-    kpiValue: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: C.text,
-    },
-    kpiLabel: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: C.text,
-    marginTop: 2,
     },
     tabBar: {
     flexDirection: 'row',
@@ -998,15 +940,7 @@ export default function AdminWorkingHoursScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={[]}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Icon name="arrow-left" size={20} color="#fff" />
-        </TouchableOpacity>
-        <View style={styles.headerTextCol}>
-          <Text style={styles.headerTitle}>{i18n.t('working_hours.working_hours_shifts','Working Hours & Shifts')} </Text>
-          <Text style={styles.headerSub}>{i18n.t('working_hours.admin_schedule_operating_policy_controls','Admin schedule & operating policy controls')} </Text>
-        </View>
-      </View>
+      <ScreenHeader title="Working Hours" />
 
       <ScrollView
         style={styles.container}
@@ -1048,24 +982,16 @@ export default function AdminWorkingHoursScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* KPI Cards */}
-        <View style={styles.kpiGrid}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiValue}>{users.length}</Text>
-            <Text style={styles.kpiLabel}>Total Staff Records</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiValue}>{users.filter((u: any) => String(u.accountStatus || u.status || '').toLowerCase() === 'active').length}</Text>
-            <Text style={styles.kpiLabel}>Active Accounts</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiValue}>{users.filter((u: any) => String(u.accountStatus || u.status || '').toLowerCase() !== 'active').length}</Text>
-            <Text style={styles.kpiLabel}>Inactive Accounts</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiValue}>{extensionsToday.length}</Text>
-            <Text style={styles.kpiLabel}>Extensions Today</Text>
-          </View>
+        <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+          <KpiPanel
+            title="Total staff"
+            main={users.length}
+            items={[
+              { key: 'active', label: 'Active', count: users.filter((u: any) => String(u.accountStatus || u.status || '').toLowerCase() === 'active').length },
+              { key: 'inactive', label: 'Inactive', count: users.filter((u: any) => String(u.accountStatus || u.status || '').toLowerCase() !== 'active').length },
+              { key: 'extended', label: 'Extended today', count: extensionsToday.length },
+            ]}
+          />
         </View>
 
         {/* Tabs */}
@@ -1112,7 +1038,7 @@ export default function AdminWorkingHoursScreen() {
         </ScrollView>
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <PageLoader color={colors.primary} />
             <Text style={styles.subtleText}>{i18n.t('working_hours.loading_working_hours_settings','Loading working hours settings...')} </Text>
           </View>
         ) : (
@@ -1488,7 +1414,7 @@ export default function AdminWorkingHoursScreen() {
       {/* MODAL 1: GRANT EXTENSION */}
       <Modal visible={showExtendModal} transparent animationType="fade" onRequestClose={() => setShowExtendModal(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <ScrollView style={[styles.modalCard, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{i18n.t('working_hours.grant_daily_extension','Grant Daily Extension')} </Text>
               <TouchableOpacity onPress={() => setShowExtendModal(false)}>
@@ -1544,14 +1470,14 @@ export default function AdminWorkingHoursScreen() {
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
       {/* MODAL 2: ADD SHIFT POLICY */}
       <Modal visible={showPolicyModal} transparent animationType="fade" onRequestClose={() => setShowPolicyModal(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <ScrollView style={[styles.modalCard, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{i18n.t('working_hours.add_department_shift','Add Department Shift')} </Text>
               <TouchableOpacity onPress={() => setShowPolicyModal(false)}>
@@ -1613,14 +1539,14 @@ export default function AdminWorkingHoursScreen() {
                 {savingPolicy ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>{i18n.t('working_hours.save_shift','Save Shift')} </Text>}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
       {/* MODAL 3: ADD HOLIDAY */}
       <Modal visible={showHolidayModal} transparent animationType="fade" onRequestClose={() => setShowHolidayModal(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <ScrollView style={[styles.modalCard, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{i18n.t('working_hours.add_holiday','Add Holiday')} </Text>
               <TouchableOpacity onPress={() => setShowHolidayModal(false)}>
@@ -1667,13 +1593,13 @@ export default function AdminWorkingHoursScreen() {
                 {savingHoliday ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>{i18n.t('working_hours.add_holiday','Add Holiday')} </Text>}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
       {/* MODAL 4: GLOBAL WORKING DAYS */}
       <Modal visible={showGlobalDaysModal} transparent animationType="fade" onRequestClose={() => setShowGlobalDaysModal(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <ScrollView style={[styles.modalCard, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Global Working Days & Shift</Text>
               <TouchableOpacity onPress={() => setShowGlobalDaysModal(false)}>
@@ -1755,7 +1681,7 @@ export default function AdminWorkingHoursScreen() {
                 {savingGlobalDays ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.modalSubmitText}>Save Global Shift</Text>}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </SafeAreaView>

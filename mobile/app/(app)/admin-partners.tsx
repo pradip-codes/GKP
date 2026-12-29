@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Modal, Image, Linking, Switch } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Image, Linking, Switch } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
@@ -156,7 +157,7 @@ export default function AdminPartnersScreen() {
 
   const handleDocReview = async (docType: string, status: string, reason?: string) => {
     try {
-      await apiClient.post('/admin/kyc/verify-document', {
+      const res = await apiClient.post('/admin/kyc/verify-document', {
         partnerId: selectedPartner?.id,
         docType,
         status,
@@ -164,7 +165,9 @@ export default function AdminPartnersScreen() {
       });
       fetchPartners();
       await fetchPartnerProfile(selectedPartner!.id);
-      Alert.alert('Success', `Document ${status}`);
+      Alert.alert('Success', res.data?.data?.readyForApproval
+        ? 'All documents are verified. Tap Approve KYC to activate the account.'
+        : `Document ${status}`);
     } catch (error: any) {
       console.error('Failed to review document:', error);
       Alert.alert(i18n.t('app_app_admin_partners.alert_error','Error'), error?.response?.data?.message || i18n.t('app_app_admin_partners.alertmsg_failed_to_update_document_stat','Failed to update document status'));

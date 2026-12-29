@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,12 +8,10 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
-  Modal,
   Image,
-  Linking,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { spacing } from '../../theme/spacing';
@@ -21,8 +19,6 @@ import apiClient from '../../services/api';
 import { resolveMediaUrl } from '../../services/messenger.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
-
-const DEFAULT_CONTEST_BANNER = 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=1200&q=80';
 
 interface ContestProgress {
   current_value: number;
@@ -83,10 +79,7 @@ export default function EmployeeContestsScreen() {
   useTranslation(); // subscribe to language changes
   const { colors, isDark } = useTheme();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const isCompact = screenWidth < 400;
-  const isTablet = screenWidth >= 768;
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  const router = useRouter();
 
   const [activeTab, setActiveTab] = useState<TabId>('ACTIVE');
   const [searchQuery, setSearchQuery] = useState('');
@@ -99,23 +92,17 @@ export default function EmployeeContestsScreen() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [zoomImage, setZoomImage] = useState<{ url: string; title?: string } | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  // Empty when the contest has no poster, or it could not be loaded: the card is then shown without a picture
   const posterUri = (raw?: string) => {
-    const uri = resolveMediaUrl(raw) || DEFAULT_CONTEST_BANNER;
-    return failedImages[uri] ? DEFAULT_CONTEST_BANNER : uri;
+    const uri = resolveMediaUrl(raw) || '';
+    return failedImages[uri] ? '' : uri;
   };
-  const markFailed = (uri: string) => {
-    if (uri !== DEFAULT_CONTEST_BANNER) setFailedImages((prev) => (prev[uri] ? prev : { ...prev, [uri]: true }));
-  };
-
-  // Banner carousel — /banners?page=employee like PartnerBannerCarousel
-  const [banners, setBanners] = useState<any[]>([]);
-  const [bannerIndex, setBannerIndex] = useState(0);
-  const bannerRef = useRef<any>(null);
-  const bannerTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const markFailed = (uri: string) => setFailedImages((prev) => (prev[uri] ? prev : { ...prev, [uri]: true }));
 
   const loadContests = useCallback(async (isRefresh = false) => {
     try {
       if (isRefresh) setRefreshing(true); else setLoading(true);
+      setLoadError(null);
       const res = await apiClient.get('/contests');
       if (res.data?.success) {
         setContests(res.data.data || []);
@@ -133,41 +120,9 @@ export default function EmployeeContestsScreen() {
     }
   }, []);
 
-  const loadBanners = useCallback(async () => {
-    try {
-      const res = await apiClient.get('/banners', { params: { page: 'employee' } });
-      if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
-        setBanners(res.data.data.map((b: any) => ({
-          id: `dynamic-${b.id}`,
-          image: resolveMediaUrl(b.image_url),
-          title: b.title,
-          subtitle: b.subtitle,
-          btn_text: b.btn_text,
-          link: b.click_url || '/credit-cards',
-        })));
-      }
-    } catch (err) {
-      console.warn('Contest banners fetch failed:', err);
-    }
-  }, []);
-
   useEffect(() => {
     loadContests();
-    loadBanners();
-  }, [loadContests, loadBanners]);
-
-  // Auto-rotate banners
-  useEffect(() => {
-    if (banners.length <= 1) return;
-    bannerTimer.current = setInterval(() => {
-      setBannerIndex((prev) => {
-        const next = (prev + 1) % banners.length;
-        bannerRef.current?.scrollTo({ x: next * screenWidth, animated: true });
-        return next;
-      });
-    }, 4000);
-    return () => { if (bannerTimer.current) clearInterval(bannerTimer.current); };
-  }, [banners.length, screenWidth]);
+  }, [loadContests]);
 
   const filteredContests = contests.filter((c) => {
     const matchesTab = getContestCategory(c) === activeTab;
@@ -180,16 +135,10 @@ export default function EmployeeContestsScreen() {
     return matchesTab && matchesSearch;
   });
 
-  const handleBannerPress = (link?: string) => {
-    if (!link) return;
-    if (link.startsWith('http')) Linking.openURL(link).catch(() => {});
-    else router.push(link as any);
-  };
-
-  const tabConfigs: { id: TabId; label: string; icon: string; color: string }[] = [
-    { id: 'ACTIVE', label: 'Active Contests', icon: 'flame', color: '#EF4444' },
-    { id: 'UPCOMING', label: 'Upcoming Contests', icon: 'time', color: '#F59E0B' },
-    { id: 'COMPLETED', label: 'Completed Contests', icon: 'checkmark-circle', color: '#10B981' },
+  const tabConfigs: { id: TabId; label: string }[] = [
+    { id: 'ACTIVE', label: 'Active' },
+    { id: 'UPCOMING', label: 'Upcoming' },
+    { id: 'COMPLETED', label: 'Completed' },
   ];
 
   const cardBg = colors.card;
@@ -205,28 +154,30 @@ export default function EmployeeContestsScreen() {
     };
     const isCompleted = activeTab === 'COMPLETED';
     const imgUri = posterUri(contest.image_url);
-    const badgeBg = activeTab === 'ACTIVE' ? ['#EF4444', '#DC2626'] : activeTab === 'UPCOMING' ? ['#F59E0B', '#D97706'] : ['#10B981', colors.primary];
+    const badgeBg = activeTab === 'ACTIVE' ? '#DC2626' : activeTab === 'UPCOMING' ? '#B45309' : '#047857';
 
     return (
       <View key={contest.id} style={[styles.contestCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-        {/* Contest poster — layered showcase: blurred backdrop + full uncropped poster (website parity) */}
-        <View style={styles.imgBanner}>
-          <Image source={{ uri: imgUri }} style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} resizeMode="cover" blurRadius={18} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8, 15, 28, 0.56)' }]} />
-          <Image source={{ uri: imgUri }} style={styles.posterImg} resizeMode="contain" onError={() => markFailed(imgUri)} />
-          <View style={[styles.statusBadge, { backgroundColor: badgeBg[0] }]}>
-            <Icon name={activeTab === 'ACTIVE' ? 'flame' : activeTab === 'UPCOMING' ? 'time' : 'checkmark-circle'} size={11} color="#fff" />
-            <Text style={styles.statusBadgeText}>
-              {activeTab === 'ACTIVE' ? getDaysRemaining(contest.end_date) : activeTab}
-            </Text>
+        {!!imgUri && (
+          <View style={styles.imgBanner}>
+            <Image source={{ uri: imgUri }} style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} resizeMode="cover" blurRadius={18} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8, 15, 28, 0.56)' }]} />
+            <Image source={{ uri: imgUri }} style={styles.posterImg} resizeMode="contain" onError={() => markFailed(imgUri)} />
           </View>
-        </View>
+        )}
 
         <View style={styles.cardBody}>
-          <Text style={[styles.contestTitle, { color: colors.text }]}>{contest.title}</Text>
-          <Text style={[styles.contestDesc, { color: colors.textLight }]} numberOfLines={3}>
-            {contest.short_description || contest.description}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.contestTitle, { color: colors.text }]}>{contest.title}</Text>
+            <View style={[styles.statusBadge, { backgroundColor: badgeBg }]}>
+              <Text style={styles.statusBadgeText}>{activeTab === 'ACTIVE' ? getDaysRemaining(contest.end_date) : activeTab === 'UPCOMING' ? `Starts ${new Date(contest.start_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}` : 'Completed'}</Text>
+            </View>
+          </View>
+          {!!(contest.short_description || contest.description) && (
+            <Text style={[styles.contestDesc, { color: colors.textLight }]} numberOfLines={2}>
+              {contest.short_description || contest.description}
+            </Text>
+          )}
 
           {/* Reward badge */}
           <View style={[styles.rewardBox, {
@@ -244,7 +195,7 @@ export default function EmployeeContestsScreen() {
 
           {/* Progress — hidden for completed */}
           {!isCompleted && (
-            <View style={{ marginBottom: 14 }}>
+            <View style={{ marginBottom: 10 }}>
               <View style={styles.progressHeader}>
                 <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.text }}>{i18n.t('employee_contests.your_target_progress','Your Target Progress:')} </Text>
                 <Text style={{ fontSize: 12.5, fontWeight: '700', color: colors.primary }}>
@@ -293,94 +244,52 @@ export default function EmployeeContestsScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadContests(true)} tintColor="#fff" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadContests(true)} tintColor={colors.primary} />}
       >
-        {/* Hero header — website teal gradient */}
-        <View style={[styles.hero, { flexWrap: 'wrap' }]}>
-          <View style={[styles.heroLeft, { minWidth: isCompact ? '100%' : 200 }]}>
-            <View style={styles.heroIconBox}>
-              <Icon name="trophy" size={22} color="#F59E0B" />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.heroTitle}>{i18n.t('employee_contests.employee_contests','Employee Contests')} </Text>
-              <Text style={[styles.heroSub, { maxWidth: isTablet ? 420 : '100%' }]}>{i18n.t('employee_contests.participate_achieve_targets_earn_rewards_recogni','Participate • Achieve Targets • Earn Rewards & Recognition')} </Text>
-            </View>
-          </View>
-          <View style={[styles.heroSearch, { width: isCompact ? '100%' : Math.min(240, Math.max(150, screenWidth * 0.36)) }]}>
-            <Icon name="search" size={16} color="#94A3B8" />
+        <View style={styles.titleBar}>
+          <Text accessibilityRole="header" style={[styles.pageTitle, { color: colors.text }]}>{i18n.t('employee_contests.employee_contests','Employee Contests')}</Text>
+          <View style={[styles.searchBox, { backgroundColor: cardBg, borderColor: borderCol }]}>
+            <Icon name="search" size={15} color={colors.textLight} />
             <TextInput
-              style={styles.heroSearchInput}
+              style={[styles.searchInput, { color: colors.text }]}
               placeholder={i18n.t('employee_contests.search_contests','Search contests...')}
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textLight}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
           </View>
         </View>
 
-        {/* Banner carousel — /banners?page=employee */}
-        {banners.length > 0 && (
-          <View style={{ marginBottom: 20 }}>
-            <ScrollView
-              ref={bannerRef as any}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(e) => {
-                const idx = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, screenWidth));
-                setBannerIndex(idx);
-              }}
-            >
-              {banners.map((b) => (
-                <TouchableOpacity key={b.id} style={{ width: screenWidth }} onPress={() => handleBannerPress(b.link)} activeOpacity={0.9}>
-                  <Image source={{ uri: b.image }} style={[styles.bannerImg, { width: Math.max(240, screenWidth - 32), height: Math.min(200, Math.max(140, screenHeight * 0.2)) }]} resizeMode="cover" />
-                  {(b.title || b.subtitle) ? (
-                    <View style={styles.bannerCaption}>
-                      {!!b.title && <Text style={styles.bannerTitle} numberOfLines={1}>{b.title}</Text>}
-                      {!!b.subtitle && <Text style={styles.bannerSub} numberOfLines={1}>{b.subtitle}</Text>}
-                    </View>
-                  ) : null}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <View style={styles.dotsRow}>
-              {banners.map((_, i) => (
-                <View key={i} style={[styles.dot, i === bannerIndex && styles.dotActive]} />
-              ))}
-            </View>
-          </View>
-        )}
-
         {/* Status tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
+        <View style={[styles.tabsRow, { backgroundColor: cardBg, borderColor: borderCol }]}>
           {tabConfigs.map((tab) => {
             const isActive = activeTab === tab.id;
+            const count = contests.filter((c) => getContestCategory(c) === tab.id).length;
             return (
               <TouchableOpacity
                 key={tab.id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
                 style={[styles.tabBtn, isActive && { backgroundColor: colors.primary }]}
                 onPress={() => setActiveTab(tab.id)}
               >
-                <Icon name={tab.icon} size={15} color={isActive ? '#fff' : tab.color} />
-                <Text style={[styles.tabBtnText, { color: isActive ? '#fff' : colors.textLight }]}>
-                  {tab.label}
-                </Text>
+                <Text style={[styles.tabBtnText, { color: isActive ? '#fff' : colors.textMid }]} numberOfLines={1}>{`${tab.label}${count ? ` (${count})` : ''}`}</Text>
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </View>
 
         {/* Contests grid (single column on mobile like website isMobile) */}
         {loading ? (
           <View style={styles.stateWrap}>
             <ActivityIndicator size="large" color={colors.primary} />
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textLight, marginTop: 10 }}>
-              Loading active contests...
+              Loading contests...
             </Text>
           </View>
         ) : filteredContests.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Icon name="trophy" size={44} color={colors.textLight} />
+            <Icon name="trophy" size={32} color={colors.textLight} />
             <Text style={[styles.emptyTitle, { color: colors.text }]}>{loadError ? 'Unable to load contests' : `No ${activeTab.toLowerCase()} contests found`}</Text>
             <Text style={[styles.emptySub, { color: colors.textLight }]}>
               {loadError || 'Check back soon for new contests and reward opportunities.'}
@@ -410,7 +319,7 @@ export default function EmployeeContestsScreen() {
                       <Icon name="close" size={16} color={colors.text} />
                     </TouchableOpacity>
                   </View>
-                  <View style={styles.modalImgWrap}>
+                  {!!selImg && <View style={styles.modalImgWrap}>
                     <Image source={{ uri: selImg }} style={[StyleSheet.absoluteFill, { opacity: 0.35 }]} resizeMode="cover" blurRadius={20} />
                     <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8, 15, 28, 0.58)' }]} />
                     <TouchableOpacity
@@ -424,7 +333,7 @@ export default function EmployeeContestsScreen() {
                         <Text style={styles.zoomHintText}>Tap to view full size</Text>
                       </View>
                     </TouchableOpacity>
-                  </View>
+                  </View>}
                 </View>
 
                 <View>
@@ -528,72 +437,30 @@ export default function EmployeeContestsScreen() {
 const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingBottom: spacing.xxl },
-  // Hero
-  hero: {
-    margin: spacing.md,
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 22,
-    backgroundColor: colors.navyMid,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 14,
-    shadowColor: colors.navyMid,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-  heroLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  heroIconBox: {
-    width: 44, height: 44, borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  heroTitle: { fontSize: 20, fontWeight: '900', color: '#fff', letterSpacing: -0.4 },
-  heroSub: { fontSize: 11.5, color: 'rgba(255,255,255,0.9)', fontWeight: '500', marginTop: 3, maxWidth: 210 },
-  heroSearch: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9,
-    width: 150,
-  },
-  heroSearchInput: { flex: 1, fontSize: 12.5, fontWeight: '600', color: '#0F172A' },
-  // Banners
-  bannerImg: { height: 150, borderRadius: 16, marginHorizontal: 16 },
-  bannerCaption: {
-    position: 'absolute', left: 28, right: 28, bottom: 12,
-    backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6,
-  },
-  bannerTitle: { color: '#fff', fontSize: 13, fontWeight: '800' },
-  bannerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 1 },
-  dotsRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 8, gap: 4 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#CBD5E1' },
-  dotActive: { width: 18, backgroundColor: colors.primary },
+  titleBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: spacing.md, marginTop: 12, marginBottom: 10 },
+  pageTitle: { fontSize: 18, fontWeight: '800' },
+  searchBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, height: 40 },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 13, padding: 0 },
   // Tabs
-  tabsRow: { paddingHorizontal: spacing.md, gap: 8, paddingBottom: 14 },
-  tabBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 7,
-    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12,
-  },
-  tabBtnText: { fontSize: 13, fontWeight: '700' },
+  tabsRow: { flexDirection: 'row', marginHorizontal: spacing.md, marginBottom: 12, borderWidth: 1, borderRadius: 12, padding: 4, gap: 4 },
+  tabBtn: { flex: 1, minHeight: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  tabBtnText: { fontSize: 12.5, fontWeight: '700' },
   // States
-  stateWrap: { alignItems: 'center', paddingVertical: 60 },
+  stateWrap: { alignItems: 'center', paddingVertical: 36 },
   emptyCard: {
     marginHorizontal: spacing.md, borderRadius: 16, borderWidth: 1,
-    paddingVertical: 56, alignItems: 'center', gap: 6,
+    paddingVertical: 28, alignItems: 'center', gap: 6,
   },
   emptyTitle: { fontSize: 16, fontWeight: '700' },
   emptySub: { fontSize: 13, textAlign: 'center', paddingHorizontal: 30 },
   // Contest card
   contestCard: {
-    marginHorizontal: spacing.md, marginBottom: 16,
-    borderRadius: 18, borderWidth: 1, overflow: 'hidden',
+    marginHorizontal: spacing.md, marginBottom: 12,
+    borderRadius: 14, borderWidth: 1, overflow: 'hidden',
     shadowColor: '#000', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06, shadowRadius: 12, elevation: 3,
   },
-  imgBanner: { width: '100%', height: 210, backgroundColor: '#0B1220', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 12 },
+  imgBanner: { width: '100%', height: 160, backgroundColor: '#0B1220', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 8 },
   posterImg: { width: '100%', height: '100%', borderRadius: 10 },
   modalPosterTouch: {
     width: '100%', height: '100%', borderRadius: 12, overflow: 'hidden',
@@ -612,18 +479,17 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   statusBadge: {
-    position: 'absolute', top: 12, right: 12,
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20,
+    paddingHorizontal: 9, paddingVertical: 4, borderRadius: 20,
   },
   statusBadgeText: { color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase' },
-  cardBody: { padding: 18, gap: 0 },
-  contestTitle: { fontSize: 16.5, fontWeight: '800', lineHeight: 22, marginBottom: 8 },
-  contestDesc: { fontSize: 13, lineHeight: 19, marginBottom: 14 },
+  cardBody: { padding: 14 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 6 },
+  contestTitle: { flex: 1, fontSize: 16, fontWeight: '800', lineHeight: 21 },
+  contestDesc: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
   rewardBox: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10,
-    marginBottom: 14,
+    borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8,
+    marginBottom: 10,
   },
   progressHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   progressTrack: { height: 10, borderRadius: 10, overflow: 'hidden' },

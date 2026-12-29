@@ -6,7 +6,7 @@ import apiClient from '../services/api';
 import { apiError, Field, KitButton, Pills, Sheet } from './ScreenKit';
 import { Icon } from './Icon';
 import {
-  CO_BROWSING_URL, ProcessType, SUBMIT_LABELS, bankPageOf, bankRules, needsPan, processOptions, validateApply,
+  CO_BROWSING_URL, ProcessType, SUBMIT_LABELS, bankPageOf, bankRules, loanRequestOf, needsPan, processOptions, validateApply,
 } from '../utils/applyForm';
 import {
   CHILD_TYPES, FAMILY_FLOATER, GENDERS, MARITAL_STATUSES, MAX_CHILDREN, PolicyChild, PolicyForm, buildPolicyPayload, createPolicyForm,
@@ -45,11 +45,14 @@ function ApplySheet({ product, image, payout, incentive, onClose, onPhysical }: 
   const { colors } = useTheme();
   const rules = useMemo(() => bankRules(product), [product]);
   const options = useMemo(() => processOptions(rules), [rules]);
+  const loan = useMemo(() => loanRequestOf(product), [product]);
 
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [pan, setPan] = useState('');
   const [pincode, setPincode] = useState('');
+  const [amount, setAmount] = useState('');
+  const [tenure, setTenure] = useState('6 Months');
   const [negativeArea, setNegativeArea] = useState('No');
   const [process, setProcess] = useState<ProcessType>('lead_punching');
   const [policy, setPolicy] = useState<PolicyForm>(() => createPolicyForm(product));
@@ -80,6 +83,7 @@ function ApplySheet({ product, image, payout, incentive, onClose, onPhysical }: 
     const found = {
       ...validateApply(rules, process, { name, mobile, pan, pincode }),
       ...(rules.insurance ? validatePolicyForm(product, policy) : {}),
+      ...(loan && !(Number(amount) > 0) ? { amount: 'Please enter the amount.' } : {}),
     };
     setErrors(found);
     setFormError(Object.keys(found).length > 0 ? 'Please correct the fields marked in red.' : '');
@@ -89,7 +93,7 @@ function ApplySheet({ product, image, payout, incentive, onClose, onPhysical }: 
     const cleanPan = needsPan(rules, process) ? pan.trim() : undefined;
     const payload = rules.insurance
       ? { ...customer, ...buildPolicyPayload(policy) }
-      : { ...customer, pan_number: cleanPan, pan: cleanPan, ...(rules.sbi ? { pincode, negative_area: negativeArea } : {}) };
+      : { ...customer, pan_number: cleanPan, pan: cleanPan, ...(rules.sbi ? { pincode, negative_area: negativeArea } : {}), ...(loan ? { [loan.amountKey]: Number(amount), tenure } : {}) };
 
     setSubmitting(true);
     try {
@@ -174,6 +178,16 @@ function ApplySheet({ product, image, payout, incentive, onClose, onPhysical }: 
           )}
           <NegativeArea value={negativeArea} onChange={setNegativeArea} />
         </>
+      )}
+
+      {loan && (
+        <View style={{ marginTop: 8 }}>
+          <SectionTitle>Amount and tenure</SectionTitle>
+          <Field label={loan.amountLabel} value={amount} placeholder="Enter amount" keyboard="number-pad" maxLength={9} error={errors.amount}
+            hint={amount ? `₹${Number(amount).toLocaleString('en-IN')}` : undefined}
+            onChange={(v) => { setAmount(digits(v, 9)); clearError('amount'); }} />
+          <Pills label="Tenure *" options={choices(loan.tenures)} selected={tenure} onPress={setTenure} />
+        </View>
       )}
 
       {rules.insurance && (

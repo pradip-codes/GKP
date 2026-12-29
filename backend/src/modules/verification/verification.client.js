@@ -10,6 +10,7 @@ const TIMEOUT_MS = 45000;
 // The documentation writes {{baseurl}} for PAN, Aadhaar and bank. The licence and GST pages use /validation.
 const baseUrl = () => (process.env.RECHARGKIT_VERIFY_BASE_URL || 'https://verify.rechargkit.biz/validation').replace(/\/+$/, '');
 const fail = (message, statusCode) => Object.assign(new Error(message), { statusCode });
+const NOT_ABOUT_THE_PERSON = /balance|token|unauthori[sz]ed|\bip\b|access denied|unavailable|\bdown\b|time[d ]*\s?out|technical|server error|something went wrong|not (activated|enabled|subscribed)/i;
 const newRequestId = () => `GKV${crypto.randomBytes(10).toString('hex')}`;
 const isTrue = (value) => String(value).toLowerCase() === 'true';
 const text = (value) => (value && !/^(null?|na)$/i.test(String(value).trim()) ? String(value).trim() : '');
@@ -32,8 +33,8 @@ const call = async (path, body) => {
     throw fail('Verification is unavailable right now. Please try again.', 502);
   }
   const accepted = String(data.error) === '0' && Number(data.status) === 1;
-  // Our own account problems with the provider are not a result for the person being checked
-  if (!accepted && /balance|token|unauthori[sz]ed|\bip\b/i.test(data.msg || '')) {
+  // Our own account problems with the provider and its outages are not a result for the person being checked
+  if (!accepted && NOT_ABOUT_THE_PERSON.test(data.msg || '')) {
     logger.error(`RechargKit ${path}: ${data.msg}`);
     throw fail('Verification is unavailable right now. Please try again.', 502);
   }

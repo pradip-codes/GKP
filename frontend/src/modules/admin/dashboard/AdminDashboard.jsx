@@ -7,6 +7,7 @@ import {
   AlertCircle, RefreshCw, Shield, Layers, Award, ArrowUpRight, BarChart3
 } from 'lucide-react';
 import DailyAnalyticsSection from '../../../components/Admin/DailyAnalyticsSection';
+import ServicesOverview from '../../services/ServicesOverview';
 import FaqAccordion from '../../../components/FaqAccordion';
 import { useAuthStore } from '../../../app/store/authStore';
 
@@ -150,6 +151,9 @@ export default function AdminDashboard() {
           </div>
         ))}
       </div>
+
+      {/* Recharge & Bills and Travel & Transit */}
+      <ServicesOverview base="/admin" />
 
       {isAdministrativeOperator && (
         <section style={{ background: cardBg, border: `1px solid ${border}`, borderRadius: "20px", padding: "20px 24px" }}>

@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import type { ThemeColors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
@@ -57,24 +58,24 @@ const FILTER_TABS: { key: ConvTab; label: string }[] = [
 ];
 
 /** Website Super Admin Messenger palette (blue accent on slate) */
-const getSAColors = (isDark: boolean) => ({
-  bg: isDark ? '#0A0F0D' : '#F8FAFC',
-  card: isDark ? '#0F1A17' : '#FFFFFF',
+const getSAColors = (isDark: boolean, panel: ThemeColors) => ({
+  bg: panel.bg,
+  card: panel.card,
   text: isDark ? '#F1F5F9' : '#0F172A',
   textMid: isDark ? '#94A3B8' : '#64748B',
   textLight: isDark ? '#64748B' : '#94A3B8',
-  border: isDark ? '#1E293B' : '#E2E8F0',
-  borderLight: isDark ? '#1E293B' : '#F1F5F9',
-  accent: '#008A60',
-  accentDark: '#008A60',
-  accentText: '#1E40AF',
-  accentSoft: isDark ? 'rgba(37,99,235,0.16)' : '#EFF6FF',
-  accentBorder: isDark ? 'rgba(37,99,235,0.4)' : '#BFDBFE',
+  border: panel.border,
+  borderLight: isDark ? panel.border : '#F1F5F9',
+  accent: isDark ? panel.primaryDark : panel.primary,
+  accentDark: panel.primaryDark,
+  accentText: isDark ? panel.primary : panel.primaryDark,
+  accentSoft: panel.primarySoft,
+  accentBorder: panel.primary + '55',
   dark: '#0F172A',
   darkMid: '#1E293B',
-  selected: isDark ? 'rgba(37,99,235,0.14)' : '#EFF6FF',
-  muted: isDark ? '#1E293B' : '#F1F5F9',
-  inputBg: isDark ? '#0B1411' : '#F8FAFC',
+  selected: panel.primarySoft,
+  muted: isDark ? panel.bgSecondary : '#F1F5F9',
+  inputBg: isDark ? panel.bg : '#F8FAFC',
   online: '#22C55E',
   offline: '#94A3B8',
   danger: '#EF4444',
@@ -187,8 +188,8 @@ function dayLabel(dateStr: string): string {
 }
 
 export default function MessengerScreen() {
-  const { isDark } = useTheme();
-  const colors = React.useMemo<SAColors>(() => getSAColors(isDark), [isDark]);
+  const { isDark, colors: panelColors } = useTheme();
+  const colors = React.useMemo<SAColors>(() => getSAColors(isDark, panelColors), [isDark, panelColors]);
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const { user } = useAuth();
@@ -879,12 +880,9 @@ export default function MessengerScreen() {
     };
 
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          style={styles.container}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-        >
+      <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
+        {/* The root layout keeps every page above the keyboard */}
+        <View style={styles.container}>
           {/* Thread Header */}
           <View style={styles.threadHeader}>
             <TouchableOpacity onPress={() => { setActiveConv(null); setReplyTo(null); setEmojiBarVisible(false); }} style={styles.backBtn}>
@@ -942,10 +940,10 @@ export default function MessengerScreen() {
             {activeConv.conversation_type === 'DIRECT' && (
               <>
                 <TouchableOpacity onPress={() => handleCall(false)} style={styles.pinHeaderBtn} accessibilityRole="button" accessibilityLabel="Voice call">
-                  <Icon name="phone" size={18} color="#008A60" />
+                  <Icon name="phone" size={18} color={colors.accent} />
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => handleCall(true)} style={styles.pinHeaderBtn} accessibilityRole="button" accessibilityLabel="Video call">
-                  <Icon name="video" size={19} color="#008A60" />
+                  <Icon name="video" size={19} color={colors.accent} />
                 </TouchableOpacity>
               </>
             )}
@@ -958,7 +956,7 @@ export default function MessengerScreen() {
               <Icon
                 name="pin"
                 size={16}
-                color={activeConv.is_pinned ? '#008A60' : colors.textLight}
+                color={activeConv.is_pinned ? colors.accent : colors.textLight}
               />
             </TouchableOpacity>
           </View>
@@ -1023,7 +1021,7 @@ export default function MessengerScreen() {
 
                           {!isImage && attachment && (
                             <View style={[styles.docCard, isMe && styles.docCardMe]}>
-                              <Icon name="document-text" size={20} color={isMe ? '#BFDBFE' : '#008A60'} />
+                              <Icon name="document-text" size={20} color={isMe ? '#BFDBFE' : colors.accent} />
                               <View style={{ flex: 1, marginLeft: 8 }}>
                                 <Text style={[styles.docName, isMe && { color: '#fff' }]} numberOfLines={1}>
                                   {attachment.file_name || 'Attachment'}
@@ -1050,7 +1048,7 @@ export default function MessengerScreen() {
                               <Icon
                                 name={item.is_read || (item.reads && item.reads.length > 0) ? 'check-double' : 'check'}
                                 size={13}
-                                color={item.is_read || (item.reads && item.reads.length > 0) ? '#008A60' : '#BFDBFE'}
+                                color={item.is_read || (item.reads && item.reads.length > 0) ? colors.accent : '#BFDBFE'}
                               />
                             )}
                           </View>
@@ -1159,7 +1157,7 @@ export default function MessengerScreen() {
 
           {/* Group Members Modal */}
           <Modal visible={membersModalVisible} transparent animationType="slide">
-            <View style={styles.modalBackdrop}>
+            <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
               <View style={styles.modalCard}>
                 <View style={styles.modalHeader}>
                   <Text style={styles.modalTitle}>Group Members ({groupMembers.length})</Text>
@@ -1260,12 +1258,12 @@ export default function MessengerScreen() {
                   </>
                 )}
               </View>
-            </View>
+            </KeyboardAvoidingView>
           </Modal>
 
           {/* Edit Message Modal */}
           <Modal visible={!!editingMessage} transparent animationType="fade">
-            <View style={styles.modalBackdrop}>
+            <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
               <View style={styles.modalCard}>
                 <View style={styles.modalHeader}>
                   <Text style={styles.modalTitle}>{i18n.t('messenger.edit_message','Edit Message')} </Text>
@@ -1290,16 +1288,16 @@ export default function MessengerScreen() {
                   <Text style={styles.createGroupBtnText}>{i18n.t('messenger.save','Save')} </Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </KeyboardAvoidingView>
           </Modal>
-        </KeyboardAvoidingView>
+        </View>
       </SafeAreaView>
     );
   }
 
   // Conversations List View
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header — website parity */}
         <View style={styles.listHeader}>
@@ -1431,7 +1429,7 @@ export default function MessengerScreen() {
                   <View style={styles.convInfo}>
                     <View style={styles.convRow}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>
-                        {isPinned && <Icon name="pin" size={11} color="#008A60" />}
+                        {isPinned && <Icon name="pin" size={11} color={colors.accent} />}
                         <Text style={[styles.convTitle, hasUnread && styles.unreadTitle]} numberOfLines={1}>
                           {displayName}
                         </Text>
@@ -1465,7 +1463,7 @@ export default function MessengerScreen() {
 
         {/* Start New Chat Modal */}
         <Modal visible={newChatModalVisible} transparent animationType="slide">
-          <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView behavior="padding" style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{i18n.t('messenger.new_conversation','New Conversation')} </Text>
@@ -1577,7 +1575,7 @@ export default function MessengerScreen() {
                 </>
               )}
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* Super Admin — Assign Messenger Modal */}
@@ -1779,7 +1777,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   listHeader: {
     backgroundColor: colors.card,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
+    paddingTop: 6,
     paddingBottom: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderLight,
@@ -1788,7 +1786,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   screenTitle: {
     fontSize: 18,
@@ -1869,7 +1867,7 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 12,
+    marginTop: 8,
   },
   chip: {
     paddingHorizontal: 14,
@@ -2183,9 +2181,9 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   },
   composerInput: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.inputBg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -2230,9 +2228,9 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   contactSearchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.inputBg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -2407,14 +2405,14 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   },
   groupNameInput: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13,
     color: colors.text,
     marginBottom: spacing.sm,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.inputBg,
   },
   checkCircle: {
     width: 22,
@@ -2444,14 +2442,14 @@ const createStyles = (colors: SAColors, isDark: boolean) => StyleSheet.create({
   },
   editInput: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 8,
     padding: 12,
     fontSize: 14,
     color: colors.text,
     minHeight: 90,
     textAlignVertical: 'top',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.inputBg,
     marginBottom: spacing.sm,
   },
   docPreview: {

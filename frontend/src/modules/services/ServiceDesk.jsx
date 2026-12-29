@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { MdRefresh } from 'react-icons/md';
 import { useAuthStore } from '../../app/store/authStore';
 import { useTheme, makeS } from '../../contexts/ThemeContext';
@@ -6,7 +7,13 @@ import api from '../../services/api';
 import { serviceRequests, inr, messageOf, statusOf } from '../../services/serviceRequests.api';
 
 const FILTERS = [['OPEN', 'To do'], ['QUOTED', 'Price sent'], ['COMPLETED', 'Completed'], ['REFUNDED', 'Refunded'], ['CANCELLED', 'Cancelled'], ['', 'All']];
+// The dashboard also opens these two alone; in the list they are both "To do"
+const REQUEST_STATUSES = [...FILTERS, ['REQUESTED', 'Send price'], ['PAID', 'To book']];
 const RECHARGE_FILTERS = [['', 'All'], ['PENDING', 'Pending'], ['SUCCESS', 'Successful'], ['FAILED', 'Refunded']];
+const TRAVEL = [['', 'All services'], ['flight', 'Flight'], ['train', 'Train'], ['bus', 'Bus'], ['hotel', 'Hotel']];
+const RECHARGES = [['', 'All services'], ['prepaid', 'Prepaid'], ['postpaid', 'Postpaid'], ['dth', 'DTH'], ['electricity', 'Electricity'], ['ott', 'OTT']];
+/** A value from the page address, if it is one of the options. */
+const pick = (options, value, fallback = '') => (options.some(([id]) => id === value) ? value : fallback);
 // Each step asks only for what it needs
 const ACTIONS = {
   quote: { button: 'Send price', fields: ['amount', 'note'], done: 'Price sent to the customer.' },
@@ -60,9 +67,10 @@ const Footer = ({ state, load, S, C, empty }) => (
   </>
 );
 
-function Requests({ C, S }) {
-  const [filter, setFilter] = useState('OPEN');
-  const fetchPage = useCallback((page) => serviceRequests.listAll({ page, limit: 20, ...(filter ? { status: filter } : {}) }), [filter]);
+function Requests({ C, S, asked }) {
+  const [filter, setFilter] = useState(asked.status === 'ALL' ? '' : pick(REQUEST_STATUSES, asked.status, 'OPEN'));
+  const [service, setService] = useState(pick(TRAVEL, asked.service));
+  const fetchPage = useCallback((page) => serviceRequests.listAll({ page, limit: 20, ...(filter ? { status: filter } : {}), ...(service ? { service } : {}) }), [filter, service]);
   const [state, load] = usePaged(fetchPage, 'requests');
   const [open, setOpen] = useState(null); // { id, action }
   const [form, setForm] = useState({});
@@ -86,7 +94,8 @@ function Requests({ C, S }) {
 
   return (
     <>
-      <Pills C={C} options={FILTERS} value={filter} onChange={(id) => { setFilter(id); setOpen(null); setNotice(null); }} counts={{ OPEN: (counts.REQUESTED || 0) + (counts.PAID || 0), QUOTED: counts.QUOTED }} />
+      <Pills C={C} options={TRAVEL} value={service} onChange={(id) => { setService(id); setOpen(null); setNotice(null); }} />
+      <Pills C={C} options={['REQUESTED', 'PAID'].includes(filter) ? REQUEST_STATUSES : FILTERS} value={filter} onChange={(id) => { setFilter(id); setOpen(null); setNotice(null); }} counts={{ OPEN: (counts.REQUESTED || 0) + (counts.PAID || 0), QUOTED: counts.QUOTED }} />
       {notice && <p role="status" style={{ fontWeight: 600, fontSize: '13px', color: notice.ok ? C.green : C.red }}>{notice.text}</p>}
       {state.rows.map((r) => {
         const status = statusOf(r.status, C);
@@ -135,17 +144,19 @@ function Requests({ C, S }) {
   );
 }
 
-function Recharges({ C, S }) {
-  const [filter, setFilter] = useState('');
-  const fetchPage = useCallback(async (page) => (await api.get('/recharge/admin/transactions', { params: { page, limit: 20, ...(filter ? { status: filter } : {}) } })).data.data, [filter]);
+function Recharges({ C, S, asked, canSettle }) {
+  const [filter, setFilter] = useState(pick(RECHARGE_FILTERS, asked.status));
+  const [service, setService] = useState(pick(RECHARGES, asked.service));
+  const fetchPage = useCallback(async (page) => (await api.get('/recharge/admin/transactions', { params: { page, limit: 20, ...(filter ? { status: filter } : {}), ...(service ? { service } : {}) } })).data.data, [filter, service]);
   const [state, load] = usePaged(fetchPage, 'transactions');
   const [balance, setBalance] = useState('Loading...');
   const [asking, setAsking] = useState(null); // { id, status }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!canSettle) return;
     api.get('/recharge/admin/balance').then((res) => setBalance(inr(res.data.data.wallet_amount))).catch((err) => setBalance(messageOf(err, 'Not available')));
-  }, []);
+  }, [canSettle]);
   const color = { SUCCESS: C.green, PENDING: C.gold, FAILED: C.red };
 
   const resolve = async (txn, status) => {
@@ -159,7 +170,8 @@ function Recharges({ C, S }) {
 
   return (
     <>
-      <p style={{ color: C.text, fontSize: '14px', margin: '0 0 14px' }}>RechargKit balance: <strong>{balance}</strong></p>
+      {canSettle && <p style={{ color: C.text, fontSize: '14px', margin: '0 0 14px' }}>RechargKit balance: <strong>{balance}</strong></p>}
+      <Pills C={C} options={RECHARGES} value={service} onChange={setService} />
       <Pills C={C} options={RECHARGE_FILTERS} value={filter} onChange={setFilter} />
       {error && <p role="alert" style={{ color: C.red, fontSize: '13px' }}>{error}</p>}
       {state.rows.map((txn) => (
@@ -168,11 +180,12 @@ function Recharges({ C, S }) {
             <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <strong>{txn.operator_name}</strong> · {txn.customer_number}
               <div style={{ fontSize: '11.5px', color: C.textMid }}>{new Date(txn.created_at).toLocaleString('en-IN')} · {txn.request_id}{txn.operator_ref ? ` · ${txn.operator_ref}` : ''}</div>
+              {txn.owner_name && <div style={{ fontSize: '12px' }}>{[txn.owner_name, txn.owner_code].filter(Boolean).join(' · ')}</div>}
               {txn.status === 'FAILED' && txn.message && <div style={{ fontSize: '11.5px', color: C.textMid }}>{txn.message}</div>}
             </div>
             <div style={{ textAlign: 'right' }}><strong>{inr(txn.amount)}</strong><div style={{ fontSize: '11px', fontWeight: 700, color: color[txn.status] }}>{txn.status === 'FAILED' ? 'REFUNDED' : txn.status}</div></div>
           </div>
-          {txn.status === 'PENDING' && (
+          {canSettle && txn.status === 'PENDING' && (
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
               {asking?.id === txn.id && <span style={{ fontWeight: 600 }}>{asking.status === 'FAILED' ? `Return ${inr(txn.amount)} to the wallet?` : 'Mark as successful, with no refund?'} Check it in the RechargKit panel first.</span>}
               {(asking?.id === txn.id ? [['Yes', () => resolve(txn, asking.status)], ['No', () => setAsking(null)]] : [['Successful', () => setAsking({ id: txn.id, status: 'SUCCESS' })], ['Refund', () => setAsking({ id: txn.id, status: 'FAILED' })]])
@@ -191,7 +204,10 @@ export default function ServiceDesk() {
   const { C } = useTheme();
   const S = makeS(C);
   const role = String(useAuthStore((state) => state.user)?.role || '').toUpperCase();
-  const [tab, setTab] = useState('requests');
+  // The dashboard opens this page as ?tab=recharges&service=dth&status=PENDING
+  const [params, setParams] = useSearchParams();
+  const asked = { status: params.get('status') || '', service: params.get('service') || '' };
+  const tab = params.get('tab') === 'recharges' ? 'recharges' : 'requests';
   const [version, setVersion] = useState(0);
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', paddingBottom: '40px' }}>
@@ -202,8 +218,8 @@ export default function ServiceDesk() {
         </div>
         <button type="button" onClick={() => setVersion((v) => v + 1)} aria-label="Refresh" style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.primary }}><MdRefresh size={22} /></button>
       </div>
-      {role === 'SUPER_ADMIN' && <Pills C={C} options={[['requests', 'Requests'], ['recharges', 'Automatic recharges']]} value={tab} onChange={setTab} />}
-      {tab === 'recharges' ? <Recharges key={version} C={C} S={S} /> : <Requests key={version} C={C} S={S} />}
+      <Pills C={C} options={[['requests', 'Travel requests'], ['recharges', 'Recharges & bills']]} value={tab} onChange={(id) => setParams({ tab: id })} />
+      {tab === 'recharges' ? <Recharges key={`${version}?${params}`} C={C} S={S} asked={asked} canSettle={role === 'SUPER_ADMIN'} /> : <Requests key={`${version}?${params}`} C={C} S={S} asked={asked} />}
     </div>
   );
 }

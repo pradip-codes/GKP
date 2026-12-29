@@ -5,6 +5,7 @@ import { WebView } from 'react-native-webview';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../contexts/AuthContext';
 
 import {
   createVerificationSession,
@@ -19,6 +20,9 @@ export default function MobileAttendanceVerificationModal({
   onClose,
   onSuccess
 }) {
+  const { user } = useAuth();
+  const accountName = user?.full_name || user?.name || 'this account';
+  const accountCode = user?.employee_code || user?.employee_id || '';
   const [step, setStep] = useState('INIT'); // 'INIT' | 'LIVENESS_STREAM' | 'VERIFYING' | 'SUCCESS' | 'FAILED'
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -311,7 +315,7 @@ export default function MobileAttendanceVerificationModal({
     } catch (err) {
       console.error('[MOBILE LIVENESS ANALYSIS ERROR]:', err);
       const msg = err.response?.data?.message || err.message || 'Face liveness or KYC face match failed.';
-      const code = err.code || err.response?.data?.reason || (msg.toLowerCase().includes('accuracy') ? 'LOW_ACCURACY' : (msg.toLowerCase().includes('outside') ? 'LOCATION_MISMATCH' : 'GENERAL'));
+      const code = err.code || err.reason || err.response?.data?.reason || (msg.toLowerCase().includes('accuracy') ? 'LOW_ACCURACY' : (msg.toLowerCase().includes('outside') ? 'LOCATION_MISMATCH' : 'GENERAL'));
       handleVerificationFailure(msg, code);
     }
   };
@@ -341,8 +345,8 @@ export default function MobileAttendanceVerificationModal({
       message = "Location doesn't match. You must be inside the office building.";
       resolvedType = 'LOCATION_MISMATCH';
       setLivenessStatus('PASSED');
-    } else if (reason.includes('FACE_MISMATCH') || reason.includes('FACE_REFERENCE_NOT_FOUND')) {
-      message = 'Biometric face match failed. Please ensure your face matches your registered KYC photo.';
+    } else if (code === 'FACE_MISMATCH' || reason.includes('FACE_MISMATCH') || reason.includes('FACE_REFERENCE_NOT_FOUND')) {
+      message = `This face does not match ${accountName}. Attendance was not marked. If this is not your account, log out and use your own.`;
       resolvedType = 'FACE_MISMATCH';
       setLivenessStatus('PASSED');
       setFaceStatus('FAILED');
@@ -583,7 +587,7 @@ export default function MobileAttendanceVerificationModal({
 
           {/* Subtitle */}
           <Text style={styles.subtitle}>
-            Face Liveness Challenge • KYC Biometric Face Match
+            Attendance for <Text style={{ fontWeight: '800', color: '#0F172A' }}>{accountName}{accountCode && !/^[0-9a-f-]{36}$/i.test(accountCode) ? ` (${accountCode})` : ''}</Text>. Only this person's face is accepted.
           </Text>
 
           {/* Camera / WebView Area */}

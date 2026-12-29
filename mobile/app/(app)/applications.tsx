@@ -6,7 +6,6 @@ import {
   FlatList,
   TouchableOpacity,
   RefreshControl,
-  Modal,
   ScrollView,
   ActivityIndicator,
   TextInput,
@@ -17,7 +16,7 @@ import {
   useWindowDimensions,
   Linking,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import EmployeeApplicationsView from '../../components/EmployeeApplicationsView';
@@ -37,7 +36,6 @@ import { maskMobile, maskPAN } from '../../services/operations.service';
 import { buildApplicationsExportCsv, exportCsvFile, ExportPeriodId } from '../../utils/csvExport';
 import { canExportData } from '../../utils/subAdminUtils';
 import { ApplicationDetailModal, DetailModalTab } from '../../components/ApplicationDetailModal';
-import { lightColors as colors, darkColors } from '../../theme/colors';
 
 const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
@@ -100,15 +98,13 @@ export default function ApplicationsScreen() {
 }
 
 function StaffApplicationsScreen() {
-  const { isDark } = useTheme();
-  const C = isDark ? darkColors : colors;
+  const { isDark, colors: C } = useTheme();
   const { user } = useAuth();
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const isCompact = width < 380;
   const isTablet = width >= 768;
   const isEmployeeRole = String(user?.role || '').toUpperCase() === 'EMPLOYEE';
-  const themeColor = isEmployeeRole ? '#008A60' : '#008A60';
+  const themeColor = isDark ? C.primaryDark : C.primary; // solid enough for white text in dark mode
   const { scope: scopeParam } = useLocalSearchParams<{ scope?: string }>();
   const isPartnerRole = user?.role === 'PARTNER' || user?.role === 'TEAM_MEMBER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
   const [appScope, setAppScope] = useState<string>(scopeParam === 'team' && user?.role !== 'TEAM_MEMBER' ? 'team' : 'my');
@@ -934,7 +930,7 @@ function StaffApplicationsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {/* Header */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingBottom: spacing.sm, paddingTop: Math.max(insets.top, spacing.md) + 4, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.border, flexWrap: 'wrap', gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingBottom: spacing.sm, paddingTop: spacing.sm, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.border, flexWrap: 'wrap', gap: 6 }}>
         <TouchableOpacity onPress={() => router.back()} style={{ padding: 6, marginRight: 2 }} hitSlop={8}>
           <Icon name="arrow-left" size={20} color={C.text} />
         </TouchableOpacity>
@@ -990,8 +986,8 @@ function StaffApplicationsScreen() {
       {/* Filter bottom sheet — same fields as website */}
       <Modal visible={showFilter} transparent animationType="slide" onRequestClose={() => setShowFilter(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <View style={{ backgroundColor: C.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '85%', padding: 16 }}>
+          <KeyboardAvoidingView behavior="padding" style={{ maxHeight: '85%' }}>
+            <View style={{ backgroundColor: C.card, borderTopLeftRadius: 16, borderTopRightRadius: 16, flexShrink: 1, padding: 16 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <Text style={{ fontSize: 16, fontWeight: '800', color: C.text }}>Filters</Text>
                 <TouchableOpacity onPress={() => setShowFilter(false)}><Icon name="x" size={20} color={C.text} /></TouchableOpacity>
@@ -1010,7 +1006,7 @@ function StaffApplicationsScreen() {
 
                 <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 6 }}>Category</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-                  {CATEGORY_PILLS.map(c => chip(c.label, (tmpCategory || 'all') === c.id, () => setTmpCategory(c.id === 'all' ? '' : c.id), '#059669'))}
+                  {CATEGORY_PILLS.map(c => chip(c.label, (tmpCategory || 'all') === c.id, () => setTmpCategory(c.id === 'all' ? '' : c.id)))}
                 </View>
 
                 <Text style={{ fontSize: 12, fontWeight: '700', color: C.text, marginBottom: 6 }}>Date Period</Text>
@@ -1157,7 +1153,7 @@ function StaffApplicationsScreen() {
                   { id: 'sbi', label: 'SBI' },
                   { id: 'axis', label: 'Axis' },
                   { id: 'icici', label: 'ICICI' },
-                ].map((b) => chip(b.label, expBank === b.id, () => setExpBank(b.id), '#059669'))}
+                ].map((b) => chip(b.label, expBank === b.id, () => setExpBank(b.id)))}
               </View>
             </ScrollView>
             <View style={{ flexDirection: 'row', gap: 10, paddingTop: 8 }}>

@@ -275,6 +275,22 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
     assert.match(r.find(/UPDATE customers SET/).sql, /pan_number = COALESCE\(\$11, pan_number\)/);
   });
 
+  await test('partner-apply: a card loan keeps the requested amount and tenure in metadata, not in loan_amount', async () => {
+    const card = { id: 'p3', category: 'loc_eoc', name: 'HDFC Jumbo Loan', bank_name: 'HDFC Bank', is_active: true };
+    const body = { product_id: 'p3', full_name: 'Amit Rao', mobile: '9876543210', agree_terms: true, process_type: 'lead_punching' };
+    const r = await submitLead(applications.submitPartnerApplication, { ...body, loan_required_amount: 150000, tenure: '1 Year' }, card);
+    assert.ok(r.find(/^COMMIT/), JSON.stringify(r.body));
+    const update = r.find(/UPDATE applications SET metadata/);
+    checkPlaceholders(update);
+    assert.deepStrictEqual(JSON.parse(update.params[0]), { loan_required_amount: 150000, requested_tenure: '1 Year' });
+    assert.strictEqual(r.find(/INSERT INTO applications/).params[8], 0);
+    const none = await submitLead(applications.submitPartnerApplication, body, card);
+    assert.ok(none.find(/^COMMIT/) && !none.find(/UPDATE applications SET metadata/));
+    const bad = await submitLead(applications.submitPartnerApplication, { ...body, loan_required_amount: 'abc' }, card);
+    assert.strictEqual(bad.status, 400);
+    assert.ok(!bad.find(/INSERT INTO applications/));
+  });
+
   await test('partner-apply: an HDFC card still needs a PAN', async () => {
     const card = { id: 'p2', category: 'credit_card', name: 'HDFC Regalia', bank_name: 'HDFC Bank', is_active: true };
     const r = await submitLead(applications.submitPartnerApplication, { product_id: 'p2', full_name: 'Amit Rao', mobile: '9876543210', agree_terms: true, process_type: 'lead_punching' }, card);

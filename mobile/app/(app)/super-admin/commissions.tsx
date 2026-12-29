@@ -7,14 +7,14 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
-  Modal,
   Alert,
   ScrollView,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import {
@@ -26,12 +26,15 @@ import {
 import apiClient from '../../../services/api';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 const inr = (n: any) => '₹' + (Number(n) || 0).toLocaleString('en-IN');
 
 export default function SuperAdminCommissionsScreen() {
   useTranslation();
-  const { colors: themeC, isDark } = useTheme();
+  const { colors, isDark } = useTheme();
+  const themeC = colors;
   const styles = createThemedStyles(themeC);
   const router = useRouter();
 
@@ -310,21 +313,12 @@ export default function SuperAdminCommissionsScreen() {
   const teamPaged = paginate(filteredTeam);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Icon name="chevron-left" size={24} color={themeC.text} />
-          </TouchableOpacity>
-          <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle}>{i18n.t('commissions.commission_structure', 'Partner Commissions')}</Text>
-            <Text style={styles.headerSubtitle}>{i18n.t('commissions.configure_payout_rates_partner_rewards', 'Configure payout rates, overrides & partner splits')}</Text>
-          </View>
-          <TouchableOpacity style={styles.refreshBtn} onPress={() => loadData(true)}>
+        <ScreenHeader title="Partner Commissions" right={(<TouchableOpacity style={styles.refreshBtn} onPress={() => loadData(true)}>
             <Icon name="refresh-cw" size={16} color={themeC.primary} />
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity>)} />
 
         <ScrollView
           style={styles.flex1}
@@ -377,7 +371,7 @@ export default function SuperAdminCommissionsScreen() {
           {/* Content */}
           {loading ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color={themeC.primary} />
+              <PageLoader color={themeC.primary} />
               <Text style={styles.loadingText}>{i18n.t('commissions.loading_commission_data', 'Loading commission data...')}</Text>
             </View>
           ) : activeTab === 'OVERRIDES' ? (
@@ -624,24 +618,15 @@ export default function SuperAdminCommissionsScreen() {
               {renderPagination(teamPaged.total, teamPaged.totalPages, teamPaged.safePage)}
             </>
           ) : (
-            <View>
-              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: themeC.primary }]}>
-                <Text style={styles.metricLabel}>{i18n.t('commissions.total_commission_disbursed', 'Total Commission Disbursed')}</Text>
-                <Text style={[styles.metricValue, { color: themeC.primary }]}>{inr(overview?.total_paid || 0)}</Text>
-              </View>
-              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#F59E0B' }]}>
-                <Text style={styles.metricLabel}>{i18n.t('commissions.pending_approval_payouts', 'Pending Approval Payouts')}</Text>
-                <Text style={[styles.metricValue, { color: '#D97706' }]}>{inr(overview?.pending_payouts || 0)}</Text>
-              </View>
-              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: themeC.primary }]}>
-                <Text style={styles.metricLabel}>{i18n.t('commissions.active_earning_partners', 'Active Earning Partners')}</Text>
-                <Text style={[styles.metricValue, { color: themeC.primary }]}>{overview?.active_earners || partners.length || 0} Partners</Text>
-              </View>
-              <View style={[styles.metricCard, { borderLeftWidth: 4, borderLeftColor: '#8B5CF6' }]}>
-                <Text style={styles.metricLabel}>Configured Override Rules</Text>
-                <Text style={[styles.metricValue, { color: '#8B5CF6' }]}>{rules.length} Rules</Text>
-              </View>
-            </View>
+            <KpiPanel
+              title={i18n.t('commissions.total_commission_disbursed', 'Total Commission Disbursed')}
+              main={inr(overview?.total_paid || 0)}
+              items={[
+                { key: 'pending', label: 'Pending', count: inr(overview?.pending_payouts || 0) },
+                { key: 'partners', label: 'Earning partners', count: overview?.active_earners || partners.length || 0 },
+                { key: 'rules', label: 'Rules', count: rules.length },
+              ]}
+            />
           )}
         </ScrollView>
 
@@ -696,7 +681,7 @@ export default function SuperAdminCommissionsScreen() {
         {/* Bulk Assign Modal */}
         <Modal visible={bulkModalVisible} transparent animationType="fade" onRequestClose={() => setBulkModalVisible(false)}>
           <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
+            <ScrollView style={[styles.modalCard, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Bulk Assign Commission ({selectedPartnerIds.length})</Text>
                 <TouchableOpacity onPress={() => setBulkModalVisible(false)}>
@@ -742,7 +727,7 @@ export default function SuperAdminCommissionsScreen() {
                   {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.saveBtnText}>Assign</Text>}
                 </TouchableOpacity>
               </View>
-            </View>
+            </ScrollView>
           </View>
         </Modal>
 
@@ -834,21 +819,6 @@ const createThemedStyles = (C: ThemeColors) => {
     container: { flex: 1, backgroundColor: C.bg },
     flex1: { flex: 1 },
     mainScrollContent: { padding: spacing.md, paddingBottom: 48 },
-    header: {
-      backgroundColor: C.bg,
-      paddingHorizontal: spacing.md,
-      paddingTop: 10,
-      paddingBottom: spacing.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    backBtn: { padding: 4 },
-    headerTitleWrap: { flex: 1 },
-    headerTitle: { fontSize: 19, fontWeight: '800', color: C.text },
-    headerSubtitle: { fontSize: 12, color: C.textMid, marginTop: 1 },
     refreshBtn: {
       width: 36,
       height: 36,
@@ -929,7 +899,7 @@ const createThemedStyles = (C: ThemeColors) => {
     },
     tierText: { fontSize: 11, fontWeight: '700', color: '#D97706' },
     payoutBadge: {
-      backgroundColor: '#1D4ED820',
+      backgroundColor: '#0284C720',
       paddingHorizontal: 10,
       paddingVertical: 4,
       borderRadius: 6,
@@ -949,16 +919,6 @@ const createThemedStyles = (C: ThemeColors) => {
       backgroundColor: '#EF444418',
     },
     deleteBtnText: { fontSize: 11.5, fontWeight: '700', color: '#EF4444' },
-    metricCard: {
-      backgroundColor: C.card,
-      borderRadius: 8,
-      padding: spacing.lg,
-      marginBottom: 10,
-      borderWidth: 1,
-      borderColor: C.border,
-    },
-    metricLabel: { fontSize: 11.5, fontWeight: '700', color: C.textMid, textTransform: 'uppercase' },
-    metricValue: { fontSize: 22, fontWeight: '900', color: C.text, marginTop: 4 },
     emptyWrap: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -1049,9 +1009,9 @@ const createThemedStyles = (C: ThemeColors) => {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      backgroundColor: '#1D4ED815',
+      backgroundColor: '#0284C715',
       borderWidth: 1,
-      borderColor: '#1D4ED840',
+      borderColor: '#0284C740',
       borderRadius: 8,
       paddingHorizontal: 12,
       paddingVertical: 8,

@@ -7,13 +7,13 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Modal,
   Alert,
   Platform,
   RefreshControl,
   TextInput,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import apiClient from '../../../services/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTheme } from '../../../contexts/ThemeContext';

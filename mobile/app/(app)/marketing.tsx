@@ -102,7 +102,7 @@ export default function MarketingScreen() {
     : assets.filter(a => a.category === selectedCategory);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safe}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}

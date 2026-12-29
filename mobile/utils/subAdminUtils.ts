@@ -50,6 +50,7 @@ export const SUB_ADMIN_BLOCKED_ROUTES = [
   '/super-admin/recharges',
   '/admin-withdrawals',
   '/admin-service-desk',
+  '/admin-recharges',
   '/wallet',
   // 6. Partner Commissions / Commission Rules
   '/super-admin/commissions',

@@ -9,8 +9,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
-  Modal,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { Icon } from '../../components/Icon';
 import { BankPicker } from '../../components/BankPicker';

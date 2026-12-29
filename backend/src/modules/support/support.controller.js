@@ -4,6 +4,21 @@ const { logAction } = require('../admin/audit.service.js');
 
 const clean = (value) => String(value ?? '').trim();
 
+// Only these roles handle other people's tickets; everybody else sees and answers their own
+const isSupportAdmin = (req) => ['ADMIN', 'SUPER_ADMIN'].includes(clean(req.user?.role).toUpperCase());
+
+const partnerIdOf = async (req) => {
+  const known = req.partner?.id || req.user?.PartnerId || req.user?.partner_id;
+  if (known) return known;
+  const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
+  return p?.id || null;
+};
+
+const isOwnTicket = async (req, ticket) => {
+  if (ticket.created_by && ticket.created_by === req.user.id) return true;
+  return Boolean(ticket.partner_id) && ticket.partner_id === await partnerIdOf(req);
+};
+
 // Create public support contact query (from the Contact Us page on the website and the app)
 const createPublicContactQuery = async (req, res, next) => {
   try {
@@ -64,11 +79,7 @@ const createTicket = async (req, res, next) => {
     }
 
     // Resolve partner ID
-    let partnerId = req.partner?.id || req.user?.PartnerId || req.user?.partner_id;
-    if (!partnerId && req.user) {
-      const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-      if (p) partnerId = p.id;
-    }
+    const partnerId = await partnerIdOf(req);
 
     // Staff have no partner profile, so the ticket carries their own contact details
     let contact = {};
@@ -78,9 +89,9 @@ const createTicket = async (req, res, next) => {
     }
 
     const { rows: [ticket] } = await query(`
-      INSERT INTO support_tickets (partner_id, customer_name, mobile, contact_email, subject, description, category, priority, status)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open') RETURNING *
-    `, [partnerId || null, contact.full_name || null, contact.mobile || null, contact.email || null, subject, description, category, priority]);
+      INSERT INTO support_tickets (partner_id, customer_name, mobile, contact_email, subject, description, category, priority, created_by, status)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open') RETURNING *
+    `, [partnerId || null, contact.full_name || null, contact.mobile || null, contact.email || null, subject, description, category, priority, req.user.id]);
 
     await logAction(req, 'CREATE_SUPPORT_TICKET', ticket.id, { subject });
 
@@ -90,14 +101,13 @@ const createTicket = async (req, res, next) => {
   }
 };
 
-// List support tickets (Partner gets own, Admin gets all)
+// List support tickets (Admin gets all, everybody else their own)
 const listTickets = async (req, res, next) => {
   try {
-    const role = (req.user?.role || '').toUpperCase();
     let ticketsQuery;
     const values = [];
 
-    if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'EMPLOYEE') {
+    if (isSupportAdmin(req)) {
       ticketsQuery = `
         SELECT t.*,
                COALESCE(NULLIF(to_jsonb(t)->>'customer_name', ''), pp.first_name, 'Contact Lead') as first_name,
@@ -111,22 +121,14 @@ const listTickets = async (req, res, next) => {
         ORDER BY t.created_at DESC
       `;
     } else {
-      let partnerId = req.partner?.id || req.user?.PartnerId || req.user?.partner_id;
-      if (!partnerId && req.user) {
-        const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-        if (p) partnerId = p.id;
-      }
-
-      if (!partnerId) return success(res, []);
-
       ticketsQuery = `
         SELECT t.*, pp.partner_code, pp.first_name, pp.last_name
         FROM support_tickets t
-        JOIN partner_profiles pp ON pp.id = t.partner_id
-        WHERE t.partner_id = $1
+        LEFT JOIN partner_profiles pp ON pp.id = t.partner_id
+        WHERE t.partner_id = $1 OR t.created_by = $2
         ORDER BY t.created_at DESC
       `;
-      values.push(partnerId);
+      values.push(await partnerIdOf(req), req.user.id);
     }
 
     const { rows } = await query(ticketsQuery, values);
@@ -140,8 +142,6 @@ const listTickets = async (req, res, next) => {
 const getTicketDetail = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const role = (req.user?.role || '').toUpperCase();
-
     const { rows: [ticket] } = await query(`
       SELECT t.*,
              COALESCE(NULLIF(to_jsonb(t)->>'customer_name', ''), pp.first_name, 'Contact Lead') as first_name,
@@ -157,17 +157,7 @@ const getTicketDetail = async (req, res, next) => {
 
     if (!ticket) return notFound(res, 'Support ticket not found');
 
-    // Partner access validation
-    if (role !== 'ADMIN' && role !== 'SUPER_ADMIN' && role !== 'EMPLOYEE') {
-      let partnerId = req.partner?.id || req.user?.PartnerId || req.user?.partner_id;
-      if (!partnerId && req.user) {
-        const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-        if (p) partnerId = p.id;
-      }
-      if (ticket.partner_id !== partnerId) {
-        return error(res, 'Access denied', 403);
-      }
-    }
+    if (!isSupportAdmin(req) && !(await isOwnTicket(req, ticket))) return error(res, 'Access denied', 403);
 
     return success(res, ticket);
   } catch (err) {
@@ -184,23 +174,13 @@ const addReply = async (req, res, next) => {
       return error(res, 'Reply message cannot be empty', 400);
     }
 
-    const role = (req.user?.role || '').toUpperCase();
-    const senderType = (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'EMPLOYEE') ? 'admin' : 'partner';
+    // 'partner' is the person who raised the ticket, staff included
+    const senderType = isSupportAdmin(req) ? 'admin' : 'partner';
 
     const { rows: [ticket] } = await query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
     if (!ticket) return notFound(res, 'Support ticket not found');
 
-    // Partner access validation
-    if (senderType === 'partner') {
-      let partnerId = req.partner?.id || req.user?.PartnerId || req.user?.partner_id;
-      if (!partnerId && req.user) {
-        const { rows: [p] } = await query(`SELECT id FROM partner_profiles WHERE user_id = $1`, [req.user.id]);
-        if (p) partnerId = p.id;
-      }
-      if (ticket.partner_id !== partnerId) {
-        return error(res, 'Access denied', 403);
-      }
-    }
+    if (senderType === 'partner' && !(await isOwnTicket(req, ticket))) return error(res, 'Access denied', 403);
 
     const newReply = {
       sender: senderType,

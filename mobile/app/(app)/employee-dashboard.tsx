@@ -456,6 +456,11 @@ export default function EmployeeDashboardScreen() {
         </View>
       </View>
 
+      {/* The negative margin takes back part of the section's own top gap */}
+      <View style={{ marginTop: -10, marginBottom: 20 }}>
+        <RechargeTravel />
+      </View>
+
       {/* Top 3 Summary Cards — Attendance / Applications / Tasks */}
       <View style={[styles.summaryCol, isTablet && { flexDirection: 'row', flexWrap: 'wrap' }]}>
         <TouchableOpacity style={styles.summaryCard} onPress={() => router.push('/(app)/attendance')} activeOpacity={0.7}>
@@ -605,8 +610,6 @@ export default function EmployeeDashboardScreen() {
         </Card>
       ) : null}
 
-      <RechargeTravel />
-
       {/* Explore services — mirrors website EmployeeDashboard grid */}
       <View style={styles.sectionHeaderRow}>
         <Text style={styles.sectionTitle}>{i18n.t('employee_dashboard.explore_services','Explore services')} </Text>
@@ -616,12 +619,12 @@ export default function EmployeeDashboardScreen() {
       </View>
       <View style={styles.servicesGrid}>
         {[
-          { icon: 'card', color: '#8B5CF6', bg: '#F1EBFF', title: 'Credit Cards', desc: 'Premium pre-approved credit cards', route: '/(app)/employee-credit-cards' },
-          { icon: 'cash', color: colors.primary, bg: '#E8F7EF', title: 'Personal Loan', desc: 'Instant disbursement with lowest rate', route: '/(app)/employee-loans' },
-          { icon: 'card', color: colors.primary, bg: '#EAF2FF', title: 'Loan on Credit Card', desc: 'Instant limit-backed cash loans', route: '/(app)/employee-loan-on-card' },
-          { icon: 'phone-portrait', color: '#F59E0B', bg: '#FFF1DF', title: 'Smart EMI', desc: 'Convert transactions to monthly EMI', route: '/(app)/employee-smart-emi' },
-          { icon: 'shield', color: '#F97316', bg: '#FFF1DF', title: 'Insurance', desc: 'Life, health & vehicle insurance', route: '/(app)/employee-insurance' },
-          { icon: 'business', color: '#0D9488', bg: '#CCFBF1', title: 'All Loans', desc: 'Business, home & collateral loans', route: '/(app)/employee-loans' },
+          { icon: 'card', color: '#8B5CF6', bg: '#F1EBFF', title: 'Credit Cards', route: '/(app)/employee-credit-cards' },
+          { icon: 'cash', color: colors.primary, bg: '#E8F7EF', title: 'Personal Loan', route: '/(app)/employee-loans' },
+          { icon: 'card', color: colors.primary, bg: '#EAF2FF', title: 'Loan on Credit Card', route: '/(app)/employee-loan-on-card' },
+          { icon: 'phone-portrait', color: '#F59E0B', bg: '#FFF1DF', title: 'Smart EMI', route: '/(app)/employee-smart-emi' },
+          { icon: 'shield', color: '#F97316', bg: '#FFF1DF', title: 'Insurance', route: '/(app)/employee-insurance' },
+          { icon: 'business', color: '#0D9488', bg: '#CCFBF1', title: 'All Loans', route: '/(app)/employee-loans' },
         ].map((service) => (
           <TouchableOpacity
             key={service.title}
@@ -633,8 +636,7 @@ export default function EmployeeDashboardScreen() {
               <Icon name={service.icon as any} size={20} color={service.color} />
             </View>
             <Text style={[styles.serviceTitle, { color: colors.text }]}>{service.title}</Text>
-            <Text style={[styles.serviceDesc, { color: colors.textMid }]} numberOfLines={2}>{service.desc}</Text>
-            <View style={styles.serviceExploreRow}>
+            <View style={[styles.serviceExploreRow, { backgroundColor: colors.primarySoft }]}>
               <Text style={[styles.serviceExplore, { color: colors.primary }]}>{i18n.t('employee_dashboard.explore','Explore')} </Text>
               <Icon name="arrow-forward" size={11} color={colors.primary} />
             </View>
@@ -1193,9 +1195,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
-  serviceTitle: { fontSize: 14, fontWeight: '700', marginBottom: 3 },
-  serviceDesc: { fontSize: 11.5, lineHeight: 16, marginBottom: 8, minHeight: 32 },
-  serviceExploreRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  serviceTitle: { fontSize: 14, fontWeight: '700', marginBottom: 10 },
+  serviceExploreRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 'auto', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   serviceExplore: { fontSize: 12, fontWeight: '600' },
   quickActionsCol: { gap: spacing.sm, marginBottom: spacing.md },
   actionRow: {

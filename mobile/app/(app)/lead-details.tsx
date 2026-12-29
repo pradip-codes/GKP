@@ -6,11 +6,11 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Modal,
   TextInput,
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
@@ -409,7 +409,7 @@ export default function LeadDetailsScreen() {
       {/* Action Modal */}
       <Modal visible={showActionModal} animationType="slide" transparent onRequestClose={() => setShowActionModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <ScrollView style={[styles.modalContent, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
                 {actionType === 'note' ? 'Add Note' :
@@ -497,7 +497,7 @@ export default function LeadDetailsScreen() {
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>

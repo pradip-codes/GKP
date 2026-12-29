@@ -40,7 +40,7 @@ Module.prototype.require = function (request) {
         if (text.includes('from employee_attendance') && text.startsWith('select')) {
           const empId = params[0];
           const date = params[1];
-          const row = mockDb.attendance.find(a => a.employee_id === empId && a.attendance_date === date);
+          const row = mockDb.attendance.find(a => [].concat(empId).includes(a.employee_id) && a.attendance_date === date);
           return { rows: row ? [row] : [] };
         }
 
@@ -85,7 +85,7 @@ Module.prototype.require = function (request) {
 
           // Count query
           if (text.includes('count(*)')) {
-            const list = mockDb.tasks.filter(t => t.employee_id === empId && t.task_date === date);
+            const list = mockDb.tasks.filter(t => [].concat(empId).includes(t.employee_id) && t.task_date === date);
             const comp = list.filter(t => t.status === 'completed').length;
             const pend = list.filter(t => t.status === 'pending').length;
             return {
@@ -101,7 +101,7 @@ Module.prototype.require = function (request) {
           // Duplicate check
           if (text.includes('lower(trim(title)) = lower($3)')) {
             const title = params[2];
-            const match = mockDb.tasks.find(t => t.employee_id === empId && t.task_date === date && t.title.toLowerCase().trim() === title.toLowerCase().trim());
+            const match = mockDb.tasks.find(t => [].concat(empId).includes(t.employee_id) && t.task_date === date && t.title.toLowerCase().trim() === title.toLowerCase().trim());
             return { rows: match ? [match] : [] };
           }
 
@@ -113,7 +113,7 @@ Module.prototype.require = function (request) {
           }
 
           // List query
-          const list = mockDb.tasks.filter(t => t.employee_id === empId && t.task_date === date);
+          const list = mockDb.tasks.filter(t => [].concat(empId).includes(t.employee_id) && t.task_date === date);
           return { rows: list };
         }
 
@@ -196,7 +196,7 @@ Module.prototype.require = function (request) {
           if (text.includes('from employee_attendance') && text.startsWith('select')) {
             const empId = params[0];
             const date = params[1];
-            const row = mockDb.attendance.find(a => a.employee_id === empId && a.attendance_date === date);
+            const row = mockDb.attendance.find(a => [].concat(empId).includes(a.employee_id) && a.attendance_date === date);
             return { rows: row ? [row] : [] };
           }
           if (text.startsWith('update employee_attendance')) {
@@ -217,24 +217,29 @@ Module.prototype.require = function (request) {
           if (text.startsWith('update employee_tasks') && text.includes("status = 'pending'")) {
             const completedIds = params[2] || [];
             mockDb.tasks.forEach(t => {
-              if (t.employee_id === params[0] && t.task_date === params[1] && !completedIds.includes(t.id)) {
+              if ([].concat(params[0]).includes(t.employee_id) && t.task_date === params[1] && !completedIds.includes(t.id)) {
                 t.status = 'pending';
                 t.completed_at = null;
               }
             });
             return { rows: [] };
           }
+          if (text.includes('from employee_tasks') && text.includes('count(')) {
+            const list = mockDb.tasks.filter(t => [].concat(params[0]).includes(t.employee_id) && t.task_date === params[1]);
+            const completed = list.filter(t => t.status === 'completed').length;
+            return { rows: [{ total_count: list.length, completed_count: completed, pending_count: list.length - completed }] };
+          }
           // Carry-over check
           if (text.includes('from employee_tasks t') && text.includes('t.status = \'pending\'')) {
             const empId = params[0];
             const today = params[1];
             // Previous pending tasks where submitted_at is not null
-            const prevPending = mockDb.tasks.filter(t => t.employee_id === empId && t.task_date < today && t.status === 'pending' && t.submitted_at !== null);
+            const prevPending = mockDb.tasks.filter(t => [].concat(empId).includes(t.employee_id) && t.task_date < today && t.status === 'pending' && t.submitted_at !== null);
             // Filter out if any newer copy exists (task_date > pt.task_date && task_date <= today) — completed or superseded
             const needed = prevPending.filter(pt => {
               const rootId = pt.original_task_id || pt.id;
               return !mockDb.tasks.some(newer =>
-                newer.employee_id === empId &&
+                [].concat(empId).includes(newer.employee_id) &&
                 newer.task_date > pt.task_date &&
                 newer.task_date <= today &&
                 (
@@ -298,6 +303,17 @@ async function runTests() {
   console.log('✅ TEST 2 PASSED: requireDayUnlocked blocks access to dashboard/applications with DAY_LOCKED');
 
   // TEST 3: Check-in -> State transitions to NEEDS_COMMITMENTS
+  await assert.rejects(
+    () => service.executeCheckIn({ reqUser }),
+    (e) => e.statusCode === 403 && e.code === 'VERIFICATION_REQUIRED',
+    'Check-in without a face-verified session must be rejected'
+  );
+  assert.strictEqual(mockDb.attendance.length, 0, 'A rejected check-in must not create attendance');
+  // The verified check-in (/attendance/check-in) writes the row; this route then only syncs
+  mockDb.attendance.push({
+    id: 'att-uuid-1', employee_id: mockDb.employees[0].id, attendance_date: '2026-11-17',
+    check_in_time: new Date().toISOString(), check_out_time: null, commitments_submitted_at: null, status: 'PRESENT'
+  });
   const checkInRes = await service.executeCheckIn({ reqUser });
   assert.strictEqual(checkInRes.success, true);
   const s2 = await service.getDayStatus({ reqUser });

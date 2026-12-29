@@ -7,8 +7,9 @@ const LONG = { timeout: 60000 };
 /**
  * Aadhaar OTP, shown under the field that takes the number. Pass the number as `key` too, so editing it starts again.
  * onDone(aadhaar) is called when it is verified, or when verification is unavailable, so nobody gets stuck.
+ * verifyUrl: where the OTP is checked. required: Aadhaar must be verified, so an outage does not count as done.
  */
-export default function AadhaarVerify({ aadhaar, identity, onDone }) {
+export default function AadhaarVerify({ aadhaar, identity, onDone, verifyUrl = '/verification/aadhaar/verify', required = false }) {
   const { C } = useTheme();
   const [refId, setRefId] = useState('');
   const [otp, setOtp] = useState('');
@@ -35,8 +36,8 @@ export default function AadhaarVerify({ aadhaar, identity, onDone }) {
     } catch (err) {
       const status = err.response?.status;
       if (!status || status >= 500) {
-        onDone(aadhaar);
-        setError('Aadhaar could not be verified right now. You can continue.');
+        if (!required) onDone(aadhaar);
+        setError(`Aadhaar could not be verified right now. ${required ? 'Please try again later.' : 'You can continue.'}`);
       } else setError(err.response.data?.message || 'Please try again.');
     } finally {
       setBusy(false);
@@ -44,13 +45,17 @@ export default function AadhaarVerify({ aadhaar, identity, onDone }) {
   };
   const send = () => attempt(async () => {
     const { data } = (await api.post('/verification/aadhaar/otp', { aadhaar, ...identity?.() }, LONG)).data;
-    if (data.verified) return finish();
+    if (data.verified) {
+      // Verified earlier: no OTP is needed, but the KYC page still has to save the number
+      if (required) await api.post(verifyUrl, { aadhaar, ...identity?.() }, LONG);
+      return finish();
+    }
     setRefId(data.ref_id);
     setOtp('');
     setSeconds(60);
   });
   const check = () => attempt(async () => {
-    await api.post('/verification/aadhaar/verify', { aadhaar, ref_id: refId, otp, ...identity?.() }, LONG);
+    await api.post(verifyUrl, { aadhaar, ref_id: refId, otp, ...identity?.() }, LONG);
     finish();
   });
   const button = (disabled) => ({ padding: '7px 12px', borderRadius: '8px', border: `1px solid ${C.primary}`, background: 'transparent', color: C.primary, fontSize: '12px', fontWeight: 700, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.6 : 1 });

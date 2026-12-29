@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  Modal,
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -14,6 +13,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardModal as Modal } from './KeyboardSpace';
 import { Icon } from './Icon';
 import { spacing } from '../theme/spacing';
 import apiClient from '../services/api';
@@ -24,7 +24,7 @@ import { HDFC_DECLINE_CODES, HDFC_SPECIAL_DECLINE_OPTIONS, getHdfcCuringDesignat
 import { HDFC_DUMP_FIELDS, resolveDumpValues, formatDumpDateTime } from '../utils/hdfcDump';
 import { SBI_DUMP_FIELDS, isSbiBankApplication, resolveSbiDumpValues, formatBankDumpValue } from '../utils/sbiDump';
 import { AXIS_DUMP_FIELDS, isAxisBankApplication, resolveAxisDumpValues } from '../utils/axisDump';
-import { lightColors as colors, darkColors } from '../theme/colors';
+import { useTheme } from '../contexts/ThemeContext';
 
 export type DetailModalTab = 'overview' | 'timeline' | 'documents' | 'remark' | 'notes';
 
@@ -133,7 +133,7 @@ export function ApplicationDetailModal({
   onRefresh,
 }: Props) {
   const { user } = useAuth();
-  const C = isDark ? darkColors : colors;
+  const { colors: C } = useTheme();
   const { width, height } = useWindowDimensions();
   const isTablet = width >= 768;
 
@@ -438,13 +438,14 @@ export function ApplicationDetailModal({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end' }}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding" style={{ flexShrink: 1 }}>
           <View
             style={{
               backgroundColor: C.card,
               borderTopLeftRadius: 20,
               borderTopRightRadius: 20,
               maxHeight: height * 0.9,
+              flexShrink: 1,
               padding: spacing.md,
               maxWidth: isTablet ? 680 : undefined,
               alignSelf: isTablet ? 'center' : undefined,

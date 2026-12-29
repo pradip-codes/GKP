@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { router } from 'expo-router';
+import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
@@ -66,13 +67,24 @@ const services = [
   },
 ];
 
+// Services that the Recharge & Bills screen can pay
+const PAYABLE: Record<string, string> = { 'mobile-recharge': 'prepaid', electricity: 'electricity', dth: 'dth', fastag: 'fastag', 'loan-repayment': 'loan' };
+
 export default function ServicesScreen() {
   const { colors, isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
 
-  const handleServicePress = (service: (typeof services)[number]) =>
-    Alert.alert(service.title, 'Recharges and bills are paid by partners in the GharKaPaisa app.');
+  const { isAuthenticated } = useAuth();
+
+  const handleServicePress = (service: (typeof services)[number]) => {
+    const payable = PAYABLE[service.id];
+    if (!payable) return Alert.alert(service.title, 'This service is coming soon.');
+    if (isAuthenticated) return router.push({ pathname: '/(app)/recharge', params: { service: payable, opened: String(Date.now()) } });
+    Alert.alert(service.title, 'Sign in to your account. You pay from your wallet.', [
+      { text: 'Cancel', style: 'cancel' }, { text: 'Sign in', onPress: () => router.push('/(auth)/login') },
+    ]);
+  };
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: colors.bg }]} showsVerticalScrollIndicator={false}>

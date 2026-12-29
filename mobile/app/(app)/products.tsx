@@ -11,17 +11,16 @@ import {
   Alert,
   TextInput,
   Image,
-  Modal,
   ScrollView,
   Dimensions,
   Keyboard,
   BackHandler,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
-import { ThemeToggle } from '../../components/ThemeToggle';
 import { ProductGroupGrid } from '../../components/ProductGroupGrid';
 import { ProductApplyForm } from '../../components/ProductApplyForm';
 import { CompareBar, CompareItem, CompareSheet } from '../../components/ProductCompare';
@@ -80,6 +79,17 @@ const CATEGORY_LABELS: Record<string, string> = {
   loans: 'Loans',
   insurance: 'Insurance',
 };
+
+// The employee's buttons, always all of them and in this order. Co-brand cards are credit cards, opened on their own tiles
+const EMPLOYEE_CHIPS: [string, string][] = [
+  ['all', 'All Products'],
+  ['credit_card', 'Credit Cards'],
+  ['cobrand', 'Co-Brand Cards'],
+  ['loan_on_credit_card', 'Loan on Credit Card'],
+  ['smart_emi', 'Smart EMI on Credit Card'],
+  ['loans', 'Loans'],
+  ['insurance', 'Insurance'],
+];
 
 const categoryGroupOf = (cat?: string) => {
   const c = String(cat || '').toLowerCase().trim();
@@ -144,7 +154,13 @@ export default function ProductsScreen({ defaultCategory }: { defaultCategory?: 
   const [search, setSearch] = useState('');
   // The route decides the category, so every link here (View All, cards, bottom bar) opens the right list
   const activeCategory = categoryGroupOf(category || defaultCategory);
-  const setActiveCategory = (group: string) => router.setParams({ category: group, company: undefined, type: undefined });
+  const activeChip = activeCategory === 'credit_card' && tab === 'cobrand' ? 'cobrand' : activeCategory;
+  const setActiveCategory = (chip: string) => router.setParams({
+    category: chip === 'cobrand' ? 'credit_card' : chip,
+    tab: chip === 'cobrand' ? 'cobrand' : undefined,
+    company: undefined,
+    type: undefined,
+  });
   const [activeBank, setActiveBank] = useState<string>('All Banks');
   const [sortBy, setSortBy] = useState<'featured' | 'payout' | 'name'>('featured');
 
@@ -449,7 +465,6 @@ export default function ProductsScreen({ defaultCategory }: { defaultCategory?: 
             {`${filteredProducts.length} products • Share links & punch leads`}
           </Text>
         </View>
-        <ThemeToggle size="sm" />
       </View>
       )}
 
@@ -495,8 +510,8 @@ export default function ProductsScreen({ defaultCategory }: { defaultCategory?: 
       {/* Category chips */}
       <View style={styles.chipsWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-          {categoryChips.map((g) => {
-            const active = activeCategory === g;
+          {(isEmployee ? EMPLOYEE_CHIPS : categoryChips.map((g) => [g, categoryLabel(g)])).map(([g, label]) => {
+            const active = (isEmployee ? activeChip : activeCategory) === g;
             return (
               <TouchableOpacity
                 key={g}
@@ -510,7 +525,7 @@ export default function ProductsScreen({ defaultCategory }: { defaultCategory?: 
                 onPress={() => setActiveCategory(g)}
               >
                 <Text style={[styles.chipText, { color: active ? '#FFFFFF' : colors.text }]}>
-                  {categoryLabel(g)}
+                  {label}
                 </Text>
               </TouchableOpacity>
             );
@@ -538,7 +553,7 @@ export default function ProductsScreen({ defaultCategory }: { defaultCategory?: 
           data={showTiles && !search.trim() ? [] : filteredProducts}
           ListHeaderComponent={showTiles ? (
             <View>
-              <ProductGroupGrid key={`${activeCategory}-${tab || ''}`} initialKind={tab === 'cobrand' ? 'type' : 'company'} group={activeCategory} products={groupProducts} search={search} onOpen={openGroupList} />
+              <ProductGroupGrid hideTabs={isEmployee && activeCategory === 'credit_card'} key={`${activeCategory}-${tab || ''}`} initialKind={tab === 'cobrand' ? 'type' : 'company'} group={activeCategory} products={groupProducts} search={search} onOpen={openGroupList} />
               {!!search.trim() && filteredProducts.length > 0 && (
                 <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text, marginBottom: 10 }}>Matching Products ({filteredProducts.length})</Text>
               )}

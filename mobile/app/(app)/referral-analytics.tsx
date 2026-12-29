@@ -8,16 +8,17 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
-  Modal,
   FlatList,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import apiClient from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors as lightThemeColors, darkColors, ThemeColors } from '../../theme/colors';
+import type { ThemeColors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
+import { KpiPanel } from '../../components/attendance/attendanceKit';
 
 interface EmployeeReferralItem {
   id: string | number;
@@ -93,9 +94,7 @@ interface ReferralAnalyticsPayload {
 }
 
 export default function ReferralAnalyticsScreen() {
-  const insets = useSafeAreaInsets();
-  const { isDark } = useTheme();
-  const C = isDark ? darkColors : lightThemeColors;
+  const { isDark, colors: C } = useTheme();
   const styles = useMemo(() => createThemedStyles(isDark, C), [isDark, C]);
 
   const [data, setData] = useState<ReferralAnalyticsPayload | null>(null);
@@ -246,18 +245,10 @@ export default function ReferralAnalyticsScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-            <Ionicons name="arrow-back" size={22} color={C.text} />
-          </TouchableOpacity>
-          <View style={styles.headerTextWrap}>
-            <Text style={styles.headerTitle}>Referral Analytics</Text>
-            <Text style={styles.headerSubtitle}>Platform referral & downline insights</Text>
-          </View>
-        </View>
+      <View style={styles.container}>
+        <ScreenHeader title="Referral Analytics" />
         <View style={styles.centerState}>
-          <ActivityIndicator size="large" color={C.primary} />
+          <PageLoader color={C.primary} />
           <Text style={styles.centerStateText}>Loading Platform Referral Insights...</Text>
         </View>
       </View>
@@ -265,32 +256,15 @@ export default function ReferralAnalyticsScreen() {
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       {/* Header matching Super Admin mobile pages */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.iconBtn}
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color={C.text} />
-        </TouchableOpacity>
-        <View style={styles.headerTextWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            Referral Analytics
-          </Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
-            Employee referrals & partner downline network
-          </Text>
-        </View>
-        <TouchableOpacity
+      <ScreenHeader title="Referral Analytics" right={(<TouchableOpacity
           onPress={handleRefresh}
           style={styles.iconBtn}
           accessibilityLabel="Refresh referral analytics"
         >
           <Ionicons name="refresh-outline" size={20} color={C.primary} />
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       {err || !data ? (
         <View style={styles.centerState}>
@@ -316,96 +290,20 @@ export default function ReferralAnalyticsScreen() {
           }
           showsVerticalScrollIndicator={false}
         >
-          {/* 4 Metric KPI Cards (exact website ReferralAnalyticsView.jsx parity) */}
-          <View style={styles.kpiGrid}>
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <Text style={styles.kpiTopLabel}>TOTAL NETWORK SIZE</Text>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.primarySoft }]}>
-                  <Ionicons name="people" size={17} color={C.primary} />
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>{Number(total_partners).toLocaleString('en-IN')}</Text>
-              <Text style={styles.kpiSubtext}>
-                {total_team_members} Downline Referral Members
-              </Text>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <Text style={styles.kpiTopLabel}>EMPLOYEE REFERRALS</Text>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.primarySoft }]}>
-                  <Ionicons name="person-add" size={17} color={C.primaryDark} />
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>
-                {employee_referral_summary.total_employee_referrals ?? 0}
-              </Text>
-              <Text style={[styles.kpiSubtext, { color: C.primary, fontWeight: '600' }]}>
-                {employee_referral_summary.total_candidate_referrals ?? 0} Candidates •{' '}
-                {employee_referral_summary.total_partner_referrals ?? 0} Partners
-              </Text>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <Text style={styles.kpiTopLabel}>REFERRAL CONVERSION</Text>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.successSoft }]}>
-                  <Ionicons
-                    name="trending-up"
-                    size={17}
-                    color={isDark ? C.accent : '#15803D'}
-                  />
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>{referral_conversion_rate}%</Text>
-              <Text
-                style={[
-                  styles.kpiSubtext,
-                  { color: isDark ? C.accent : '#15803D', fontWeight: '600' },
-                ]}
-              >
-                Avg Team Size: {average_team_size} members
-              </Text>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <Text style={styles.kpiTopLabel}>HIGHEST TEAM COMM.</Text>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.purpleLight }]}>
-                  <Ionicons name="wallet" size={17} color={C.purple} />
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>
-                ₹{Number(highest_team_commission).toLocaleString('en-IN')}
-              </Text>
-              <Text style={styles.kpiSubtext}>Largest Team: {largest_team_size} partners</Text>
-            </View>
-          </View>
-
-          {/* Compact Partner Health Pills (extra summary fields returned by API) */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.healthStrip}
-          >
-            <View style={styles.healthPill}>
-              <View style={[styles.dot, { backgroundColor: C.accent }]} />
-              <Text style={styles.healthText}>Active: {active_partners}</Text>
-            </View>
-            <View style={styles.healthPill}>
-              <View style={[styles.dot, { backgroundColor: C.textLight }]} />
-              <Text style={styles.healthText}>Inactive: {inactive_partners}</Text>
-            </View>
-            <View style={styles.healthPill}>
-              <View style={[styles.dot, { backgroundColor: C.primary }]} />
-              <Text style={styles.healthText}>Approved KYC: {approved_kyc}</Text>
-            </View>
-            <View style={styles.healthPill}>
-              <View style={[styles.dot, { backgroundColor: C.warning }]} />
-              <Text style={styles.healthText}>Pending KYC: {pending_kyc}</Text>
-            </View>
-          </ScrollView>
+          <KpiPanel
+            title="Partners in the network"
+            main={Number(total_partners).toLocaleString('en-IN')}
+            note={`${total_team_members} team members`}
+            perRow={2}
+            items={[
+              { key: 'referrals', label: 'Employee referrals', count: employee_referral_summary.total_employee_referrals ?? 0, hint: `${employee_referral_summary.total_candidate_referrals ?? 0} candidates, ${employee_referral_summary.total_partner_referrals ?? 0} partners` },
+              { key: 'conversion', label: 'Conversion', count: `${referral_conversion_rate}%`, hint: `Average team: ${average_team_size}` },
+              { key: 'commission', label: 'Top team commission', count: `₹${Number(highest_team_commission).toLocaleString('en-IN')}`, hint: `Largest team: ${largest_team_size}` },
+              { key: 'active', label: 'Active', count: active_partners, hint: `${inactive_partners} inactive` },
+              { key: 'approved', label: 'KYC approved', count: approved_kyc },
+              { key: 'pending', label: 'KYC pending', count: pending_kyc },
+            ]}
+          />
 
           {/* Search Input */}
           <View style={styles.searchWrap}>
@@ -1039,16 +937,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       flex: 1,
       backgroundColor: C.bg,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: C.card,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 10,
-    },
     iconBtn: {
       width: 38,
       height: 38,
@@ -1058,19 +946,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       borderColor: C.border,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    headerTextWrap: {
-      flex: 1,
-    },
-    headerTitle: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: C.text,
-    },
-    headerSubtitle: {
-      fontSize: 12,
-      color: C.textMid,
-      marginTop: 1,
     },
     centerState: {
       flex: 1,
@@ -1102,77 +977,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       padding: spacing.md,
       paddingBottom: 40,
       gap: 14,
-    },
-    kpiGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 10,
-    },
-    kpiCard: {
-      width: '48.5%',
-      flexGrow: 1,
-      minWidth: 155,
-      backgroundColor: C.card,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: C.border,
-      padding: 14,
-    },
-    kpiTopRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: 6,
-    },
-    kpiTopLabel: {
-      flex: 1,
-      fontSize: 10.5,
-      fontWeight: '700',
-      color: C.textLight,
-      letterSpacing: 0.4,
-    },
-    kpiIconBox: {
-      width: 32,
-      height: 32,
-      borderRadius: 9,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    kpiValue: {
-      fontSize: 22,
-      fontWeight: '800',
-      color: C.text,
-      marginTop: 8,
-    },
-    kpiSubtext: {
-      fontSize: 11.5,
-      color: C.textMid,
-      marginTop: 4,
-    },
-    healthStrip: {
-      gap: 8,
-      paddingVertical: 2,
-    },
-    healthPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: C.card,
-      borderWidth: 1,
-      borderColor: C.border,
-      borderRadius: 999,
-      paddingHorizontal: 11,
-      paddingVertical: 6,
-    },
-    dot: {
-      width: 7,
-      height: 7,
-      borderRadius: 999,
-    },
-    healthText: {
-      fontSize: 11.5,
-      fontWeight: '600',
-      color: C.textMid,
     },
     searchWrap: {
       flexDirection: 'row',

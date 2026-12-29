@@ -34,7 +34,7 @@ const TILES: Record<string, ['recharge' | 'travel', string]> = {
 export function RechargeTravel() {
   const { colors, isDark } = useTheme();
   const router = useRouter();
-  const borderColor = isDark ? 'rgba(255,255,255,0.12)' : '#E3EBE8';
+  const borderColor = `${colors.primary}33`;
   return (
     <>
       {SECTIONS.map(({ title, items }) => (
@@ -48,7 +48,7 @@ export function RechargeTravel() {
                 activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel={label}
-                style={[styles.tile, { backgroundColor: isDark ? '#0D1411' : '#E8F7EF', borderColor }]}
+                style={[styles.tile, { backgroundColor: colors.primarySoft, borderColor }]}
               >
                 <View style={[styles.iconBox, { backgroundColor: isDark ? colors.card : '#FFFFFF', borderColor }]}>
                   <Image source={img} style={styles.icon} resizeMode="contain" />

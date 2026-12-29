@@ -250,13 +250,16 @@ const processPendingRecharges = async () => {
   }
 };
 
-const listTransactions = async ({ partnerId = null, status = null, page = 1, limit = 20 }) => {
+const listTransactions = async ({ partnerId = null, status = null, service = null, page = 1, limit = 20 }) => {
   const { rows } = await query(
-    `SELECT ${PUBLIC_COLUMNS}${partnerId ? '' : ', partner_id, provider_commission'}, COUNT(*) OVER()::int AS total
+    `SELECT ${PUBLIC_COLUMNS}${partnerId ? '' : `, partner_id, provider_commission,
+       (SELECT TRIM(CONCAT(p.first_name, ' ', p.last_name)) FROM partner_profiles p WHERE p.id = recharge_transactions.partner_id) AS owner_name,
+       (SELECT p.partner_code FROM partner_profiles p WHERE p.id = recharge_transactions.partner_id) AS owner_code`}, COUNT(*) OVER()::int AS total
        FROM recharge_transactions
       WHERE ($1::uuid IS NULL OR partner_id = $1::uuid) AND ($2::text IS NULL OR status = $2::text)
+        AND ($5::text IS NULL OR service = $5::text)
       ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
-    [partnerId, status, limit, (page - 1) * limit]
+    [partnerId, status, limit, (page - 1) * limit, service]
   );
   return { transactions: rows.map(({ total, ...txn }) => txn), page, limit, total: rows[0]?.total || 0 };
 };

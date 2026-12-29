@@ -9,35 +9,37 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  Modal,
   Image,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../contexts/ThemeContext';
 import apiClient from '../../../services/api';
 import * as ImagePicker from 'expo-image-picker';
 import { resolveMediaUrl } from '../../../services/messenger.service';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Super Admin palette — mirrors the website Super Admin Contest Manager page
 // (frontend/src/modules/super-admin/contests/ManageContests.jsx). The web page
-// uses a light surface (#FFFFFF / #F8FAFC) with the teal accent
-// (#0F766E → #0D9488) for the primary button and active filter tab, plus the
+// uses a light surface (#FFFFFF / #F8FAFC) with the sky blue accent
+// (#0369A1 → #0284C7) for the primary button and active filter tab, plus the
 // per-status badge colors (ACTIVE #10B981, UPCOMING #F59E0B, else #64748B).
 // ─────────────────────────────────────────────────────────────────────────────
 const getSAColors = (isDark: boolean) => ({
-  bg: isDark ? '#0A0F0D' : '#F5F8F7',
-  card: isDark ? '#0F1A17' : '#FFFFFF',
+  bg: isDark ? '#08131C' : '#F0F9FF',
+  card: isDark ? '#102636' : '#FFFFFF',
   text: isDark ? '#F1F5F9' : '#0F172A',
   textMid: isDark ? '#CBD5E1' : '#334155',
   textLight: isDark ? '#94A3B8' : '#64748B',
   border: isDark ? '#1E293B' : '#E2E8F0',
   borderLight: isDark ? '#334155' : '#F1F5F9',
-  teal: '#0D9488',
-  tealDark: '#0F766E',
-  tealSoft: isDark ? 'rgba(13,148,136,0.18)' : '#CCFBF1',
-  tealBorder: isDark ? '#0F766E' : '#99F6E4',
+  teal: '#0284C7',
+  tealDark: '#0369A1',
+  tealSoft: isDark ? 'rgba(56,189,248,0.18)' : '#E0F2FE',
+  tealBorder: isDark ? '#075985' : '#7DD3FC',
   statusActive: '#10B981',
   statusUpcoming: '#F59E0B',
   statusOther: '#64748B',
@@ -45,7 +47,7 @@ const getSAColors = (isDark: boolean) => ({
   dangerSoft: 'rgba(239,68,68,0.10)',
   dangerBorder: 'rgba(239,68,68,0.30)',
   editBg: isDark ? '#334155' : '#F1F5F9',
-  fieldBg: isDark ? '#0B1310' : '#F8FAFC',
+  fieldBg: isDark ? '#0C1D2A' : '#F8FAFC',
   overlay: 'rgba(2,6,23,0.6)',
   bannerBg: '#0F172A',
 });
@@ -64,7 +66,7 @@ const DEFAULT_IMAGE =
 // Website ManageContests default departments; extended with the departments employees actually have.
 const DEFAULT_DEPARTMENTS = ['Sales & Support', 'Credit Cards', 'Personal Loans', 'Business Loans', 'Insurance', 'Operations', 'HR'];
 
-const STATUS_TABS = ['ALL', 'ACTIVE', 'UPCOMING', 'COMPLETED', 'DRAFT'];
+const STATUS_TABS = ['ACTIVE', 'UPCOMING', 'COMPLETED', 'DRAFT'];
 const STATUS_OPTIONS = ['ACTIVE', 'UPCOMING', 'COMPLETED', 'DRAFT'];
 
 const todayStr = () => new Date().toISOString().split('T')[0];
@@ -344,6 +346,11 @@ export default function SuperAdminContestsScreen() {
         </View>
       )}
 
+      <ScreenHeader title="Employee Contests" right={(<TouchableOpacity style={styles.primaryBtn} onPress={openCreateModal} activeOpacity={0.85}>
+            <Ionicons name="add" size={18} color="#fff" />
+            <Text style={styles.primaryBtnText}>Create New Contest</Text>
+          </TouchableOpacity>)} />
+
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
@@ -351,48 +358,25 @@ export default function SuperAdminContestsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.teal]} tintColor={C.teal} />
         }
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerTitleRow}>
-            <Text style={styles.headerEmoji}>🏆</Text>
-            <Text style={styles.headerTitle}>Employee Contest Management</Text>
-          </View>
-          <Text style={styles.headerSubtitle}>
-            Create and manage contests, targets, and rewards for sales employees.
-          </Text>
-
-          <TouchableOpacity style={styles.primaryBtn} onPress={openCreateModal} activeOpacity={0.85}>
-            <Ionicons name="add" size={18} color="#fff" />
-            <Text style={styles.primaryBtnText}>Create New Contest</Text>
-          </TouchableOpacity>
+        <View style={{ marginBottom: 16 }}>
+          <KpiPanel
+            title="All contests"
+            main={loading ? '--' : contests.length}
+            perRow={2}
+            selected={statusTab}
+            onSelect={setStatusTab}
+            items={STATUS_TABS.map((s) => ({
+              key: s,
+              label: s.charAt(0) + s.slice(1).toLowerCase(),
+              count: loading ? '--' : contests.filter((c) => (c.status || 'ACTIVE').toUpperCase() === s).length,
+            }))}
+          />
         </View>
-
-        {/* Filter tabs */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabRow}
-          style={styles.tabScroll}
-        >
-          {STATUS_TABS.map((t) => {
-            const active = statusTab === t;
-            return (
-              <TouchableOpacity
-                key={t}
-                style={[styles.tab, active && styles.tabActive]}
-                onPress={() => setStatusTab(t)}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
 
         {/* Contests list */}
         {loading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator size="large" color={C.teal} />
+            <PageLoader color={C.teal} />
             <Text style={styles.subtleText}>Loading contests...</Text>
           </View>
         ) : filteredContests.length === 0 ? (
@@ -448,8 +432,8 @@ export default function SuperAdminContestsScreen() {
                       ? c.target_departments.map((d: string) => `Dept: ${d}`)
                       : ['All Departments']
                     ).map((label: string) => (
-                      <View key={label} style={[styles.targetBadge, { backgroundColor: 'rgba(37,99,235,0.10)', borderColor: 'rgba(37,99,235,0.30)' }]}>
-                        <Text style={[styles.targetBadgeText, { color: '#2563EB' }]}>{label}</Text>
+                      <View key={label} style={[styles.targetBadge, { backgroundColor: 'rgba(2,132,199,0.10)', borderColor: 'rgba(2,132,199,0.30)' }]}>
+                        <Text style={[styles.targetBadgeText, { color: '#0284C7' }]}>{label}</Text>
                       </View>
                     ))}
                     {(Array.isArray(c.target_banks) && c.target_banks.length > 0
@@ -565,13 +549,13 @@ export default function SuperAdminContestsScreen() {
                 </Text>
                 {targetDepartments.length > 0 && (
                   <TouchableOpacity onPress={() => setTargetDepartments([])}>
-                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#2563EB', marginTop: 12 }}>Clear</Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#0284C7', marginTop: 12 }}>Clear</Text>
                   </TouchableOpacity>
                 )}
               </View>
               <View style={styles.chipWrap}>
                 <TouchableOpacity
-                  style={[styles.targetChip, targetDepartments.length === 0 && { backgroundColor: '#2563EB', borderColor: '#2563EB' }]}
+                  style={[styles.targetChip, targetDepartments.length === 0 && { backgroundColor: '#0284C7', borderColor: '#0284C7' }]}
                   onPress={() => setTargetDepartments([])}
                 >
                   <Text style={[styles.targetChipText, targetDepartments.length === 0 && { color: '#FFFFFF' }]}>All Departments</Text>
@@ -581,10 +565,10 @@ export default function SuperAdminContestsScreen() {
                   return (
                     <TouchableOpacity
                       key={dept}
-                      style={[styles.targetChip, on && { backgroundColor: 'rgba(37,99,235,0.12)', borderColor: '#2563EB' }]}
+                      style={[styles.targetChip, on && { backgroundColor: 'rgba(2,132,199,0.12)', borderColor: '#0284C7' }]}
                       onPress={() => setTargetDepartments((prev) => toggleIn(prev, dept))}
                     >
-                      <Text style={[styles.targetChipText, on && { color: '#2563EB' }]}>{on ? '✓ ' : ''}{dept}</Text>
+                      <Text style={[styles.targetChipText, on && { color: '#0284C7' }]}>{on ? '✓ ' : ''}{dept}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -743,25 +727,14 @@ const createStyles = (C: SAColors) =>
     },
     toastText: { fontSize: 13, fontWeight: '700', flex: 1 },
 
-    header: { marginBottom: 18 },
-    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-    headerEmoji: { fontSize: 21 },
-    headerTitle: { fontSize: 21, fontWeight: '900', color: C.text, flexShrink: 1 },
-    headerSubtitle: { fontSize: 13.5, color: C.textLight, marginTop: 6, lineHeight: 19 },
 
     primaryBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-      backgroundColor: C.teal, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 12, marginTop: 14,
+      backgroundColor: C.teal, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12,
       shadowColor: C.tealDark, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.35, shadowRadius: 10, elevation: 3,
     },
     primaryBtnText: { color: '#fff', fontSize: 14, fontWeight: '800' },
 
-    tabScroll: { marginBottom: 16 },
-    tabRow: { gap: 8, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.border },
-    tab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10 },
-    tabActive: { backgroundColor: C.teal },
-    tabText: { fontSize: 13, fontWeight: '600', color: C.textLight },
-    tabTextActive: { color: '#fff', fontWeight: '800' },
 
     loadingBox: { alignItems: 'center', justifyContent: 'center', paddingVertical: 44, gap: 10 },
     subtleText: { fontSize: 13, color: C.textLight },

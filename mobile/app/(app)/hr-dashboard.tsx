@@ -9,9 +9,9 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  Modal,
   Linking,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -27,10 +27,13 @@ import {
 import apiClient from '../../services/api';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
+import { KpiPanel } from '../../components/attendance/attendanceKit';
 
 export default function HRDashboardScreen() {
   useTranslation(); // subscribe to language changes
   const { isDark,  colors  } = useTheme();
+  const accent = isDark ? colors.primaryDark : colors.primary; // solid enough for white text in dark mode
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const { logout, user } = useAuth();
   const isSuperAdmin = String((user as any)?.role || '').toUpperCase() === 'SUPER_ADMIN';
@@ -547,14 +550,7 @@ export default function HRDashboardScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>HR & Candidate Pipeline</Text>
-        </View>
-        <TouchableOpacity
+      <ScreenHeader title="HR & Candidate Pipeline" right={<><TouchableOpacity
           style={styles.refreshBtn}
           onPress={() => {
             loadCandidates();
@@ -574,8 +570,7 @@ export default function HRDashboardScreen() {
           >
             <Icon name="log-out" size={15} color={colors.text} />
           </TouchableOpacity>
-        )}
-      </View>
+        )}</>} />
 
       <ScrollView
         style={styles.contentList}
@@ -598,21 +593,26 @@ export default function HRDashboardScreen() {
         )}
 
         {/* Metric Summary Bar (Website Parity) */}
-        <View style={styles.kpiGrid}>
-          {[
-            { label: 'Applications', value: candStats?.total_candidates ?? candidates.length, color: colors.primary },
-            { label: 'New Registered', value: candStats?.registered ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'REGISTERED').length, color: colors.primary },
-            { label: 'Interviewing', value: candStats?.interview_pending ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase().includes('INTERVIEW')).length, color: '#D97706' },
-            { label: 'Selected', value: candStats?.selected ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'SELECTED').length, color: colors.primary },
-            { label: 'Rejected', value: candStats?.rejected ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'REJECTED').length, color: '#EF4444' },
-            { label: 'Onboarded', value: candStats?.converted ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'EMPLOYEE_CREATED').length, color: '#6366F1' },
-            ...(isSuperAdmin ? [{ label: 'HR Managers', value: hrAccounts.length, color: colors.primary }] : []),
-          ].map((st) => (
-            <View key={st.label} style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>{st.label}</Text>
-              <Text style={[styles.kpiValue, { color: st.color }]}>{st.value}</Text>
-            </View>
-          ))}
+        <View style={{ marginBottom: 12 }}>
+          <KpiPanel
+            title="Applications"
+            main={candStats?.total_candidates ?? candidates.length}
+            selected={activeTab === 'HR_TEAM' ? 'HR_TEAM' : activeTab === 'RECRUITMENT' ? filterStage : 'ALL'}
+            onSelect={(key) => {
+              if (key === 'HR_TEAM') return setActiveTab('HR_TEAM');
+              setActiveTab('RECRUITMENT');
+              setFilterStage(key);
+              setCandPage(1);
+            }}
+            items={[
+            { key: 'REGISTERED', label: 'New', count: candStats?.registered ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'REGISTERED').length },
+            { key: 'INTERVIEW_PENDING', label: 'Interview', count: candStats?.interview_pending ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase().includes('INTERVIEW')).length },
+            { key: 'SELECTED', label: 'Selected', count: candStats?.selected ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'SELECTED').length },
+            { key: 'REJECTED', label: 'Rejected', count: candStats?.rejected ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'REJECTED').length },
+            { key: 'EMPLOYEE_CREATED', label: 'Onboarded', count: candStats?.converted ?? candidates.filter((c) => (c.interview_status || c.status || '').toUpperCase() === 'EMPLOYEE_CREATED').length },
+            ...(isSuperAdmin ? [{ key: 'HR_TEAM', label: 'HR managers', count: hrAccounts.length }] : []),
+            ]}
+          />
         </View>
 
         {/* Module Tabs */}
@@ -672,7 +672,7 @@ export default function HRDashboardScreen() {
             {/* Candidates List */}
             {loading ? (
               <View style={styles.centered}>
-                <ActivityIndicator size="large" color={colors.primary} />
+                <PageLoader color={colors.primary} />
                 <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_candidates','Fetching candidates...')} </Text>
               </View>
             ) : pagedCandidates.length === 0 ? (
@@ -825,7 +825,7 @@ export default function HRDashboardScreen() {
 
             {hrLoading ? (
               <View style={styles.centered}>
-                <ActivityIndicator size="large" color={colors.primary} />
+                <PageLoader color={colors.primary} />
                 <Text style={styles.loadingText}>Loading HR directory...</Text>
               </View>
             ) : filteredHRAccounts.length === 0 ? (
@@ -886,7 +886,7 @@ export default function HRDashboardScreen() {
           <>
             {kycLoading && kycList.length === 0 ? (
               <View style={styles.centered}>
-                <ActivityIndicator size="large" color={colors.primary} />
+                <PageLoader color={colors.primary} />
                 <Text style={styles.loadingText}>{i18n.t('hr_dashboard.fetching_kyc_queue','Fetching KYC queue...')} </Text>
               </View>
             ) : kycList.length === 0 ? (
@@ -1249,7 +1249,7 @@ export default function HRDashboardScreen() {
             <Text style={styles.modalSub}>Reassign all or selected candidate applications to an active HR.</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
               <TouchableOpacity
-                style={[styles.hrSelectRow, { borderColor: transferForm.orphaned_only ? colors.primary : colors.border, backgroundColor: transferForm.orphaned_only ? '#EA580C15' : colors.bg }]}
+                style={[styles.hrSelectRow, { borderColor: transferForm.orphaned_only ? colors.primary : colors.border, backgroundColor: transferForm.orphaned_only ? accent + '15' : colors.bg }]}
                 onPress={() => {
                   setTransferForm((p) => ({ ...p, orphaned_only: !p.orphaned_only }));
                   setSelectedCandidateIds([]);
@@ -1261,7 +1261,7 @@ export default function HRDashboardScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.hrSelectRow, { borderColor: transferForm.include_closed ? colors.primary : colors.border, backgroundColor: transferForm.include_closed ? '#EA580C15' : colors.bg, marginTop: 6 }]}
+                style={[styles.hrSelectRow, { borderColor: transferForm.include_closed ? colors.primary : colors.border, backgroundColor: transferForm.include_closed ? accent + '15' : colors.bg, marginTop: 6 }]}
                 onPress={() => {
                   setTransferForm((p) => ({ ...p, include_closed: !p.include_closed }));
                   setTransferPreview(null);
@@ -1456,7 +1456,7 @@ export default function HRDashboardScreen() {
               })()}
 
               {transferPreview && (
-                <View style={{ padding: 10, borderRadius: 8, backgroundColor: '#EA580C15', marginBottom: 10 }}>
+                <View style={{ padding: 10, borderRadius: 8, backgroundColor: accent + '15', marginBottom: 10 }}>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>
                     Preview: {transferPreview.would_transfer ?? transferPreview.matched_count ?? transferPreview.count ?? 0} candidate(s) would move to {transferPreview.to_hr?.name || 'target HR'}.
                   </Text>
@@ -1493,25 +1493,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
-  },
-  header: {
-    backgroundColor: colors.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: colors.text,
   },
   refreshBtn: {
     padding: 7,
@@ -1569,32 +1550,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
-  },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.sm,
-  },
-  kpiCard: {
-    width: '48.5%',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  kpiValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-    marginTop: 2,
-  },
-  kpiLabel: {
-    fontSize: 11,
-    color: colors.textLight,
-    fontWeight: '600',
   },
   moduleTabRow: {
     flexDirection: 'row',
@@ -1712,7 +1667,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#EA580C18',
+    backgroundColor: (isDark ? colors.primaryDark : colors.primary) + '18',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1732,7 +1687,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: 1,
   },
   badge: {
-    backgroundColor: '#EA580C15',
+    backgroundColor: (isDark ? colors.primaryDark : colors.primary) + '15',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,

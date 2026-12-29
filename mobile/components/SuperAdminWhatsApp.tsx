@@ -7,46 +7,48 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  Modal,
   RefreshControl,
 } from 'react-native';
+import { KeyboardModal as Modal } from './KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import apiClient from '../services/api';
 import { MetaBadge, MetaSetupCard, TemplateActions } from './WhatsAppTemplateTools';
+import { PageLoader, ScreenHeader } from './ScreenKit';
+import { KpiPanel } from './attendance/attendanceKit';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Super Admin palette — mirrors the website Super Admin WhatsApp page
 // (frontend/src/modules/super-admin/whatsapp/SuperAdminWhatsApp.jsx). The web
 // page uses a light surface (#F8FAFC / #FFFFFF) with the WhatsApp green accent
-// (#1D4ED8) and a dark gradient banner (#0F172A → #1E293B). Dark-mode values
+// (#0284C7) and a dark gradient banner (#0F172A → #1E293B). Dark-mode values
 // follow the Super Admin panel dark tokens for consistency on mobile.
 // ─────────────────────────────────────────────────────────────────────────────
 const getSAWAColors = (isDark: boolean) => ({
-  bg: isDark ? '#0A0F0D' : '#F8FAFC',
-  card: isDark ? '#0F1A17' : '#FFFFFF',
-  cardAlt: isDark ? '#0D1411' : '#F8FAFC',
+  bg: isDark ? '#08131C' : '#F0F9FF',
+  card: isDark ? '#102636' : '#FFFFFF',
+  cardAlt: isDark ? '#0C1D2A' : '#F8FAFC',
   text: isDark ? '#F1F5F9' : '#0F172A',
   textMid: isDark ? '#CBD5E1' : '#334155',
   textLight: isDark ? '#94A3B8' : '#64748B',
   border: isDark ? '#1E293B' : '#E2E8F0',
   borderLight: isDark ? '#334155' : '#F1F5F9',
-  green: isDark ? '#10B981' : '#1D4ED8',
-  greenDark: isDark ? '#1D4ED8' : '#1D4ED8',
+  green: isDark ? '#38BDF8' : '#0284C7',
+  greenDark: isDark ? '#38BDF8' : '#0284C7',
   greenText: isDark ? '#34D399' : '#15803D',
   greenBg: isDark ? 'rgba(5,150,105,0.16)' : '#DCFCE7',
   bannerFrom: '#0F172A',
   bannerTo: '#1E293B',
-  blue: isDark ? '#1D4ED8' : '#1D4ED8',
-  blueBg: isDark ? 'rgba(37,99,235,0.16)' : '#EFF6FF',
-  blueBorder: isDark ? '#1E40AF' : '#BFDBFE',
+  blue: isDark ? '#38BDF8' : '#0284C7',
+  blueBg: isDark ? 'rgba(2,132,199,0.16)' : '#F0F9FF',
+  blueBorder: isDark ? '#0369A1' : '#BAE6FD',
   amber: isDark ? '#FBBF24' : '#92400E',
   amberBg: isDark ? 'rgba(217,119,6,0.16)' : '#FEF3C7',
   red: isDark ? '#F87171' : '#DC2626',
   redBg: isDark ? 'rgba(220,38,38,0.16)' : '#FEF2F2',
   terminal: '#0F172A',
   terminalText: '#E2E8F0',
-  inputBg: isDark ? '#0B1310' : '#FFFFFF',
+  inputBg: isDark ? '#0C1D2A' : '#FFFFFF',
   chipBg: isDark ? '#1E293B' : '#F1F5F9',
   overlay: 'rgba(15,23,42,0.7)',
   purple: '#C084FC',
@@ -525,8 +527,8 @@ export default function SuperAdminWhatsApp() {
 
   const statusColor = (st: string) => {
     const s = (st || '').toUpperCase();
-    if (s === 'SENT') return { color: isDark ? '#1D4ED8' : '#1D4ED8', bg: isDark ? 'rgba(29,78,216,0.2)' : '#EFF6FF', label: '✓ Sent' };
-    if (s === 'DELIVERED') return { color: isDark ? '#34D399' : '#1D4ED8', bg: isDark ? 'rgba(4,120,87,0.2)' : '#ECFDF5', label: '✓✓ Delivered' };
+    if (s === 'SENT') return { color: isDark ? '#38BDF8' : '#0284C7', bg: isDark ? 'rgba(2,132,199,0.2)' : '#F0F9FF', label: '✓ Sent' };
+    if (s === 'DELIVERED') return { color: isDark ? '#34D399' : '#0284C7', bg: isDark ? 'rgba(4,120,87,0.2)' : '#ECFDF5', label: '✓✓ Delivered' };
     if (s === 'READ') return { color: isDark ? '#4ADE80' : '#15803D', bg: isDark ? 'rgba(21,128,61,0.2)' : '#F0FDF4', label: '✓✓ Read' };
     if (s === 'FAILED') return { color: isDark ? '#F87171' : '#B91C1C', bg: isDark ? 'rgba(185,28,28,0.2)' : '#FEF2F2', label: '✕ Failed' };
     return { color: C.textLight, bg: C.chipBg, label: s };
@@ -583,35 +585,21 @@ export default function SuperAdminWhatsApp() {
         </View>
       )}
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.contentContainer}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.green]} tintColor={C.green} />}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Top banner header */}
-        <View style={styles.banner}>
-          <View style={styles.bannerTopRow}>
-            <View style={styles.bannerIcon}>
-              <Ionicons name="logo-whatsapp" size={24} color="#FFFFFF" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerTitle}>WhatsApp Business Management</Text>
-              <Text style={styles.bannerSubtitle}>
-                Centralized GharKaPaisa official number communication, role-based dispatch &amp; Meta Cloud API audit logs
-              </Text>
-            </View>
-          </View>
-          <TouchableOpacity
+      <ScreenHeader title="WhatsApp Business" right={(<TouchableOpacity
             style={styles.bannerBtn}
             onPress={() => setActiveTab('messages')}
             activeOpacity={0.85}
           >
             <Ionicons name="send" size={13} color="#FFFFFF" />
             <Text style={styles.bannerBtnText}>Open Audit Log</Text>
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity>)} />
 
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.contentContainer}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[C.green]} tintColor={C.green} />}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Tab bar */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
           {TABS.map((tab) => {
@@ -633,33 +621,18 @@ export default function SuperAdminWhatsApp() {
         {/* ── DASHBOARD ── */}
         {activeTab === 'dashboard' && (
           <View style={styles.tabBody}>
-            <View style={styles.kpiGrid}>
-              <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>Today's Total</Text>
-                <Text style={styles.kpiValue}>{metrics?.today?.total || 0}</Text>
-                <Text style={[styles.kpiSub, { color: C.green }]}>{metrics?.lifetime?.total || 0} Lifetime Total</Text>
-              </View>
-              <View style={styles.kpiCard}>
-                <Text style={[styles.kpiLabel, { color: C.greenDark }]}>Delivered Today</Text>
-                <Text style={[styles.kpiValue, { color: C.greenDark }]}>{metrics?.today?.delivered || 0}</Text>
-                <Text style={styles.kpiSub}>{metrics?.lifetime?.delivered || 0} Total Delivered</Text>
-              </View>
-              <View style={styles.kpiCard}>
-                <Text style={[styles.kpiLabel, { color: C.greenText }]}>Read Today</Text>
-                <Text style={[styles.kpiValue, { color: C.greenText }]}>{metrics?.today?.read || 0}</Text>
-                <Text style={styles.kpiSub}>{metrics?.lifetime?.read || 0} Total Read</Text>
-              </View>
-              <View style={styles.kpiCard}>
-                <Text style={[styles.kpiLabel, { color: C.red }]}>Failed Messages</Text>
-                <Text style={[styles.kpiValue, { color: C.red }]}>{metrics?.today?.failed || 0}</Text>
-                <Text style={styles.kpiSub}>{metrics?.lifetime?.failed || 0} Total Failed</Text>
-              </View>
-              <View style={styles.kpiCard}>
-                <Text style={[styles.kpiLabel, { color: C.blue }]}>Documents Sent</Text>
-                <Text style={[styles.kpiValue, { color: C.blue }]}>{metrics?.today?.documents || 0}</Text>
-                <Text style={styles.kpiSub}>{metrics?.lifetime?.documents || 0} Total Documents</Text>
-              </View>
-            </View>
+            <KpiPanel
+              title="Messages today"
+              main={metrics?.today?.total || 0}
+              note={`${metrics?.lifetime?.total || 0} since the start`}
+              perRow={2}
+              items={[
+                { key: 'delivered', label: 'Delivered', count: metrics?.today?.delivered || 0, hint: `${metrics?.lifetime?.delivered || 0} in total` },
+                { key: 'read', label: 'Read', count: metrics?.today?.read || 0, hint: `${metrics?.lifetime?.read || 0} in total` },
+                { key: 'failed', label: 'Failed', count: metrics?.today?.failed || 0, hint: `${metrics?.lifetime?.failed || 0} in total` },
+                { key: 'documents', label: 'Documents', count: metrics?.today?.documents || 0, hint: `${metrics?.lifetime?.documents || 0} in total` },
+              ]}
+            />
 
             <View style={styles.card}>
               <View style={styles.rowBetween}>
@@ -821,7 +794,7 @@ export default function SuperAdminWhatsApp() {
 
             {loadingTemplates && !templates.length ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator color={C.green} />
+                <PageLoader color={C.green} />
                 <Text style={styles.mutedText}>Loading templates...</Text>
               </View>
             ) : filteredTemplates.length === 0 ? (
@@ -942,7 +915,7 @@ export default function SuperAdminWhatsApp() {
 
             {loadingMessages ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator color={C.green} />
+                <PageLoader color={C.green} />
                 <Text style={styles.mutedText}>Loading WhatsApp audit messages...</Text>
               </View>
             ) : messages.length === 0 ? (
@@ -1064,42 +1037,20 @@ export default function SuperAdminWhatsApp() {
 
               {loadingReportData ? (
                 <View style={styles.loadingBox}>
-                  <ActivityIndicator color={C.green} />
+                  <PageLoader color={C.green} />
                   <Text style={styles.mutedText}>Computing real-time analytics for {reportType}...</Text>
                 </View>
               ) : reportData ? (
                 <View style={{ gap: 16, marginTop: 8 }}>
-                  <View style={styles.kpiGrid}>
-                    <View style={[styles.kpiCard, { backgroundColor: C.greenBg, borderColor: C.greenBg }]}>
-                      <Text style={[styles.kpiLabel, { color: C.greenText }]}>Total Volume</Text>
-                      <Text style={[styles.kpiValue, { color: C.greenText }]}>
-                        {reportMetrics.total_applications ||
-                          reportMetrics.total_processed ||
-                          reportMetrics.total_checked ||
-                          0}
-                      </Text>
-                    </View>
-                    <View style={[styles.kpiCard, { backgroundColor: C.blueBg, borderColor: C.blueBg }]}>
-                      <Text style={[styles.kpiLabel, { color: C.blue }]}>Approved / Cleared</Text>
-                      <Text style={[styles.kpiValue, { color: C.blue }]}>
-                        {reportMetrics.approved_cards ||
-                          reportMetrics.final_approved ||
-                          reportMetrics.approved_count ||
-                          reportMetrics.pan_verified ||
-                          0}
-                      </Text>
-                    </View>
-                    <View style={[styles.kpiCard, { backgroundColor: C.amberBg, borderColor: C.amberBg }]}>
-                      <Text style={[styles.kpiLabel, { color: C.amber }]}>Approved Amount</Text>
-                      <Text style={[styles.kpiValue, { color: C.amber }]}>
-                        ₹{Number(reportMetrics.approved_amount_sum || reportMetrics.total_loan_amount || 0).toLocaleString('en-IN')}
-                      </Text>
-                    </View>
-                    <View style={styles.kpiCard}>
-                      <Text style={styles.kpiLabel}>Target Staff Recipients</Text>
-                      <Text style={styles.kpiValue}>{reportData.targetStaff?.length || 0} Staff</Text>
-                    </View>
-                  </View>
+                  <KpiPanel
+                    title="Total volume"
+                    main={reportMetrics.total_applications || reportMetrics.total_processed || reportMetrics.total_checked || 0}
+                    items={[
+                      { key: 'approved', label: 'Approved', count: reportMetrics.approved_cards || reportMetrics.final_approved || reportMetrics.approved_count || reportMetrics.pan_verified || 0 },
+                      { key: 'amount', label: 'Amount', count: `₹${Number(reportMetrics.approved_amount_sum || reportMetrics.total_loan_amount || 0).toLocaleString('en-IN')}` },
+                      { key: 'staff', label: 'Staff', count: reportData.targetStaff?.length || 0 },
+                    ]}
+                  />
 
                   {reportData.targetStaff?.length > 0 && (
                     <View style={styles.chipsBox}>
@@ -1249,7 +1200,7 @@ export default function SuperAdminWhatsApp() {
 
             {loadingSettings ? (
               <View style={styles.loadingBox}>
-                <ActivityIndicator color={C.green} />
+                <PageLoader color={C.green} />
                 <Text style={styles.mutedText}>Loading settings...</Text>
               </View>
             ) : (
@@ -1705,20 +1656,9 @@ const createStyles = (C: SAWAColors) =>
     },
     toastText: { fontSize: 13, fontWeight: '700', flex: 1 },
 
-    banner: {
-      backgroundColor: C.bannerFrom, borderRadius: 16, padding: 16, gap: 14,
-      shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 3,
-    },
-    bannerTopRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-    bannerIcon: {
-      width: 44, height: 44, borderRadius: 14, backgroundColor: C.green,
-      alignItems: 'center', justifyContent: 'center',
-    },
-    bannerTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-    bannerSubtitle: { color: '#94A3B8', fontSize: 12, marginTop: 4, lineHeight: 17 },
     bannerBtn: {
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-      backgroundColor: C.green, paddingVertical: 11, borderRadius: 10,
+      backgroundColor: C.green, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10,
     },
     bannerBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
 
@@ -1727,7 +1667,7 @@ const createStyles = (C: SAWAColors) =>
       flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9, paddingHorizontal: 14,
       borderRadius: 10, borderWidth: 1, borderColor: C.border, backgroundColor: C.card,
     },
-    tabBtnActive: { borderColor: C.green, backgroundColor: C.greenBg },
+    tabBtnActive: { borderColor: C.green, backgroundColor: C.blueBg },
     tabBtnText: { fontSize: 12.5, fontWeight: '800', color: C.textLight },
     tabBtnTextActive: { color: C.green },
 
@@ -1747,8 +1687,6 @@ const createStyles = (C: SAWAColors) =>
       borderRadius: 12, padding: 14,
     },
     kpiLabel: { fontSize: 11, fontWeight: '800', color: C.textLight, textTransform: 'uppercase', letterSpacing: 0.3 },
-    kpiValue: { fontSize: 24, fontWeight: '900', color: C.text, marginTop: 6 },
-    kpiSub: { fontSize: 11.5, color: C.textLight, marginTop: 2, fontWeight: '600' },
     statValue: { fontSize: 15, fontWeight: '800', color: C.text, marginTop: 4 },
     statValueSm: { fontSize: 13, fontWeight: '700', color: C.textMid, marginTop: 4 },
 
@@ -1901,4 +1839,4 @@ const createStyles = (C: SAWAColors) =>
   });
 
 // The web page's info-box text uses a fixed dark blue; keep readable contrast in dark mode.
-const isDarkSafe = (C: SAWAColors) => (C.bg === '#F8FAFC' ? '#1E40AF' : C.green);
+const isDarkSafe = (C: SAWAColors) => (C.bg === '#F0F9FF' ? '#0369A1' : C.green);

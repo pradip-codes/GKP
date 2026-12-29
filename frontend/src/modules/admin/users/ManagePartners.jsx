@@ -319,7 +319,9 @@ export default function ManagePartners() {
         rejectionReason: reason
       });
       if (res.data?.success) {
-        alert(newStatus === 'approved' ? "Document marked as verified." : "Document marked as rejected.");
+        alert(res.data.data?.readyForApproval
+          ? "All documents are verified. Click Approve KYC to activate the account."
+          : newStatus === 'approved' ? "Document marked as verified." : "Document marked as rejected.");
         handleViewDetails(selectedPartner);
         fetchPartners();
       }

@@ -8,38 +8,40 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
-  Modal,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
+import type { ThemeColors } from '../../theme/colors';
 import apiClient from '../../services/api';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Super Admin palette — mirrors website frontend/src/contexts/ThemeContext.jsx
 // (LIGHT / DARK tokens) so this page matches the super admin panel theme.
 // ─────────────────────────────────────────────────────────────────────────────
-const getSAColors = (isDark: boolean) => ({
-  bg: isDark ? '#0A0F0D' : '#F5F8F7',
-  bgSecondary: isDark ? '#0D1411' : '#E8F7EF',
-  card: isDark ? '#0F1A17' : '#FFFFFF',
+const getSAColors = (isDark: boolean, panel: ThemeColors) => ({
+  bg: panel.bg,
+  bgSecondary: panel.primarySoft,
+  card: panel.card,
   text: isDark ? '#F1F5F9' : '#101828',
   textMid: isDark ? '#CBD5E1' : '#475569',
   textLight: isDark ? '#94A3B8' : '#64748B',
-  primary: isDark ? '#00D4AA' : '#EA580C',
-  primaryDark: isDark ? '#00B898' : '#EA580C',
-  green: isDark ? '#00D4AA' : '#EA580C',
+  primary: isDark ? panel.primaryDark : panel.primary,
+  primaryDark: panel.primaryDark,
+  green: isDark ? '#34D399' : '#15803D',
   red: isDark ? '#F87171' : '#F04444',
-  border: isDark ? '#1E293B' : '#E3EBE8',
-  borderLight: isDark ? '#334155' : '#F1F5F9',
+  border: panel.border,
+  borderLight: isDark ? panel.border : '#F1F5F9',
   success: '#10b981',
   successSoft: 'rgba(16,185,129,0.12)',
   danger: '#ef4444',
   dangerSoft: 'rgba(239,68,68,0.12)',
-  primarySoft: isDark ? 'rgba(0,212,170,0.15)' : 'rgba(0,138,96,0.10)',
-  fieldBg: isDark ? '#0F172A' : '#F8FAFC',
-  chipBg: isDark ? '#1E293B' : '#E2E8F0',
-  segBg: isDark ? '#1A1A1A' : '#F1F5F9',
+  primarySoft: panel.primarySoft,
+  fieldBg: isDark ? panel.bg : '#F8FAFC',
+  chipBg: isDark ? panel.bgSecondary : '#E2E8F0',
+  segBg: isDark ? panel.bg : '#F1F5F9',
   overlay: 'rgba(15,23,42,0.65)',
 });
 
@@ -88,8 +90,8 @@ interface PartnerOverview {
 }
 
 export default function CommissionRulesScreen() {
-  const { isDark } = useTheme();
-  const C = useMemo(() => getSAColors(isDark), [isDark]);
+  const { isDark, colors: panelColors } = useTheme();
+  const C = useMemo(() => getSAColors(isDark, panelColors), [isDark, panelColors]);
   const styles = useMemo(() => createStyles(C), [C]);
 
   // Toast
@@ -260,6 +262,8 @@ export default function CommissionRulesScreen() {
         </View>
       )}
 
+      <ScreenHeader title="Commission Rules" />
+
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
@@ -268,13 +272,7 @@ export default function CommissionRulesScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <View style={styles.headerTitleRow}>
-            <Ionicons name="options" size={22} color={C.primary} />
-            <Text style={styles.headerTitle}>Commission Management</Text>
-          </View>
-          <Text style={styles.headerSubtitle}>
-            Configure product defaults &amp; oversee partner team commission splits
-          </Text>
+          
 
           {/* Tab Navigation */}
           <View style={styles.tabBar}>
@@ -363,7 +361,7 @@ export default function CommissionRulesScreen() {
             <View style={styles.tableCard}>
               {loading ? (
                 <View style={styles.loadingBox}>
-                  <ActivityIndicator color={C.primary} />
+                  <PageLoader color={C.primary} />
                   <Text style={styles.subtleText}>Loading rules...</Text>
                 </View>
               ) : rules.length === 0 ? (
@@ -432,7 +430,7 @@ export default function CommissionRulesScreen() {
             <View style={styles.tableCard}>
               {loading ? (
                 <View style={styles.loadingBox}>
-                  <ActivityIndicator color={C.primary} />
+                  <PageLoader color={C.primary} />
                   <Text style={styles.subtleText}>Loading partner hierarchy...</Text>
                 </View>
               ) : filteredPartners.length === 0 ? (
@@ -655,12 +653,9 @@ const createStyles = (C: SAColors) =>
     toastText: { fontSize: 13, fontWeight: '700', flex: 1 },
 
     header: { marginBottom: 20 },
-    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-    headerTitle: { fontSize: 22, fontWeight: '800', color: C.text, flexShrink: 1 },
-    headerSubtitle: { fontSize: 13, color: C.textLight, marginTop: 6, lineHeight: 19 },
 
     tabBar: {
-      flexDirection: 'row', gap: 6, backgroundColor: C.segBg, padding: 4, borderRadius: 12, marginTop: 16,
+      flexDirection: 'row', gap: 6, backgroundColor: C.segBg, padding: 4, borderRadius: 12,
     },
     tabBtn: {
       flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,

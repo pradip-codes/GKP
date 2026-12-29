@@ -30,7 +30,7 @@ export function BankPicker({ value, onChange, label, error, disabled, style }: {
       {!!error && <Text style={{ fontSize: 12, color: colors.error, marginTop: 4 }}>{error}</Text>}
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <View style={{ height: '85%', backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16 }}>
               <Text style={{ flex: 1, fontSize: 16, fontWeight: '800', color: colors.text }}>Select bank</Text>

@@ -8,22 +8,24 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
-  Modal,
   Linking,
   Clipboard,
   Alert,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors as lightThemeColors, darkColors, ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
-const BRAND_BLUE = '#1D4ED8';
-const BRAND_DEEP_BLUE = '#1D4ED8';
+const BRAND_BLUE = '#0284C7';
+const BRAND_DEEP_BLUE = '#0284C7';
 
 /**
  * Validates that a Direct Process link is a non-empty, well-formed HTTP/HTTPS URL.
@@ -116,8 +118,8 @@ interface BankOption {
 
 export default function ManageLinksScreen() {
   const router = useRouter();
-  const { isDark } = useTheme();
-  const C = useMemo(() => (isDark ? darkColors : lightThemeColors), [isDark]);
+  const { isDark, colors: panelColors } = useTheme();
+  const C = panelColors;
   const styles = useMemo(() => createThemedStyles(isDark, C), [isDark, C]);
 
   // Toast
@@ -419,22 +421,9 @@ export default function ManageLinksScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       {/* Standard Super Admin Header Bar */}
-      <View style={styles.topHeader}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={C.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.topHeaderTitle} numberOfLines={1}>
-            Manage Links
-          </Text>
-          <Text style={styles.topHeaderSub} numberOfLines={1}>
-            Quick Action &amp; Bank Direct Process Links
-          </Text>
-        </View>
-        <TouchableOpacity style={styles.refreshIconBtn} onPress={onRefresh} disabled={refreshing}>
+      <ScreenHeader title="Manage Links" right={(<TouchableOpacity style={styles.refreshIconBtn} onPress={onRefresh} disabled={refreshing}>
           <Icon name="refresh-cw" size={16} color={BRAND_BLUE} />
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       {/* Toast */}
       {toast.show && (
@@ -466,33 +455,15 @@ export default function ManageLinksScreen() {
         }
         keyboardShouldPersistTaps="handled"
       >
-        {/* Page Title & Primary CTA (mirrors ManageLinks.jsx header) */}
-        <View style={styles.heroCard}>
-          <View style={styles.headerTitleRow}>
-            <View style={styles.headerIconBox}>
-              <Ionicons name="link" size={20} color={BRAND_BLUE} />
-            </View>
-            <Text style={styles.headerTitle}>Manage Quick Action &amp; Bank Direct Process Links</Text>
-          </View>
-          <Text style={styles.headerSubtitle}>
-            Configure bank-specific Direct Process application URLs and homepage quick-action redirect links.
-          </Text>
-
-          {/* KPI Summary Row */}
-          <View style={styles.kpiRow}>
-            <View style={styles.kpiBox}>
-              <Text style={styles.kpiLabel}>Configured Banks</Text>
-              <Text style={[styles.kpiValue, { color: BRAND_BLUE }]}>{configuredBankLinks.length}</Text>
-            </View>
-            <View style={styles.kpiBox}>
-              <Text style={styles.kpiLabel}>Active Banks</Text>
-              <Text style={[styles.kpiValue, { color: C.success }]}>{banks.length}</Text>
-            </View>
-            <View style={styles.kpiBox}>
-              <Text style={styles.kpiLabel}>Quick Links</Text>
-              <Text style={[styles.kpiValue, { color: C.accentDark }]}>{LINK_CONFIGS.length}</Text>
-            </View>
-          </View>
+        <View style={{ gap: 12, marginBottom: 16 }}>
+          <KpiPanel
+            title="Banks with a direct link"
+            main={linksLoading ? '--' : configuredBankLinks.length}
+            items={[
+              { key: 'banks', label: 'Active banks', count: banks.length },
+              { key: 'quick', label: 'Quick links', count: LINK_CONFIGS.length },
+            ]}
+          />
 
           <TouchableOpacity style={styles.primaryBtn} onPress={() => openBankLinkModal()} activeOpacity={0.85}>
             <Ionicons name="add" size={18} color="#fff" />
@@ -542,7 +513,7 @@ export default function ManageLinksScreen() {
 
           {linksLoading ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator color={BRAND_BLUE} />
+              <PageLoader color={BRAND_BLUE} />
               <Text style={styles.subtleText}>Loading configured bank Direct Process links...</Text>
             </View>
           ) : configuredBankLinks.length === 0 ? (
@@ -612,7 +583,7 @@ export default function ManageLinksScreen() {
         {/* Existing Quick Action Links Form */}
         {loading ? (
           <View style={styles.loadingBox}>
-            <ActivityIndicator color={BRAND_BLUE} />
+            <PageLoader color={BRAND_BLUE} />
             <Text style={styles.subtleText}>Loading link configurations...</Text>
           </View>
         ) : (
@@ -902,31 +873,6 @@ export default function ManageLinksScreen() {
 const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: C.bg },
-    topHeader: {
-      backgroundColor: C.card,
-      paddingHorizontal: spacing.md,
-      paddingTop: 10,
-      paddingBottom: 12,
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-    },
-    backBtn: {
-      marginRight: spacing.sm,
-      padding: 4,
-    },
-    topHeaderTitle: {
-      fontSize: 18,
-      fontWeight: '800',
-      color: C.text,
-    },
-    topHeaderSub: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: C.textLight,
-      marginTop: 1,
-    },
     refreshIconBtn: {
       padding: 8,
       borderRadius: 8,
@@ -958,43 +904,7 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
     },
     toastText: { fontSize: 13, fontWeight: '700', flex: 1 },
 
-    heroCard: {
-      backgroundColor: C.card,
-      borderRadius: 14,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: C.border,
-      marginBottom: 16,
-    },
-    headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    headerIconBox: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: C.primarySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    headerTitle: { fontSize: 18, fontWeight: '800', color: C.text, flex: 1 },
-    headerSubtitle: { fontSize: 12.5, color: C.textMid, marginTop: 8, lineHeight: 18 },
 
-    kpiRow: {
-      flexDirection: 'row',
-      gap: 8,
-      marginTop: 14,
-    },
-    kpiBox: {
-      flex: 1,
-      backgroundColor: C.bgTertiary,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: C.border,
-      paddingVertical: 10,
-      paddingHorizontal: 10,
-      alignItems: 'center',
-    },
-    kpiLabel: { fontSize: 10.5, fontWeight: '700', color: C.textLight, textAlign: 'center' },
-    kpiValue: { fontSize: 18, fontWeight: '900', marginTop: 2 },
 
     primaryBtn: {
       flexDirection: 'row',

@@ -1808,7 +1808,7 @@ const verifyDocument = async (req, res, next) => {
 
     // 2. Fetch partner profile
     const { rows: [partner] } = await client.query(`
-      SELECT user_id, first_name, last_name, gst_number 
+      SELECT user_id, first_name, last_name, gst_number, kyc_status
       FROM partner_profiles 
       WHERE id = $1
     `, [partnerId]);
@@ -1864,6 +1864,7 @@ const verifyDocument = async (req, res, next) => {
 
     let newKycStatus = 'pending';
     let combinedRejectionReason = null;
+    let readyForApproval = false;
 
     if (rejectedReqDocs.length > 0) {
       newKycStatus = 'rejected';
@@ -1887,28 +1888,12 @@ const verifyDocument = async (req, res, next) => {
 
       // await client.query(`UPDATE users SET status = 'inactive'::user_status WHERE id = $1`, [partner.user_id]);
 
-    } else if (hasMinimum && approvedReqDocs.length === requiredDocs.length) {
-      newKycStatus = 'approved';
-
-      await client.query(`
-        UPDATE partner_profiles 
-        SET kyc_status = 'approved', 
-            rejection_reason = NULL,
-            kyc_rejection_reason = NULL,
-            approved_by = $1,
-            approved_at = NOW(),
-            kyc_reviewed_at = NOW(),
-            kyc_reviewed_by = $1
-        WHERE id = $2
-      `, [req.user.id, partnerId]);
-
-      await client.query(`UPDATE users SET status = 'active' WHERE id = $1`, [partner.user_id]);
-
-      const { ensureWallet } = require('../wallet/service.js');
-      await ensureWallet(partnerId, client);
-
+    } else if (partner.kyc_status === 'approved' && hasMinimum && approvedReqDocs.length === requiredDocs.length) {
+      newKycStatus = 'approved'; // approved earlier, and still complete
     } else {
+      // Documents never activate the account, even when all are approved: an admin does that with Approve KYC
       newKycStatus = 'under_review';
+      readyForApproval = hasMinimum && approvedReqDocs.length === requiredDocs.length;
 
       await client.query(`
         UPDATE partner_profiles 
@@ -1932,12 +1917,7 @@ const verifyDocument = async (req, res, next) => {
       const { notify } = require('../notifications/service.js');
       const { sendPartnerStatusUpdateEmail } = require('../../services/email/email.service.js');
 
-      if (newKycStatus === 'approved') {
-        await notify.kycApproved(partner.user_id);
-        if (user?.email) {
-          await sendPartnerStatusUpdateEmail(user.email, partner.first_name, partner.last_name, 'active', 'approved', null);
-        }
-      } else if (newKycStatus === 'rejected') {
+      if (newKycStatus === 'rejected') {
         await notify.kycRejected(partner.user_id, combinedRejectionReason);
         if (user?.email) {
           await sendPartnerStatusUpdateEmail(user.email, partner.first_name, partner.last_name, 'rejected', 'rejected', combinedRejectionReason);
@@ -1953,7 +1933,7 @@ const verifyDocument = async (req, res, next) => {
       rejectionReason 
     });
 
-    return success(res, { overallStatus: newKycStatus }, 'Document verification updated successfully');
+    return success(res, { overallStatus: newKycStatus, readyForApproval }, 'Document verification updated successfully');
 
   } catch (err) {
     await client.query('ROLLBACK');

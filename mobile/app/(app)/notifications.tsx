@@ -13,7 +13,10 @@ import {
   Alert,
 } from 'react-native';
 import { router } from 'expo-router';
+import { resolvePushTarget } from '../../services/pushNotification';
+import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { isSuperAdminPanelRole } from '../../utils/subAdminUtils';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { Card, Button, LoadingState, ErrorState } from '../../components';
@@ -23,10 +26,13 @@ import { NotificationItem, NotificationPreference } from '../../types';
 import apiClient from '../../services/api';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader } from '../../components/ScreenKit';
 
 export default function NotificationsScreen() {
   useTranslation(); // subscribe to language changes
   const { isDark,  colors  } = useTheme();
+  const { userRole } = useAuth();
+  const isSuperAdmin = isSuperAdminPanelRole(userRole);
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -131,6 +137,9 @@ export default function NotificationsScreen() {
       router.push({ pathname: '/customer-details', params: { id: custId } });
     } else if (item.metadata?.product_id) {
       router.push('/products');
+    } else {
+      const target = resolvePushTarget(item);
+      if (!target.endsWith('/notifications')) router.push(target as any);
     }
 
     // 2. Mark Read on Backend if not already read
@@ -323,8 +332,8 @@ export default function NotificationsScreen() {
       {/* Header Bar */}
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <View>
-            <Text style={styles.headerTitle}>{i18n.t('notifications.notifications','Notifications')} </Text>
+          <View style={{ flex: 1 }}>
+            {!isSuperAdmin && <Text style={styles.headerTitle}>{i18n.t('notifications.notifications','Notifications')} </Text>}
             {unreadCount > 0 ? (
               <Text style={styles.unreadSubtitle}>{unreadCount} unread notification{unreadCount > 1 ? 's' : ''}</Text>
             ) : (
@@ -447,7 +456,7 @@ export default function NotificationsScreen() {
 
             {loadingPreferences ? (
               <View style={styles.modalLoading}>
-                <ActivityIndicator size="large" color={colors.primary} />
+                <PageLoader color={colors.primary} />
                 <Text style={styles.modalLoadingText}>{i18n.t('notifications.loading_preferences','Loading preferences...')} </Text>
               </View>
             ) : preferences ? (

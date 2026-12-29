@@ -109,15 +109,11 @@ export default function ContactScreen() {
       {/* Query Form */}
       <Card style={[styles.card, { marginTop: spacing.md }]}>
         <Text style={styles.cardTitle}>{i18n.t('contact.send_us_a_message','Send us a Message')} </Text>
-        <Text style={styles.cardSubtitle}>
-          Have questions about loans, partner earnings, or credit cards? Fill out the form below.
-        </Text>
 
         <Text style={styles.inputLabel}>{i18n.t('contact.your_full_name','Your Full Name *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder={i18n.t('contact.e_g_ramesh_kumar','e.g. Ramesh Kumar')}
-          placeholderTextColor={colors.textLight}
+          accessibilityLabel="Your full name"
           value={name}
           onChangeText={setName}
         />
@@ -125,8 +121,7 @@ export default function ContactScreen() {
         <Text style={styles.inputLabel}>{i18n.t('contact.email_or_mobile_number','Email or Mobile Number *')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder={i18n.t('contact.e_g_ramesh_gmail_com_or_9876543210','e.g. ramesh@gmail.com or 9876543210')}
-          placeholderTextColor={colors.textLight}
+          accessibilityLabel="Email or mobile number"
           value={emailOrPhone}
           onChangeText={setEmailOrPhone}
         />
@@ -134,8 +129,7 @@ export default function ContactScreen() {
         <Text style={styles.inputLabel}>{i18n.t('contact.subject','Subject')} </Text>
         <TextInput
           style={styles.textInput}
-          placeholder={i18n.t('contact.e_g_partner_onboarding_inquiry','e.g. Partner onboarding inquiry')}
-          placeholderTextColor={colors.textLight}
+          accessibilityLabel="Subject"
           value={subject}
           onChangeText={setSubject}
         />
@@ -143,8 +137,7 @@ export default function ContactScreen() {
         <Text style={styles.inputLabel}>{i18n.t('contact.message','Message *')} </Text>
         <TextInput
           style={[styles.textInput, { height: 90, textAlignVertical: 'top' }]}
-          placeholder={i18n.t('contact.describe_your_query_in_detail','Describe your query in detail...')}
-          placeholderTextColor={colors.textLight}
+          accessibilityLabel="Message"
           value={message}
           onChangeText={setMessage}
           multiline
@@ -201,11 +194,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: '800',
     color: colors.text,
     marginBottom: 4,
-  },
-  cardSubtitle: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginBottom: spacing.md,
   },
   contactRow: {
     flexDirection: 'row',

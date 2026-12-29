@@ -20,6 +20,7 @@ import {
   Users
 } from 'lucide-react';
 import DailyAnalyticsSection from '../../../components/Admin/DailyAnalyticsSection';
+import ServicesOverview from '../../services/ServicesOverview';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import { useAuthStore } from '../../../app/store/authStore';
 import { isSubAdminUser } from '../../../utils/subAdminUtils';
@@ -597,6 +598,9 @@ export default function SuperAdminOverview() {
               </div>
             ))}
           </div>
+
+          {/* Recharge & Bills and Travel & Transit */}
+          {!isSubAdmin && <ServicesOverview base="/super-admin" />}
 
           {/* Quick Platform Status Breakdown */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : isTablet ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '16px' }}>

@@ -1,12 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Field, KitButton, ListState, Pills, ScreenHeader, Sheet, apiError } from '../../components/ScreenKit';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { REQUEST_STATUS, RequestPage, ServiceRequest, inr } from '../../services/serviceRequests.service';
 
-const FILTERS = [{ value: 'OPEN', label: 'To do' }, { value: 'QUOTED', label: 'Price sent' }, { value: 'COMPLETED', label: 'Completed' }, { value: 'REFUNDED', label: 'Refunded' }, { value: 'CANCELLED', label: 'Cancelled' }] as const;
+const FILTERS = [{ value: 'OPEN', label: 'To do' }, { value: 'QUOTED', label: 'Price sent' }, { value: 'COMPLETED', label: 'Completed' }, { value: 'REFUNDED', label: 'Refunded' }, { value: 'CANCELLED', label: 'Cancelled' }, { value: '', label: 'All' }] as const;
+// The dashboard also opens these two alone; in the list they are both "To do"
+const TODO = [{ value: 'REQUESTED', label: 'Send price' }, { value: 'PAID', label: 'To book' }] as const;
+const SERVICES = [{ value: '', label: 'All services' }, { value: 'flight', label: 'Flight' }, { value: 'train', label: 'Train' }, { value: 'bus', label: 'Bus' }, { value: 'hotel', label: 'Hotel' }] as const;
+type Filter = (typeof FILTERS)[number]['value'] | (typeof TODO)[number]['value'];
 type Action = 'quote' | 'decline' | 'complete' | 'refund';
 const TITLES: Record<Action, string> = { quote: 'Send price', decline: 'Not possible', complete: 'Mark completed', refund: 'Refund' };
 const LIMIT = 20;
@@ -14,7 +19,9 @@ const LIMIT = 20;
 /** Staff side of Recharge & Bills and Travel & Transit: send prices, complete paid requests, refund the rest. */
 export default function ServiceDeskScreen() {
   const { colors } = useTheme();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['value']>('OPEN');
+  const [filter, setFilter] = useState<Filter>('OPEN');
+  const route = useLocalSearchParams<{ status?: string; service?: string; opened?: string }>();
+  const [service, setService] = useState<(typeof SERVICES)[number]['value']>('');
   const [rows, setRows] = useState<ServiceRequest[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -31,7 +38,7 @@ export default function ServiceDeskScreen() {
     setLoading(true);
     setError('');
     try {
-      const data: RequestPage = (await apiClient.get('/service-requests/admin', { params: { page: next, limit: LIMIT, status: filter } })).data.data;
+      const data: RequestPage = (await apiClient.get('/service-requests/admin', { params: { page: next, limit: LIMIT, ...(filter ? { status: filter } : {}), ...(service ? { service } : {}) } })).data.data;
       if (call !== latest.current) return;
       setRows((old) => (next === 1 ? data.requests : [...old, ...data.requests.filter((r) => !old.some((o) => o.id === r.id))]));
       if (next === 1 || data.total) setTotal(data.total);
@@ -41,8 +48,14 @@ export default function ServiceDeskScreen() {
     } finally {
       if (call === latest.current) setLoading(false);
     }
-  }, [filter]);
-  useEffect(() => { setRows([]); load(1); }, [load]);
+  }, [filter, service]);
+  // route.opened: the screen stays open in the background, so opening it again loads new requests
+  useEffect(() => { setRows([]); load(1); }, [load, route.opened]);
+  useEffect(() => {
+    if (!route.opened) return;
+    setFilter(route.status === 'ALL' ? '' : [...FILTERS, ...TODO].find((x) => x.value && x.value === route.status)?.value || 'OPEN');
+    setService(SERVICES.find((x) => x.value === route.service)?.value || '');
+  }, [route.opened, route.status, route.service]);
 
   const start = (request: ServiceRequest, action: Action) => {
     setForm({ amount: action === 'quote' && request.amount ? String(request.amount) : '', reference: '', note: action === 'quote' ? request.staff_note || '' : '' });
@@ -79,7 +92,12 @@ export default function ServiceDeskScreen() {
         contentContainerStyle={{ padding: 16 }}
         refreshing={false}
         onRefresh={() => load(1)}
-        ListHeaderComponent={<Pills options={FILTERS} selected={filter} onPress={setFilter} />}
+        ListHeaderComponent={(
+          <View>
+            <Pills options={SERVICES} selected={service} onPress={setService} />
+            <Pills<Filter> options={filter === 'REQUESTED' || filter === 'PAID' ? [...FILTERS, ...TODO] : FILTERS} selected={filter} onPress={setFilter} />
+          </View>
+        )}
         ListEmptyComponent={<ListState loading={loading} error={error} empty emptyText="No requests here." onRetry={() => load(1)} />}
         renderItem={({ item: r }) => (
           <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, padding: 14, marginBottom: 12 }}>

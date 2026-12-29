@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,18 +9,18 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  Modal,
   Image,
   Linking,
   FlatList,
   Share,
 } from 'react-native';
-import { router } from 'expo-router';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAuth } from '../../../contexts/AuthContext';
-import { canExportData } from '../../../utils/subAdminUtils';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import { canExportData, isSubAdminUser } from '../../../utils/subAdminUtils';
+import type { ThemeColors } from '../../../theme/colors';
 import { exportCsvFile } from '../../../utils/csvExport';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
@@ -28,14 +28,10 @@ import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
 import { Button } from '../../../components/Button';
 import { BiometricManagementModal } from '../../../components/BiometricManagementModal';
-import BankIncentiveRulesModal from '../../../components/admin/BankIncentiveRulesModal';
 import {
   fetchEmployeesList,
   fetchEmployeeStats,
   activateEmployee,
-  fetchCandidatesList,
-  convertCandidateToEmployee,
-  rejectCandidate,
   assignEmployeeHierarchy,
   unassignEmployeeHierarchy,
   fetchEmployeeDetails,
@@ -74,12 +70,30 @@ import {
 } from '../../../services/attendance-enrollment.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { KitButton, PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { SubTabs } from '../../../components/SubTabs';
+import { EmployeeListTab } from '../../../components/EmployeeListTab';
+import { AttendancePanel } from '../../../components/attendance/AttendancePanel';
+import { IncentivePlansTab } from '../../../components/employees/IncentivePlansTab';
+import { PayslipRequestsTab } from '../../../components/employees/PayslipRequestsTab';
+import { TeamOverview } from '../../../components/employees/TeamOverview';
+import EmployeeReferralsScreen from '../employee-referrals';
+
+const PAGE_TABS = [
+  { id: 'employees', label: 'Employees' },
+  { id: 'hierarchy', label: 'Team Hierarchy' },
+  { id: 'bonus', label: 'Bonus & Targets' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'referrals', label: 'Referrals' },
+  { id: 'payslips', label: 'Payslip Requests' },
+] as const;
+type PageTab = (typeof PAGE_TABS)[number]['id'];
 
 
-const TEAL = '#1D4ED8';
-const TEAL_DARK = '#1D4ED8';
-const TEAL_MID = '#1D4ED8';
-const TEAL_LIGHT = '#1D4ED8';
+const TEAL = '#0284C7';
+const TEAL_DARK = '#0284C7';
+const TEAL_MID = '#0284C7';
+const TEAL_LIGHT = '#0284C7';
 
 const subordinateSearchMatches = (emp: any, rawQuery: string) => {
   const q = String(rawQuery || '').trim().toLowerCase();
@@ -105,17 +119,11 @@ const subordinateSearchMatches = (emp: any, rawQuery: string) => {
 };
 
 const HIERARCHY_LEVELS = [
-  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#1D4ED8', bg: '#E8F5F0' },
+  { key: 'BRANCH_HEAD', label: 'Branch Head', short: 'BH', color: '#0284C7', bg: '#E0F2FE' },
   { key: 'SENIOR_MANAGER', label: 'Senior Manager', short: 'SM', color: TEAL_DARK, bg: '#F5F3FF' },
-  { key: 'MANAGER', label: 'Manager', short: 'MGR', color: '#0284C7', bg: '#E8F5F0' },
+  { key: 'MANAGER', label: 'Manager', short: 'MGR', color: '#0284C7', bg: '#E0F2FE' },
   { key: 'TEAM_LEADER', label: 'Team Leader', short: 'TL', color: '#D97706', bg: '#FFFBEB' },
-  { key: 'TC', label: 'TC / Telecaller', short: 'TC', color: '#1D4ED8', bg: '#ECFDF5' },
-];
-
-const dashboardTabs = [
-  { id: 'employees', label: 'Employees', icon: '👥' },
-  { id: 'hierarchy', label: 'Hierarchy', icon: '🏗️' },
-  { id: 'candidates', label: 'Candidates', icon: '📋' },
+  { key: 'TC', label: 'TC / Telecaller', short: 'TC', color: '#0284C7', bg: '#E0F2FE' },
 ];
 
 export default function SuperAdminEmployeesScreen() {
@@ -125,25 +133,30 @@ export default function SuperAdminEmployeesScreen() {
   const [letterBusy, setLetterBusy] = useState(false);
   const { colors, isDark } = useTheme();
   const styles = createThemedStyles(colors, isDark);
-  const [activeTab, setActiveTab] = useState<'employees' | 'hierarchy' | 'bonus' | 'candidates'>('employees');
-  const [empPage, setEmpPage] = useState(1);
-  const [empPageSize, setEmpPageSize] = useState<number | 'ALL'>(15);
+  const [activeTab, setActiveTab] = useState<PageTab>('employees');
+  // Same rule as the website: Sub Admins do not see payslip requests
+  const tabs = PAGE_TABS.filter((t) => t.id !== 'payslips' || !isSubAdminUser(user));
+  const { tab: askedTab } = useLocalSearchParams<{ tab?: string }>();
+  useEffect(() => {
+    const asked = PAGE_TABS.find((t) => t.id === askedTab);
+    if (!asked) return;
+    setActiveTab(asked.id);
+    router.setParams({ tab: '' }); // so the same link works again later
+  }, [askedTab]);
+  const tabBar = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const tabX = useRef<Partial<Record<PageTab, number>>>({});
+  useEffect(() => { tabBar.current?.scrollTo({ x: Math.max(0, (tabX.current[activeTab] || 0) - 80), animated: true }); }, [activeTab]);
+  const [teamView, setTeamView] = useState<'today' | 'lines'>('today');
   const [officeBiometricOpen, setOfficeBiometricOpen] = useState(false);
-  const [selectedBonusMonth, setSelectedBonusMonth] = useState('ALL');
-  const [bonusSearchTerm, setBonusSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDesignation, setSelectedDesignation] = useState('ALL');
-  const [actionRequiredFilter, setActionRequiredFilter] = useState('');
-  const [departmentFilter, setDepartmentFilter] = useState('');
-  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
 
   const [stats, setStats] = useState<any>(null);
+  // Goes up after every save, so the employee list loads again
+  const [listVersion, setListVersion] = useState(0);
   const [employees, setEmployees] = useState<any[]>([]);
   const [allEmployeesLite, setAllEmployeesLite] = useState<any[]>([]);
   const [hierarchySearch, setHierarchySearch] = useState('');
-  const [candidates, setCandidates] = useState<any[]>([]);
 
   // Employee 360 Drawer State
   const [employeeDrawerVisible, setEmployeeDrawerVisible] = useState(false);
@@ -151,7 +164,6 @@ export default function SuperAdminEmployeesScreen() {
   const [drawerTab, setDrawerTab] = useState<'overview' | 'kyc' | 'biometric' | 'team' | 'attendance' | 'activity' | 'actions'>('overview');
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(false);
-  const [recordsView, setRecordsView] = useState<'recent' | 'processed'>('recent');
   const [employee360Data, setEmployee360Data] = useState<any>(null);
   const [loading360, setLoading360] = useState(false);
 
@@ -239,13 +251,6 @@ export default function SuperAdminEmployeesScreen() {
     });
   };
 
-  // Convert Candidate Modal State
-  const [convertModalVisible, setConvertModalVisible] = useState(false);
-  const [selectedCandidate, setSelectedCandidate] = useState<any>(null);
-  const [offeredDesignation, setOfferedDesignation] = useState('TC');
-  const [offeredSalary, setOfferedSalary] = useState('18000');
-  const [converting, setConverting] = useState(false);
-
   // Hierarchy Assignment Modal State
   const [hierarchyModalVisible, setHierarchyModalVisible] = useState(false);
   const [selectedHierarchyEmp, setSelectedHierarchyEmp] = useState<any>(null);
@@ -301,7 +306,6 @@ export default function SuperAdminEmployeesScreen() {
 
   // Bonus & Targets Modal State
   const [bonusModalVisible, setBonusModalVisible] = useState(false);
-  const [bankRuleModalVisible, setBankRuleModalVisible] = useState(false);
   const [bonusModalEmp, setBonusModalEmp] = useState<any>(null);
   const [bonusRulesList, setBonusRulesList] = useState<any[]>([]);
   const [loadingRules, setLoadingRules] = useState(false);
@@ -332,42 +336,43 @@ export default function SuperAdminEmployeesScreen() {
     }
   }, []);
 
+  const loadStats = useCallback(async () => {
+    const res = await fetchEmployeeStats().catch(() => null);
+    if (res?.data) setStats(res.data);
+  }, []);
+
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const [statsRes, empRes, candRes] = await Promise.all([
+      const [statsRes, empRes] = await Promise.all([
         fetchEmployeeStats().catch(() => null),
-        fetchEmployeesList({
-          search: searchQuery || undefined,
-          designation: selectedDesignation !== 'ALL' ? selectedDesignation : undefined,
-          action_required: actionRequiredFilter || undefined,
-          department: departmentFilter || undefined,
-          limit: 1000,
-        }).catch(() => ({ data: [] })),
-        fetchCandidatesList({
-          search: searchQuery || undefined,
-        }).catch(() => ({ data: [] })),
+        // Everyone at once, for the team tree and the pickers. The Employees tab loads its own pages.
+        fetchEmployeesList({ limit: 1000 }).catch(() => ({ data: [] })),
       ]);
 
       if (statsRes?.data) setStats(statsRes.data);
       if (empRes?.data) setEmployees(Array.isArray(empRes.data) ? empRes.data : []);
-      if (candRes?.data) setCandidates(Array.isArray(candRes.data) ? candRes.data : []);
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to load employees data');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [searchQuery, selectedDesignation, actionRequiredFilter, departmentFilter]);
+  }, []);
 
   useEffect(() => {
     loadData();
-    loadBonusRules();
   }, [loadData]);
 
   const onRefresh = () => {
     setRefreshing(true);
     loadData();
+  };
+
+  /** After any save: the team tree, the counts and the employee list all load again. */
+  const reloadAll = () => {
+    loadData();
+    setListVersion((v) => v + 1);
   };
 
   const fetchEmployee360 = async (empId: string) => {
@@ -466,6 +471,18 @@ export default function SuperAdminEmployeesScreen() {
     fetchEmployee360(emp.id);
   };
 
+  const handleLetter = async (id: string) => {
+    if (letterBusy) return;
+    setLetterBusy(true);
+    try {
+      await generateAppointmentLetter(id);
+    } catch (err: any) {
+      Alert.alert('Appointment letter', err?.response?.data?.message || err?.message || 'Could not generate the letter');
+    } finally {
+      setLetterBusy(false);
+    }
+  };
+
   const handleActivate = async (id: string, name: string) => {
     Alert.alert(
       'Activate Employee',
@@ -479,53 +496,9 @@ export default function SuperAdminEmployeesScreen() {
             try {
               await activateEmployee(id);
               Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_has_been_activated_su','Employee has been activated successfully'));
-              loadData();
+              reloadAll();
             } catch (err: any) {
               Alert.alert('Failed', err.message || 'Failed to activate employee');
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleConvertCandidate = async () => {
-    if (!selectedCandidate) return;
-    try {
-      setConverting(true);
-      await convertCandidateToEmployee(selectedCandidate.id, {
-        offered_designation: offeredDesignation,
-        offered_salary: Number(offeredSalary) || 20000,
-        offered_department: 'Sales & Distribution',
-        designation: offeredDesignation,
-        offeredSalary: Number(offeredSalary) || 20000,
-      });
-      setConvertModalVisible(false);
-      Alert.alert('Candidate Converted', `${selectedCandidate.full_name} is now converted to an Employee.`);
-      loadData();
-    } catch (err: any) {
-      Alert.alert('Conversion Failed', err.message || 'Could not convert candidate');
-    } finally {
-      setConverting(false);
-    }
-  };
-
-  const handleRejectCandidate = (id: string, name: string) => {
-    Alert.alert(
-      'Reject Candidate',
-      `Reject ${name}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await rejectCandidate(id, 'Qualifications did not match profile');
-              Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_candidate_rejected','Candidate rejected'));
-              loadData();
-            } catch (err: any) {
-              Alert.alert('Error', err.message || 'Failed to reject candidate');
             }
           },
         },
@@ -568,7 +541,7 @@ export default function SuperAdminEmployeesScreen() {
       });
       setHierarchyModalVisible(false);
       Alert.alert('Hierarchy Updated', `Reporting hierarchy for ${selectedHierarchyEmp.full_name} saved successfully.`);
-      loadData();
+      reloadAll();
     } catch (err: any) {
       Alert.alert('Update Failed', err.message || 'Could not update employee hierarchy');
     } finally {
@@ -592,7 +565,7 @@ export default function SuperAdminEmployeesScreen() {
               await unassignEmployeeHierarchy(selectedHierarchyEmp.id);
               setHierarchyModalVisible(false);
               Alert.alert('Hierarchy Unassigned', `${selectedHierarchyEmp.full_name} is now unassigned.`);
-              loadData();
+              reloadAll();
             } catch (err: any) {
               Alert.alert('Error', err.message || 'Failed to unassign hierarchy');
             } finally {
@@ -708,7 +681,7 @@ export default function SuperAdminEmployeesScreen() {
       Alert.alert('Success', res?.message || 'Employee created successfully');
       setCreateEmpModalVisible(false);
       resetCreateForm();
-      loadData();
+      reloadAll();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to create employee');
     } finally {
@@ -762,7 +735,7 @@ export default function SuperAdminEmployeesScreen() {
       await bulkAssignHierarchy(assignments);
       setBulkModalVisible(false);
       Alert.alert('Success', `Hierarchy assigned to ${assignments.length} employee(s)`);
-      loadData();
+      reloadAll();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to assign hierarchy');
     } finally {
@@ -812,7 +785,7 @@ export default function SuperAdminEmployeesScreen() {
       Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_information_updated','Employee information updated'));
       setEditingEmployee(false);
       fetchEmployee360(selectedEmployee.id);
-      loadData();
+      reloadAll();
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to update employee');
     }
@@ -846,7 +819,7 @@ export default function SuperAdminEmployeesScreen() {
         Alert.alert('Success', res.message || 'Department/Bank assignments updated successfully');
         setDeptModalVisible(false);
         fetchEmployee360(deptModalEmp.id);
-        loadData();
+        reloadAll();
       }
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed to update department assignments');
@@ -963,7 +936,7 @@ export default function SuperAdminEmployeesScreen() {
               const res = await deleteEmployee(employeeId);
               if (res?.success) {
                 Alert.alert(i18n.t('app_app_super_admin_employees.alert_success','Success'), i18n.t('app_app_super_admin_employees.alertmsg_employee_deleted_successfully','Employee deleted successfully'));
-                loadData();
+                reloadAll();
               }
             } catch (err: any) {
               Alert.alert('Error', err.message || 'Failed to delete employee');
@@ -998,60 +971,6 @@ export default function SuperAdminEmployeesScreen() {
     });
   };
 
-  // Filtered supervisor candidates by role
-  const displayedEmployees = useMemo(() => {
-    let list = employees;
-    if (recordsView === 'recent') {
-      list = [...list].sort((a, b) => {
-        const dateA = new Date(a.updated_at || a.created_at || 0).getTime();
-        const dateB = new Date(b.updated_at || b.created_at || 0).getTime();
-        if (dateA !== dateB) return dateB - dateA;
-        return (b.id || 0) - (a.id || 0);
-      });
-    } else {
-      list = list.filter((e) => {
-        const act = String(e.activation_status || '').toUpperCase();
-        const ver = String(e.overall_verification_status || e.kyc_status || '').toUpperCase();
-        return act === 'APPROVED' || ver === 'VERIFIED' || ver === 'APPROVED';
-      });
-    }
-    return list;
-  }, [employees, recordsView]);
-
-  const totalEmployees = displayedEmployees.length;
-  const effectiveEmpPageSize = empPageSize === 'ALL' ? Math.max(totalEmployees, 1) : empPageSize;
-  const empTotalPages = Math.max(1, Math.ceil(totalEmployees / effectiveEmpPageSize));
-  const empSafePage = Math.min(empPage, empTotalPages);
-  const pagedEmployees = empPageSize === 'ALL'
-    ? displayedEmployees
-    : displayedEmployees.slice((empSafePage - 1) * effectiveEmpPageSize, empSafePage * effectiveEmpPageSize);
-
-  const uniqueDepartments = useMemo(() => {
-    const set = new Set<string>();
-    employees.forEach((e) => {
-      if (e.department && String(e.department).trim()) {
-        set.add(String(e.department).trim());
-      }
-    });
-    return Array.from(set).sort();
-  }, [employees]);
-
-  const kycPendingCount = useMemo(() => employees.filter((e) => {
-    const act = String(e.activation_status || '').toUpperCase();
-    const ver = String(e.overall_verification_status || e.kyc_status || '').toUpperCase();
-    return act !== 'APPROVED' && ver !== 'VERIFIED' && ver !== 'APPROVED';
-  }).length, [employees]);
-
-  const faceMissingCount = useMemo(() => employees.filter((e) =>
-    !e.biometric_enrolled && !e.face_enrolled && e.face_verification_status !== 'VERIFIED'
-  ).length, [employees]);
-
-  const attendanceActiveCount = useMemo(() => employees.filter((e) => e.attendance_enabled !== false).length, [employees]);
-
-  const activeEmployeesCount = useMemo(() => employees.filter((e) =>
-    (e.employee_status || '').toLowerCase() === 'active' || (e.activation_status || '').toUpperCase() === 'APPROVED'
-  ).length, [employees]);
-
   const hierarchyPool = useMemo(
     () => (allEmployeesLite.length > 0 ? allEmployeesLite : employees),
     [allEmployeesLite, employees]
@@ -1082,8 +1001,6 @@ export default function SuperAdminEmployeesScreen() {
     return role === 'TC' || role.includes('TELECALLER') || role.includes('STAFF');
   }), [hierarchyPool]);
 
-  const designations = ['ALL', 'Branch Head', 'Senior Manager', 'Manager', 'Team Leader', 'TC'];
-
   const getHierarchyBadge = (emp: any) => {
     const levelKey = (emp.hierarchy_level || '').toUpperCase();
     const desgUpper = (emp.designation || '').toUpperCase();
@@ -1112,7 +1029,7 @@ export default function SuperAdminEmployeesScreen() {
     if (loading360) {
       return (
         <View style={styles.drawerCentered}>
-          <ActivityIndicator size="large" color={TEAL} />
+          <PageLoader color={TEAL} />
           <Text style={styles.drawerLoadingText}>{i18n.t('employees.loading_employee_details','Loading employee details...')} </Text>
         </View>
       );
@@ -1467,7 +1384,7 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
                 </View>
                 <View style={styles.activityItem}>
-                  <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
+                  <View style={[styles.activityIcon, { backgroundColor: '#E0F2FE' }]}>
                     <Icon name="file-text" size={12} color={colors.primary} />
                   </View>
                   <View style={styles.activityContent}>
@@ -1480,7 +1397,7 @@ export default function SuperAdminEmployeesScreen() {
                   </View>
                 </View>
                 <View style={styles.activityItem}>
-                  <View style={[styles.activityIcon, { backgroundColor: '#E8F5F0' }]}>
+                  <View style={[styles.activityIcon, { backgroundColor: '#E0F2FE' }]}>
                     <Icon name="user" size={12} color={colors.primary} />
                   </View>
                   <View style={styles.activityContent}>
@@ -2054,7 +1971,7 @@ export default function SuperAdminEmployeesScreen() {
                     PRESENT: { bg: colors.successSoft, color: colors.primary, label: '✓ PRESENT' },
                     LATE: { bg: colors.warningSoft, color: '#92400E', label: '⚠️ LATE' },
                     HALF_DAY: { bg: '#FFEDD5', color: '#C2410C', label: '🌗 HALF DAY' },
-                    LEAVE: { bg: '#E8F5F0', color: '#6B21A8', label: '🏖 LEAVE' },
+                    LEAVE: { bg: '#E0F2FE', color: '#6B21A8', label: '🏖 LEAVE' },
                     ABSENT: { bg: colors.errorSoft, color: '#991B1B', label: '✕ ABSENT' },
                   };
                   const st = statusColors[rec.attendance_status] || { bg: '#F3F4F6', color: '#374151', label: rec.attendance_status || 'NOT MARKED' };
@@ -2112,7 +2029,7 @@ export default function SuperAdminEmployeesScreen() {
           <ScrollView style={styles.drawerScroll}>
             <Text style={styles.drawerSectionTitle}>{i18n.t('employees.recent_activity','Recent Activity')} </Text>
             {loadingActivity ? (
-              <ActivityIndicator size="large" color={TEAL} style={{ marginTop: 20 }} />
+              <PageLoader color={TEAL} style={{ marginTop: 20 }} />
             ) : activityLogs.length === 0 ? (
               <Text style={styles.emptyDesc}>{i18n.t('employees.no_activity_found','No activity found for this employee.')} </Text>
             ) : (
@@ -2181,10 +2098,10 @@ export default function SuperAdminEmployeesScreen() {
 
               {/* 360 View */}
               <TouchableOpacity 
-                style={[styles.actionCard, { backgroundColor: '#1D4ED808', borderColor: '#1D4ED830' }]}
+                style={[styles.actionCard, { backgroundColor: '#0284C708', borderColor: '#0284C730' }]}
                 onPress={() => setDrawerTab('overview')}
               >
-                <View style={[styles.actionCardIcon, { backgroundColor: '#1D4ED820' }]}>
+                <View style={[styles.actionCardIcon, { backgroundColor: '#0284C720' }]}>
                   <Icon name="eye" size={20} color={colors.primary} />
                 </View>
                 <View style={styles.actionCardContent}>
@@ -2278,16 +2195,7 @@ export default function SuperAdminEmployeesScreen() {
                 <TouchableOpacity
                   style={[styles.actionRowBtn, letterBusy && { opacity: 0.6 }]}
                   disabled={letterBusy}
-                  onPress={async () => {
-                    setLetterBusy(true);
-                    try {
-                      await generateAppointmentLetter(emp.id);
-                    } catch (err: any) {
-                      Alert.alert('Appointment letter', err?.response?.data?.message || err?.message || 'Could not generate the letter');
-                    } finally {
-                      setLetterBusy(false);
-                    }
-                  }}
+                  onPress={() => handleLetter(emp.id)}
                 >
                   {letterBusy ? <ActivityIndicator size="small" color={TEAL} /> : <Icon name="document" size={20} color={TEAL} />}
                   <View style={styles.actionRowContent}>
@@ -2336,427 +2244,58 @@ export default function SuperAdminEmployeesScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Employee Management Center</Text>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Employees"
+        right={(
+          <>
+            <KitButton title="Face setup" icon="camera" onPress={() => setOfficeBiometricOpen(true)} outline />
+            <KitButton title="Add" icon="plus" onPress={() => setCreateEmpModalVisible(true)} />
+          </>
+        )}
+      />
 
-      {/* Main Scrollable Content */}
+      <ScrollView ref={tabBar} horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar} contentContainerStyle={{ paddingHorizontal: 4 }}>
+        {tabs.map(({ id, label }) => {
+          const active = activeTab === id;
+          return (
+            <TouchableOpacity key={id} onLayout={(e) => { tabX.current[id] = e.nativeEvent.layout.x; }} onPress={() => setActiveTab(id)} accessibilityRole="tab" accessibilityState={{ selected: active }} style={[styles.tabItem, active && { borderBottomColor: colors.primary }]}>
+              <Text style={{ fontSize: 14, fontWeight: active ? '800' : '600', color: active ? colors.primary : colors.textMid }}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {activeTab === 'employees' ? (
+        <EmployeeListTab
+          stats={stats}
+          version={listVersion}
+          onRefresh={loadStats}
+          actions={{ open: openEmployeeDrawer, hierarchy: openHierarchyModal, banks: openDeptModal, bonus: openBonusModal, activate: handleActivate, remove: handleDeleteEmployee, letter: canExport ? handleLetter : undefined }}
+        />
+      ) : activeTab === 'bonus' ? <IncentivePlansTab />
+        : activeTab === 'attendance' ? <AttendancePanel />
+        : activeTab === 'referrals' ? <EmployeeReferralsScreen embedded />
+        : activeTab === 'payslips' ? <PayslipRequestsTab />
+        : (
+      <>
+      <SubTabs tabs={[{ key: 'today', label: 'Team overview' }, { key: 'lines', label: 'Reporting lines' }]} active={teamView} onChange={setTeamView} />
+      {teamView === 'today' ? <TeamOverview /> : (
       <ScrollView
         style={styles.contentList}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
         contentContainerStyle={{ paddingBottom: 48 }}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Top Action Buttons (Biometric & Office Desk + Add New Employee) */}
-        <View style={styles.topActionRow}>
-          <TouchableOpacity
-            style={styles.topActionSecondary}
-            onPress={() => setOfficeBiometricOpen(true)}
-          >
-            <Icon name="shield" size={15} color={colors.primary} />
-            <Text style={styles.topActionSecondaryText} numberOfLines={1}>Biometric & Office Desk</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.topActionPrimary}
-            onPress={() => setCreateEmpModalVisible(true)}
-          >
-            <Icon name="plus" size={15} color="#FFFFFF" />
-            <Text style={styles.topActionPrimaryText} numberOfLines={1}>Add New Employee</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 5 Operational Summary KPI Cards (Website Parity, Super Admin Theme) */}
-        <View style={styles.kpiGrid}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Total Employees</Text>
-            <Text style={[styles.kpiNumber, { color: colors.primary }]}>{stats?.total_employees || employees.length}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>KYC Pending</Text>
-            <Text style={[styles.kpiNumber, { color: '#D97706' }]}>{kycPendingCount}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Face Missing</Text>
-            <Text style={[styles.kpiNumber, { color: '#DC2626' }]}>{faceMissingCount}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Attendance Active</Text>
-            <Text style={[styles.kpiNumber, { color: colors.primary }]}>{attendanceActiveCount}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Active Employees</Text>
-            <Text style={[styles.kpiNumber, { color: '#6366F1' }]}>{activeEmployeesCount}</Text>
-          </View>
-        </View>
-
-        {/* Single Unified Workspace Navigation Tabs */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabScroll}
-        >
-          {([
-            { id: 'employees', label: 'Employees', icon: 'users', badge: employees.length },
-            { id: 'hierarchy', label: 'Hierarchy Tree', icon: 'git-branch', badge: null },
-            { id: 'bonus', label: 'Bonus & Targets', icon: 'award', badge: bonusRulesList.length || null },
-            { id: 'candidates', label: 'Candidates', icon: 'file-text', badge: candidates.length },
-          ] as const).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                style={[
-                  styles.tabButton,
-                  {
-                    backgroundColor: active ? TEAL : colors.card,
-                    borderColor: active ? TEAL : colors.border,
-                  },
-                ]}
-                onPress={() => setActiveTab(tab.id)}
-                activeOpacity={0.75}
-              >
-                <Icon name={tab.icon as any} size={14} color={active ? '#FFFFFF' : colors.textMid} />
-                <Text
-                  style={[
-                    styles.tabButtonText,
-                    { color: active ? '#FFFFFF' : colors.text },
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-                {tab.badge !== null && (
-                  <View style={[styles.tabBadge, { backgroundColor: active ? 'rgba(255,255,255,0.22)' : colors.bgTertiary }]}>
-                    <Text style={[styles.tabBadgeText, { color: active ? '#FFFFFF' : colors.text }]}>{tab.badge}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* Search Input (For Employees & Candidates) */}
-        {(activeTab === 'employees' || activeTab === 'candidates') && (
-          <View style={styles.searchBox}>
-            <Icon name="search" size={18} color={colors.textLight} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder={i18n.t('employees.search_by_name_id_mobile_or_designation','Search by Employee ID, Name, Mobile, or Designation...')}
-              placeholderTextColor={colors.textLight}
-              value={searchQuery}
-              onChangeText={(t) => {
-                setSearchQuery(t);
-                setEmpPage(1);
-              }}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => { setSearchQuery(''); setEmpPage(1); }}>
-                <Icon name="x" size={16} color={colors.textLight} />
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-
-        {/* Designation Filter Pills */}
-        {activeTab === 'employees' && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScrollWrapper} contentContainerStyle={styles.pillsContainer}>
-            {designations.map((desg) => (
-              <TouchableOpacity
-                key={desg}
-                style={[styles.pill, selectedDesignation === desg && styles.activePill]}
-                onPress={() => { setSelectedDesignation(desg); setEmpPage(1); }}
-              >
-                <Text style={[styles.pillText, selectedDesignation === desg && styles.activePillText]}>
-                  {desg}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
-
-        {/* Action Required Filter Pills */}
-        {activeTab === 'employees' && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScrollWrapper} contentContainerStyle={styles.pillsContainer}>
-            <TouchableOpacity
-              style={[styles.pill, actionRequiredFilter === '' && styles.activePill]}
-              onPress={() => { setActionRequiredFilter(''); setEmpPage(1); }}
-            >
-              <Text style={[styles.pillText, actionRequiredFilter === '' && styles.activePillText]}>{i18n.t('employees.all_status','All Status')} </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.pill, actionRequiredFilter === 'face_missing' && styles.activePill]}
-              onPress={() => { setActionRequiredFilter('face_missing'); setEmpPage(1); }}
-            >
-              <Text style={[styles.pillText, actionRequiredFilter === 'face_missing' && styles.activePillText]}>{i18n.t('employees.face_missing','Face Missing')} </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.pill, actionRequiredFilter === 'kyc_pending' && styles.activePill]}
-              onPress={() => { setActionRequiredFilter('kyc_pending'); setEmpPage(1); }}
-            >
-              <Text style={[styles.pillText, actionRequiredFilter === 'kyc_pending' && styles.activePillText]}>{i18n.t('employees.kyc_pending','KYC Pending')} </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.pill, actionRequiredFilter === 'docs_missing' && styles.activePill]}
-              onPress={() => { setActionRequiredFilter('docs_missing'); setEmpPage(1); }}
-            >
-              <Text style={[styles.pillText, actionRequiredFilter === 'docs_missing' && styles.activePillText]}>{i18n.t('employees.docs_missing','Docs Missing')} </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.pill, actionRequiredFilter === 'activation_pending' && styles.activePill]}
-              onPress={() => { setActionRequiredFilter('activation_pending'); setEmpPage(1); }}
-            >
-              <Text style={[styles.pillText, actionRequiredFilter === 'activation_pending' && styles.activePillText]}>{i18n.t('employees.activation_pending','Activation Pending')} </Text>
-            </TouchableOpacity>
-          </ScrollView>
-        )}
-
-        {/* Department Filter Pills */}
-        {activeTab === 'employees' && uniqueDepartments.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScrollWrapper} contentContainerStyle={styles.pillsContainer}>
-            <TouchableOpacity
-              style={[styles.pill, departmentFilter === '' && styles.activePill]}
-              onPress={() => { setDepartmentFilter(''); setEmpPage(1); }}
-            >
-              <Text style={[styles.pillText, departmentFilter === '' && styles.activePillText]}>All Departments</Text>
-            </TouchableOpacity>
-            {uniqueDepartments.map((dept) => (
-              <TouchableOpacity
-                key={dept}
-                style={[styles.pill, departmentFilter === dept && styles.activePill]}
-                onPress={() => { setDepartmentFilter(dept); setEmpPage(1); }}
-              >
-                <Text style={[styles.pillText, departmentFilter === dept && styles.activePillText]}>{dept}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
-
         {/* Main Content */}
         {loading ? (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color={TEAL} />
+            <PageLoader color={TEAL} />
             <Text style={styles.loadingText}>{i18n.t('employees.fetching_staff_records_hierarchy','Fetching staff records & hierarchy...')} </Text>
           </View>
         ) : (
           <View>
-          {activeTab === 'employees' && (
-            <View style={styles.recordsToggle}>
-              <TouchableOpacity
-                style={[styles.recordsToggleBtn, recordsView === 'recent' && styles.recordsToggleBtnActive]}
-                onPress={() => setRecordsView('recent')}
-              >
-                <Text style={[styles.recordsToggleText, recordsView === 'recent' && styles.recordsToggleTextActive]}>{i18n.t('employees.recent','Recent')} </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.recordsToggleBtn, recordsView === 'processed' && styles.recordsToggleBtnActive]}
-                onPress={() => setRecordsView('processed')}
-              >
-                <Text style={[styles.recordsToggleText, recordsView === 'processed' && styles.recordsToggleTextActive]}>{i18n.t('employees.processed','Processed')} </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {activeTab === 'employees' && (
-            displayedEmployees.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Icon name="users" size={48} color={colors.textLight} />
-                <Text style={styles.emptyTitle}>{i18n.t('employees.no_employees_found','No Employees Found')} </Text>
-                <Text style={styles.emptyDesc}>{i18n.t('employees.try_adjusting_your_search_query_or_filter','Try adjusting your search query or filter.')} </Text>
-              </View>
-            ) : (
-              pagedEmployees.map((emp) => {
-                const isActive = (emp.employee_status || '').toLowerCase() === 'active' || (emp.activation_status || '').toLowerCase() === 'approved';
-                const hBadge = getHierarchyBadge(emp);
-                const supervisorLabel = getSupervisorLabel(emp);
-
-                return (
-                  <Card key={emp.id} style={styles.recordCard}>
-                    <TouchableOpacity onPress={() => openEmployeeDrawer(emp)}>
-                      <View style={styles.cardHeader}>
-                        <View style={[styles.avatarCircle, { backgroundColor: hBadge.bg }]}>
-                          <Text style={[styles.avatarText, { color: hBadge.color }]}>
-                            {(emp.full_name || 'U').charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-                        <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                          <Text style={styles.recordName}>{emp.full_name}</Text>
-                          <Text style={styles.recordSub}>
-                            {emp.employee_id || emp.id.slice(0, 8)} • {emp.designation || 'Staff'}
-                          </Text>
-                        </View>
-                        <View
-                          style={[
-                            styles.statusBadge,
-                            {
-                              backgroundColor: isActive ? '#DCFCE7' : colors.warningSoft,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.statusBadgeText,
-                              {
-                                color: isActive ? '#15803D' : '#B45309',
-                              },
-                            ]}
-                          >
-                            {isActive ? 'ACTIVE' : (emp.activation_status || emp.employee_status || 'PENDING').toUpperCase()}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* Hierarchy Level Banner */}
-                      <View style={styles.hierarchyBadgeRow}>
-                        <View style={[styles.hierarchyTag, { backgroundColor: hBadge.bg, borderColor: hBadge.color }]}>
-                          <Icon name="shield" size={12} color={hBadge.color} />
-                          <Text style={[styles.hierarchyTagText, { color: hBadge.color }]}>{hBadge.label}</Text>
-                        </View>
-                        <Text style={styles.supervisorText} numberOfLines={1}>
-                          {supervisorLabel}
-                        </Text>
-                      </View>
-
-                      {/* Verification & Attendance Status Chips (Website Parity) */}
-                      <View style={styles.empStatusChipsRow}>
-                        {(() => {
-                          const kycVer = String(emp.overall_verification_status || emp.kyc_status || 'PENDING').toUpperCase();
-                          const kycOk = kycVer === 'VERIFIED' || kycVer === 'APPROVED';
-                          const faceOk = Boolean(emp.biometric_enrolled || emp.face_enrolled || emp.face_verification_status === 'VERIFIED');
-                          const attOk = emp.attendance_enabled !== false;
-                          return (
-                            <>
-                              <View style={[styles.miniChip, { backgroundColor: kycOk ? '#10B98115' : '#F59E0B15' }]}>
-                                <Text style={[styles.miniChipText, { color: kycOk ? colors.primary : '#D97706' }]}>
-                                  KYC: {kycOk ? 'Verified' : 'Pending'}
-                                </Text>
-                              </View>
-                              <View style={[styles.miniChip, { backgroundColor: faceOk ? '#10B98115' : '#EF444415' }]}>
-                                <Text style={[styles.miniChipText, { color: faceOk ? colors.primary : '#DC2626' }]}>
-                                  Face: {faceOk ? 'Enrolled' : 'Missing'}
-                                </Text>
-                              </View>
-                              <View style={[styles.miniChip, { backgroundColor: attOk ? '#1D4ED815' : '#64748B15' }]}>
-                                <Text style={[styles.miniChipText, { color: attOk ? colors.primary : colors.textLight }]}>
-                                  Attendance: {attOk ? 'Active' : 'Off'}
-                                </Text>
-                              </View>
-                            </>
-                          );
-                        })()}
-                      </View>
-
-                      <View style={styles.infoRow}>
-                        <View style={styles.infoCol}>
-                          <Text style={styles.infoLabel}>{i18n.t('employees.phone','Phone')} </Text>
-                          <Text style={styles.infoValue}>{emp.mobile_number || 'N/A'}</Text>
-                        </View>
-                        <View style={styles.infoCol}>
-                          <Text style={styles.infoLabel}>{i18n.t('employees.department','Department')} </Text>
-                          <Text style={styles.infoValue}>{emp.department || 'Sales & Support'}</Text>
-                        </View>
-                        <View style={styles.infoCol}>
-                          <Text style={styles.infoLabel}>{i18n.t('employees.salary','Salary')} </Text>
-                          <Text style={styles.infoValue}>₹{(emp.offered_salary || 0).toLocaleString('en-IN')}</Text>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-
-                    {/* Action Buttons */}
-                    <View style={[styles.actionButtonsRow, { flexWrap: 'wrap' }]}>
-                      <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#1D4ED815', borderColor: colors.primary }]}
-                        onPress={() => openEmployeeDrawer(emp)}
-                      >
-                        <Icon name="eye" size={13} color={colors.primary} />
-                        <Text style={[styles.smallBtnText, { color: colors.primary, fontWeight: '700' }]}>
-                          View 360°
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#1D4ED815', borderColor: colors.primary }]}
-                        onPress={() => openHierarchyModal(emp)}
-                      >
-                        <Icon name="git-branch" size={13} color={colors.primary} />
-                        <Text style={[styles.smallBtnText, { color: colors.primary, fontWeight: '700' }]}>
-                          Hierarchy
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#1D4ED815', borderColor: colors.primary }]}
-                        onPress={() => openDeptModal(emp)}
-                      >
-                        <Icon name="briefcase" size={13} color={colors.primary} />
-                        <Text style={[styles.smallBtnText, { color: colors.primary, fontWeight: '700' }]}>
-                          Dept & Banks
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#D9770615', borderColor: '#D97706' }]}
-                        onPress={() => openBonusModal(emp)}
-                      >
-                        <Icon name="award" size={13} color="#D97706" />
-                        <Text style={[styles.smallBtnText, { color: '#D97706', fontWeight: '700' }]}>
-                          Bonus
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.smallBtn, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}
-                        onPress={() => handleDeleteEmployee(emp.id, emp.full_name)}
-                      >
-                        <Icon name="trash-2" size={13} color="#EF4444" />
-                        <Text style={[styles.smallBtnText, { color: '#EF4444', fontWeight: '700' }]}>
-                          Delete
-                        </Text>
-                      </TouchableOpacity>
-
-                      {!isActive && (
-                        <TouchableOpacity
-                          style={[styles.smallBtn, { backgroundColor: colors.success, borderColor: colors.success }]}
-                          onPress={() => handleActivate(emp.id, emp.full_name)}
-                        >
-                          <Icon name="check" size={13} color="#fff" />
-                          <Text style={[styles.smallBtnText, { color: '#fff', fontWeight: '700' }]}>
-                            Activate
-                          </Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </Card>
-                );
-              })
-            )
-          )}
-
           {/* HIERARCHY TREE VIEW */}
-          {activeTab === 'employees' && totalEmployees > 0 && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingVertical: 12, flexWrap: 'wrap', gap: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textLight }}>Show:</Text>
-                {([10, 15, 25, 50, 'ALL'] as const).map(n => (
-                  <TouchableOpacity key={String(n)} onPress={() => { setEmpPageSize(n); setEmpPage(1); }} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: empPageSize === n ? colors.primary : (isDark ? '#1E293B' : '#E2E8F0') }}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: empPageSize === n ? '#fff' : colors.text }}>{n === 'ALL' ? 'All' : n}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>Page {empSafePage} of {empTotalPages} • {totalEmployees} employees</Text>
-              {empPageSize !== 'ALL' && empTotalPages > 1 && (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity disabled={empSafePage <= 1} onPress={() => setEmpPage(p => Math.max(1, p - 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage <= 1 ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}>
-                    <Text style={{ color: empSafePage <= 1 ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Previous</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity disabled={empSafePage >= empTotalPages} onPress={() => setEmpPage(p => Math.min(empTotalPages, p + 1))} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: empSafePage >= empTotalPages ? (isDark ? '#1E293B' : '#E2E8F0') : colors.primary }}>
-                    <Text style={{ color: empSafePage >= empTotalPages ? colors.textLight : '#fff', fontWeight: '700', fontSize: 12 }}>Next</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          )}
-
-          {activeTab === 'hierarchy' && (() => {
+          {(() => {
             const activeRoleList =
               selectedTreeRole === 'BRANCH_HEAD' ? branchHeads :
               selectedTreeRole === 'SENIOR_MANAGER' ? seniorManagers :
@@ -2787,10 +2326,6 @@ export default function SuperAdminEmployeesScreen() {
             return (
             <View style={styles.treeWrapper}>
               <View style={styles.treeOverviewCard}>
-                <Text style={styles.treeOverviewTitle}>{i18n.t('employees.5_level_organizational_structure','Team Hierarchy Tree')} </Text>
-                <Text style={styles.treeOverviewSub}>
-                  Branch Head ➔ Senior Manager ➔ Manager ➔ Team Leader ➔ TC
-                </Text>
                 <View style={styles.treeActionRow}>
                   <TouchableOpacity style={styles.treeActionBtn} onPress={openBulkModal}>
                     <Icon name="users" size={14} color={TEAL} />
@@ -2808,7 +2343,7 @@ export default function SuperAdminEmployeesScreen() {
               {/* Step 1: Select Role Level (Website Parity) */}
               <View style={styles.treeOverviewCard}>
                 <Text style={[styles.infoLabel, { marginBottom: 8, textTransform: 'uppercase' }]}>
-                  Step 1: Select Hierarchy Role Level
+                  Choose a level
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                   {([
@@ -2831,7 +2366,7 @@ export default function SuperAdminEmployeesScreen() {
                 </View>
 
                 <Text style={[styles.infoLabel, { marginBottom: 8, textTransform: 'uppercase' }]}>
-                  Step 2: Select Person
+                  Choose a person
                 </Text>
                 {activeRoleList.length === 0 ? (
                   <Text style={styles.treeEmptyMember}>No employees found at this level.</Text>
@@ -2857,7 +2392,7 @@ export default function SuperAdminEmployeesScreen() {
                 {/* Visual Reporting Tree for Selected Person */}
                 {currentPerson && (
                   <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
-                    <View style={[styles.treeMemberItem, { backgroundColor: '#1D4ED812', borderRadius: 8, paddingHorizontal: 10, borderBottomWidth: 0 }]}>
+                    <View style={[styles.treeMemberItem, { backgroundColor: '#0284C712', borderRadius: 8, paddingHorizontal: 10, borderBottomWidth: 0 }]}>
                       <View style={styles.treeMemberInfo}>
                         <Text style={[styles.treeMemberName, { color: colors.primary, fontSize: 13 }]}>{currentPerson.full_name}</Text>
                         <Text style={styles.treeMemberSub}>
@@ -2870,7 +2405,7 @@ export default function SuperAdminEmployeesScreen() {
                     </View>
 
                     {subSrMgrs.length > 0 && (
-                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#1D4ED840', paddingLeft: 10 }}>
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#0284C740', paddingLeft: 10 }}>
                         <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Senior Managers ({subSrMgrs.length})</Text>
                         {subSrMgrs.map((m) => (
                           <View key={m.id} style={styles.treeMemberItem}>
@@ -2921,7 +2456,7 @@ export default function SuperAdminEmployeesScreen() {
                     )}
 
                     {subTCs.length > 0 && (
-                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#1D4ED840', paddingLeft: 10 }}>
+                      <View style={{ marginLeft: 14, marginTop: 8, borderLeftWidth: 2, borderLeftColor: '#0284C740', paddingLeft: 10 }}>
                         <Text style={[styles.infoLabel, { marginBottom: 4 }]}>Telecallers / TCs ({subTCs.length})</Text>
                         {subTCs.map((m) => (
                           <View key={m.id} style={styles.treeMemberItem}>
@@ -3009,273 +2544,12 @@ export default function SuperAdminEmployeesScreen() {
             );
           })()}
 
-          {/* CANDIDATES TAB */}
-          {activeTab === 'candidates' && (
-            candidates.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Icon name="file-text" size={48} color={colors.textLight} />
-                <Text style={styles.emptyTitle}>{i18n.t('employees.no_candidates_found','No Candidates Found')} </Text>
-                <Text style={styles.emptyDesc}>{i18n.t('employees.candidates_who_applied_via_the_career_portal_wil','Candidates who applied via the career portal will appear here.')} </Text>
-              </View>
-            ) : (
-              candidates.map((cand) => (
-                <Card key={cand.id} style={styles.recordCard}>
-                  <View style={styles.cardHeader}>
-                    <View style={[styles.avatarCircle, { backgroundColor: '#E8F5F0' }]}>
-                      <Text style={[styles.avatarText, { color: colors.primary }]}>
-                        {(cand.full_name || 'C').charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                      <Text style={styles.recordName}>{cand.full_name}</Text>
-                      <Text style={styles.recordSub}>
-                        {cand.reference_code || cand.mobile_number} • {cand.target_role || 'Applicant'}
-                      </Text>
-                    </View>
-                    <View style={[styles.statusBadge, { backgroundColor: '#E8F5F0' }]}>
-                      <Text style={[styles.statusBadgeText, { color: colors.primary }]}>
-                        {(cand.status || 'APPLIED').toUpperCase()}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.infoRow}>
-                    <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>{i18n.t('employees.mobile','Mobile')} </Text>
-                      <Text style={styles.infoValue}>{cand.mobile_number || 'N/A'}</Text>
-                    </View>
-                    <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>{i18n.t('employees.exp_salary','Exp. Salary')} </Text>
-                      <Text style={styles.infoValue}>₹{(cand.expected_salary || 0).toLocaleString('en-IN')}</Text>
-                    </View>
-                    <View style={styles.infoCol}>
-                      <Text style={styles.infoLabel}>{i18n.t('employees.city','City')} </Text>
-                      <Text style={styles.infoValue}>{cand.city || cand.current_city || 'N/A'}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.actionButtonsRow}>
-                    <TouchableOpacity
-                      style={[styles.smallBtn, { backgroundColor: '#EF444415', borderColor: '#EF4444' }]}
-                      onPress={() => handleRejectCandidate(cand.id, cand.full_name)}
-                    >
-                      <Icon name="x" size={14} color="#EF4444" />
-                      <Text style={[styles.smallBtnText, { color: '#EF4444' }]}>{i18n.t('employees.reject','Reject')} </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[styles.smallBtn, { backgroundColor: colors.success, borderColor: colors.success, flex: 1 }]}
-                      onPress={() => {
-                        setSelectedCandidate(cand);
-                        setOfferedDesignation(cand.target_role || 'TC');
-                        setOfferedSalary(String(cand.expected_salary || 18000));
-                        setConvertModalVisible(true);
-                      }}
-                    >
-                      <Icon name="check" size={14} color="#fff" />
-                      <Text style={[styles.smallBtnText, { color: '#fff', fontWeight: '700' }]}>
-                        Convert to Employee
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </Card>
-              ))
-            )
-          )}
-
-          {/* BONUS & TARGETS TAB (Website Parity) */}
-          {activeTab === 'bonus' && (() => {
-            const safeBonusRules = Array.isArray(bonusRulesList) ? bonusRulesList : [];
-            const availableMonthsSet = new Set(
-              safeBonusRules.flatMap((r: any) => [
-                r?.start_date ? r.start_date.substring(0, 7) : null,
-                r?.end_date ? r.end_date.substring(0, 7) : null,
-              ]).filter(Boolean)
-            );
-            availableMonthsSet.add(new Date().toISOString().substring(0, 7));
-            const availableMonthsList = Array.from(availableMonthsSet).sort().reverse() as string[];
-
-            const displayRules = safeBonusRules.filter((rule: any) => {
-              if (!rule) return false;
-              if (selectedBonusMonth !== 'ALL') {
-                const sM = rule.start_date ? rule.start_date.substring(0, 7) : '';
-                const eM = rule.end_date ? rule.end_date.substring(0, 7) : '';
-                if (sM !== selectedBonusMonth && eM !== selectedBonusMonth) return false;
-              }
-              if (bonusSearchTerm.trim()) {
-                const q = bonusSearchTerm.toLowerCase().trim();
-                const nameMatch = (rule.employee_name || '').toLowerCase().includes(q);
-                const codeMatch = (rule.emp_code || '').toLowerCase().includes(q);
-                const bankMatch = (rule.bank_name || '').toLowerCase().includes(q);
-                const desigMatch = (rule.employee_designation || '').toLowerCase().includes(q);
-                if (!nameMatch && !codeMatch && !bankMatch && !desigMatch) return false;
-              }
-              return true;
-            });
-
-            const totalTargetsConfigured = displayRules.length;
-            const totalTargetCardsSum = displayRules.reduce((acc: number, r: any) => acc + parseInt(r?.target_count || 0, 10), 0);
-            const totalApprovedCardsSum = displayRules.reduce((acc: number, r: any) => acc + parseInt(r?.approved_count || 0, 10), 0);
-            const totalUnlockedBonusSum = displayRules.reduce((acc: number, r: any) => acc + (r?.target_achieved ? parseFloat(r?.earned_bonus || 0) : 0), 0);
-
-            return (
-              <View style={styles.bonusSection}>
-                <View style={styles.bonusHeaderRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.bonusTitle}>Employee Bonus & Department Target Manager</Text>
-                    <Text style={styles.bonusSub}>Assign monthly targets & card bonus rates across employees and departments</Text>
-                  </View>
-                  <View style={{ gap: 6 }}>
-                    <TouchableOpacity style={styles.bonusCreateBtn} onPress={() => openBonusModal()}>
-                      <Icon name="plus" size={14} color="#FFFFFF" />
-                      <Text style={styles.bonusCreateBtnText}>Create Target</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.bonusCreateBtn, { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border }]}
-                      onPress={() => setBankRuleModalVisible(true)}
-                    >
-                      <Icon name="business" size={14} color={colors.primary} />
-                      <Text style={[styles.bonusCreateBtnText, { color: colors.text }]}>Bank-wise Rules</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Bonus Search Input */}
-                <View style={[styles.searchBox, { marginHorizontal: 0, marginTop: 10 }]}>
-                  <Icon name="search" size={16} color={colors.textLight} />
-                  <TextInput
-                    style={styles.searchInput}
-                    placeholder="Search Employee, Code, Bank or Role..."
-                    placeholderTextColor={colors.textLight}
-                    value={bonusSearchTerm}
-                    onChangeText={setBonusSearchTerm}
-                  />
-                  {bonusSearchTerm.length > 0 && (
-                    <TouchableOpacity onPress={() => setBonusSearchTerm('')}>
-                      <Icon name="x" size={15} color={colors.textLight} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Month Filter Pills */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bonusMonthsScroll}>
-                  <TouchableOpacity
-                    style={[styles.pill, selectedBonusMonth === 'ALL' && styles.activePill]}
-                    onPress={() => setSelectedBonusMonth('ALL')}
-                  >
-                    <Text style={[styles.pillText, selectedBonusMonth === 'ALL' && styles.activePillText]}>All Target Months</Text>
-                  </TouchableOpacity>
-                  {availableMonthsList.map((mIso) => (
-                    <TouchableOpacity
-                      key={mIso}
-                      style={[styles.pill, selectedBonusMonth === mIso && styles.activePill]}
-                      onPress={() => setSelectedBonusMonth(mIso)}
-                    >
-                      <Text style={[styles.pillText, selectedBonusMonth === mIso && styles.activePillText]}>{mIso}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-
-                {/* Summary Badges */}
-                <View style={styles.bonusSummaryRow}>
-                  <View style={styles.bonusSummaryBadge}>
-                    <Text style={styles.bonusSummaryLabel}>Configured Targets</Text>
-                    <Text style={[styles.bonusSummaryValue, { color: colors.primary }]}>{totalTargetsConfigured}</Text>
-                  </View>
-                  <View style={styles.bonusSummaryBadge}>
-                    <Text style={styles.bonusSummaryLabel}>Cards Approved</Text>
-                    <Text style={[styles.bonusSummaryValue, { color: colors.primary }]}>{totalApprovedCardsSum} / {totalTargetCardsSum}</Text>
-                  </View>
-                  <View style={styles.bonusSummaryBadge}>
-                    <Text style={styles.bonusSummaryLabel}>Unlocked Bonus</Text>
-                    <Text style={[styles.bonusSummaryValue, { color: colors.primary }]}>₹{totalUnlockedBonusSum.toLocaleString('en-IN')}</Text>
-                  </View>
-                </View>
-
-                {/* Rules Cards */}
-                {loadingRules ? (
-                  <View style={styles.centered}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                    <Text style={styles.loadingText}>Loading bonus rules...</Text>
-                  </View>
-                ) : displayRules.length === 0 ? (
-                  <View style={styles.emptyContainer}>
-                    <Icon name="award" size={44} color={colors.textLight} />
-                    <Text style={styles.emptyTitle}>No Bonus Targets Found</Text>
-                    <Text style={styles.emptyDesc}>Tap "Create Target" to set up a new target and period bonus.</Text>
-                  </View>
-                ) : (
-                  displayRules.map((rule: any) => {
-                    const progressPct = Math.min(Number(rule.progress_percentage || 0), 100);
-                    return (
-                      <Card key={rule.id} style={styles.recordCard}>
-                        <View style={styles.cardHeader}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.recordName}>{rule.employee_name || 'Employee'}</Text>
-                            <Text style={[styles.recordSub, { color: colors.primary, fontWeight: '700' }]}>
-                              ID: {rule.emp_code || 'N/A'} • {rule.employee_designation || 'TC'}
-                            </Text>
-                          </View>
-                          <View style={[styles.statusBadge, { backgroundColor: '#1D4ED815', marginRight: 8 }]}>
-                            <Text style={[styles.statusBadgeText, { color: colors.primary }]}>{rule.bank_name || 'Bank'}</Text>
-                          </View>
-                          <TouchableOpacity
-                            style={{ padding: 6, borderRadius: 8, backgroundColor: '#EF444415' }}
-                            onPress={() => handleDeleteBonusRule(rule.id)}
-                          >
-                            <Icon name="trash-2" size={14} color="#EF4444" />
-                          </TouchableOpacity>
-                        </View>
-
-                        <View style={styles.bonusProgressBox}>
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
-                              Progress: <Text style={{ color: colors.primary }}>{rule.approved_count || 0} / {rule.target_count || 0} Cards</Text>
-                            </Text>
-                            <View style={[styles.statusBadge, { backgroundColor: rule.target_achieved ? '#10B98118' : '#F59E0B18' }]}>
-                              <Text style={[styles.statusBadgeText, { color: rule.target_achieved ? colors.primary : '#D97706' }]}>
-                                {rule.target_achieved ? `Unlocked: ₹${Number(rule.earned_bonus || 0).toLocaleString('en-IN')}` : 'Bonus Locked'}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <View style={styles.progressTrack}>
-                            <View
-                              style={[
-                                styles.progressFill,
-                                {
-                                  width: `${progressPct}%` as any,
-                                  backgroundColor: rule.target_achieved ? colors.primary : '#F59E0B',
-                                },
-                              ]}
-                            />
-                          </View>
-
-                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-                            <Text style={{ fontSize: 11, fontWeight: '700', color: rule.target_achieved ? colors.primary : '#D97706' }}>
-                              {rule.target_achieved
-                                ? 'Target Achieved'
-                                : `Needs ${rule.remaining_count ?? Math.max(0, (rule.target_count || 0) - (rule.approved_count || 0))} more cards`}
-                            </Text>
-                            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMid }}>
-                              Rate: ₹{rule.bonus_per_card || 0} / Card
-                            </Text>
-                          </View>
-                        </View>
-
-                        <Text style={{ fontSize: 11, color: colors.textLight, marginTop: 8 }}>
-                          Period: {rule.start_date ? rule.start_date.substring(0, 10) : 'N/A'} to {rule.end_date ? rule.end_date.substring(0, 10) : 'N/A'}
-                        </Text>
-                      </Card>
-                    );
-                  })
-                )}
-              </View>
-            );
-          })()}
           </View>
         )}
       </ScrollView>
+      )}
+      </>
+      )}
 
       {/* Employee 360 Drawer Modal */}
       <Modal visible={employeeDrawerVisible} animationType="slide" transparent onRequestClose={() => setEmployeeDrawerVisible(false)}>
@@ -3740,56 +3014,6 @@ export default function SuperAdminEmployeesScreen() {
         </View>
       </Modal>
 
-      {/* Convert to Employee Modal */}
-      <Modal visible={convertModalVisible} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{i18n.t('employees.convert_candidate','Convert Candidate')} </Text>
-            <Text style={styles.modalSub}>
-              Convert {selectedCandidate?.full_name} to an active employee account.
-            </Text>
-
-            <Text style={styles.inputLabel}>{i18n.t('employees.offered_designation','Offered Designation')} </Text>
-            <TextInput
-              style={styles.modalInput}
-              value={offeredDesignation}
-              onChangeText={setOfferedDesignation}
-              placeholder={i18n.t('employees.e_g_tc_team_leader_manager','e.g. TC, Team Leader, Manager')}
-            />
-
-            <Text style={styles.inputLabel}>{i18n.t('employees.offered_salary_month','Offered Salary (₹/month)')} </Text>
-            <TextInput
-              style={styles.modalInput}
-              value={offeredSalary}
-              onChangeText={setOfferedSalary}
-              keyboardType="numeric"
-              placeholder="18000"
-            />
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setConvertModalVisible(false)}
-                disabled={converting}
-              >
-                <Text style={styles.modalCancelText}>{i18n.t('employees.cancel','Cancel')} </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalConfirmBtn}
-                onPress={handleConvertCandidate}
-                disabled={converting}
-              >
-                {converting ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>{i18n.t('employees.confirm_convert','Confirm & Convert')} </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
       {/* 1. Document Inspection Modal */}
       <Modal visible={!!viewingDocModal} transparent animationType="fade" onRequestClose={() => setViewingDocModal(null)}>
         <View style={styles.modalBackdrop}>
@@ -4012,9 +3236,6 @@ export default function SuperAdminEmployeesScreen() {
       </Modal>
 
       {/* 4. Manage Bonus & Targets Modal */}
-      {/* Bank-wise Incentive Management (website parity) */}
-      <BankIncentiveRulesModal visible={bankRuleModalVisible} onClose={() => setBankRuleModalVisible(false)} />
-
       <Modal visible={bonusModalVisible} transparent animationType="slide" onRequestClose={() => setBonusModalVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { maxHeight: '92%' }]}>
@@ -4262,7 +3483,7 @@ export default function SuperAdminEmployeesScreen() {
           if (selectedEmployee?.id) {
             fetchEmployee360(selectedEmployee.id);
           }
-          loadData();
+          reloadAll();
         }}
       />
 
@@ -4271,7 +3492,7 @@ export default function SuperAdminEmployeesScreen() {
         visible={officeBiometricOpen}
         onClose={() => setOfficeBiometricOpen(false)}
         employee={null}
-        onUpdated={loadData}
+        onUpdated={reloadAll}
       />
     </View>
   );
@@ -4279,106 +3500,17 @@ export default function SuperAdminEmployeesScreen() {
 
 const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   return StyleSheet.create({
+  tabBar: { flexGrow: 0, flexShrink: 0, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.border },
+  tabItem: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 12, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   container: {
     flex: 1,
     backgroundColor: C.bg,
-  },
-  tabScroll: {
-    paddingVertical: spacing.xs,
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
-  },
-  tabButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  tabButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  tabBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  tabBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  header: {
-    backgroundColor: C.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  backBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
   },
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
     color: C.textLight,
     letterSpacing: 1.5,
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: C.text,
-  },
-  topActionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: spacing.sm,
-  },
-  topActionSecondary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  topActionSecondaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: C.text,
-  },
-  topActionPrimary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: C.primary,
-  },
-  topActionPrimaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.sm,
   },
   kpiContainer: {
     flexDirection: 'row',
@@ -4387,26 +3519,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     backgroundColor: C.card,
     borderBottomWidth: 1,
     borderBottomColor: C.borderLight,
-  },
-  kpiCard: {
-    width: '48.5%',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: C.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  kpiNumber: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: C.text,
-    marginTop: 2,
-  },
-  kpiLabel: {
-    fontSize: 11,
-    color: C.textLight,
-    fontWeight: '600',
   },
   tabContainer: {
     flexDirection: 'row',
@@ -4438,33 +3550,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     color: TEAL,
     fontWeight: '700',
   },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.card,
-    marginTop: spacing.xs,
-    marginBottom: spacing.xs,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-    gap: spacing.sm,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    color: C.text,
-    padding: 0,
-  },
-  pillsScrollWrapper: {
-    maxHeight: 42,
-    marginBottom: 4,
-  },
-  pillsContainer: {
-    paddingVertical: 4,
-    gap: 6,
-  },
   pill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -4484,104 +3569,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   },
   activePillText: {
     color: '#FFFFFF',
-  },
-  empStatusChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 8,
-  },
-  miniChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  miniChipText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  bonusSection: {
-    gap: 10,
-  },
-  bonusHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: C.card,
-    padding: 14,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  bonusTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: C.text,
-  },
-  bonusSub: {
-    fontSize: 11,
-    color: C.textMid,
-    marginTop: 2,
-  },
-  bonusCreateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: C.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  bonusCreateBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  bonusMonthsScroll: {
-    gap: 6,
-    paddingVertical: 4,
-  },
-  bonusSummaryRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  bonusSummaryBadge: {
-    flex: 1,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 8,
-    padding: 10,
-  },
-  bonusSummaryLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: C.textLight,
-  },
-  bonusSummaryValue: {
-    fontSize: 14,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  bonusProgressBox: {
-    marginTop: 10,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: C.bgTertiary,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  progressTrack: {
-    width: '100%',
-    height: 8,
-    borderRadius: 6,
-    backgroundColor: C.border,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 6,
   },
   centered: {
     flex: 1,
@@ -4615,11 +3602,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     marginTop: 4,
     textAlign: 'center',
   },
-  recordCard: {
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderRadius: 8,
-  },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4635,16 +3617,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     fontSize: 15,
     fontWeight: '800',
   },
-  recordName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: C.text,
-  },
-  recordSub: {
-    fontSize: 11,
-    color: C.textMid,
-    marginTop: 1,
-  },
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -4653,31 +3625,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   statusBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-  },
-  hierarchyBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.xs + 2,
-    gap: 8,
-  },
-  hierarchyTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    gap: 4,
-  },
-  hierarchyTagText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  supervisorText: {
-    flex: 1,
-    fontSize: 11,
-    color: C.textMid,
-    fontWeight: '500',
   },
   infoRow: {
     flexDirection: 'row',
@@ -4700,24 +3647,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     color: C.text,
     marginTop: 2,
   },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-  },
-  smallBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 4,
-  },
-  smallBtnText: {
-    fontSize: 12,
-  },
   treeWrapper: {
     gap: spacing.sm,
   },
@@ -4728,16 +3657,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     marginBottom: spacing.xs,
     borderWidth: 1,
     borderColor: C.border,
-  },
-  treeOverviewTitle: {
-    color: C.text,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  treeOverviewSub: {
-    color: C.textLight,
-    fontSize: 11,
-    marginTop: 4,
   },
   treeLevelCard: {
     padding: spacing.sm,
@@ -4867,7 +3786,7 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   },
   supervisoNoticeBox: {
     flexDirection: 'row',
-    backgroundColor: '#E8F5F0',
+    backgroundColor: '#E0F2FE',
     borderRadius: 8,
     padding: spacing.sm,
     gap: 8,
@@ -5106,7 +4025,7 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   viewAllBtn: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    backgroundColor: '#E8F5F0',
+    backgroundColor: '#E0F2FE',
     borderRadius: 6,
   },
   viewAllText: {
@@ -5263,7 +4182,7 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     marginTop: spacing.sm,
     paddingVertical: 6,
     paddingHorizontal: 10,
-    backgroundColor: '#E8F5F0',
+    backgroundColor: '#E0F2FE',
     borderRadius: 6,
     alignSelf: 'flex-start',
   },
@@ -5322,30 +4241,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     fontWeight: '700',
     color: '#B91C1C',
   },
-  recordsToggle: {
-    flexDirection: 'row',
-    backgroundColor: dark?'#334155':'#F1F5F9',
-    borderRadius: 10,
-    padding: 3,
-    marginBottom: 12,
-  },
-  recordsToggleBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  recordsToggleBtnActive: {
-    backgroundColor: TEAL,
-  },
-  recordsToggleText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: dark?dark?'#64748B':'#94A3B8':'#64748B',
-  },
-  recordsToggleTextActive: {
-    color: '#FFFFFF',
-  },
   rejectSection: {
     marginTop: spacing.sm,
   },
@@ -5392,7 +4287,7 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   biometricCard: {
     alignItems: 'center',
     padding: spacing.xl,
-    backgroundColor: '#E8F5F0',
+    backgroundColor: '#E0F2FE',
     borderRadius: 8,
     borderWidth: 1,
     borderColor: TEAL_DARK,
@@ -5776,7 +4671,7 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
   infoBanner: {
     flexDirection: 'row',
     gap: 10,
-    backgroundColor: '#E8F5F0',
+    backgroundColor: '#E0F2FE',
     borderRadius: 8,
     padding: 12,
     borderWidth: 1,
@@ -6598,10 +5493,10 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
 });
 };
 
-// Light-theme fallback for module-level/sub components; main screen overrides with themed styles
-const styles = createThemedStyles(colors, false);;
-
-const EmployeePicker = ({ employees, value, onChange }: { employees: any[]; value: string; onChange: (id: string) => void }) => (
+const EmployeePicker = ({ employees, value, onChange }: { employees: any[]; value: string; onChange: (id: string) => void }) => {
+  const { colors, isDark } = useTheme();
+  const styles = createThemedStyles(colors, isDark);
+  return (
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.supervisorPills}>
     <TouchableOpacity
       style={[styles.supervisorPill, !value && styles.supervisorPillActive]}
@@ -6621,4 +5516,5 @@ const EmployeePicker = ({ employees, value, onChange }: { employees: any[]; valu
       </TouchableOpacity>
     ))}
   </ScrollView>
-);
+  );
+};

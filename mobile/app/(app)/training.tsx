@@ -68,7 +68,7 @@ export default function TrainingScreen() {
   const progressPercent = Math.round((completedCount / Math.max(modules.length, 1)) * 100);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safe}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}

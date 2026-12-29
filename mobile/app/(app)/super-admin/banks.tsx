@@ -9,13 +9,13 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
-  Modal,
   Alert,
   Image,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -31,6 +31,8 @@ import {
 import apiClient from '../../../services/api';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 
 export default function SuperAdminBanksScreen() {
@@ -327,24 +329,18 @@ export default function SuperAdminBanksScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* KPI Summary */}
-      <View style={styles.kpiGrid}>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>All Partners</Text>
-          <Text style={[styles.kpiValue, { color: colors.primary }]}>{banks.length}</Text>
-        </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Active</Text>
-          <Text style={[styles.kpiValue, { color: colors.primary }]}>{activeCount}</Text>
-        </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Credit Cards</Text>
-          <Text style={[styles.kpiValue, { color: colors.primary }]}>{creditCardCount}</Text>
-        </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Loans & NBFC</Text>
-          <Text style={[styles.kpiValue, { color: '#D97706' }]}>{loanPartnerCount}</Text>
-        </View>
+      <View style={{ marginBottom: 12 }}>
+        <KpiPanel
+          title="All partners"
+          main={banks.length}
+          selected={categoryFilter}
+          onSelect={(key) => { setCategoryFilter(key === 'ALL' ? 'all' : (key as typeof categoryFilter)); setPage(1); }}
+          items={[
+            { key: 'active', label: 'Active', count: activeCount, fixed: true },
+            { key: 'credit_card', label: 'Credit cards', count: creditCardCount },
+            { key: 'loans', label: 'Loans and NBFC', count: loanPartnerCount },
+          ]}
+        />
       </View>
 
       {/* Category Filter Tabs (Website Parity) */}
@@ -386,19 +382,12 @@ export default function SuperAdminBanksScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>{i18n.t('banks.bank_partners','Bank Management')} </Text>
-        </View>
-      </View>
+      <ScreenHeader title="Bank Management" />
 
       {/* Content */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <PageLoader color={colors.primary} />
           <Text style={styles.loadingText}>{i18n.t('banks.fetching_partner_banks','Fetching partner banks...')} </Text>
         </View>
       ) : (
@@ -631,28 +620,6 @@ const createThemedStyles = (C: ThemeColors) => {
     flex: 1,
     backgroundColor: C.bg,
   },
-  header: {
-    backgroundColor: C.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  backBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: C.text,
-  },
   topActionRow: {
     flexDirection: 'row',
     gap: 8,
@@ -689,31 +656,6 @@ const createThemedStyles = (C: ThemeColors) => {
     color: C.text,
     fontSize: 12,
     fontWeight: '700',
-  },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.xs,
-  },
-  kpiCard: {
-    width: '48.5%',
-    backgroundColor: C.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  kpiLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: C.textLight,
-  },
-  kpiValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: 2,
   },
   searchInputWrap: {
     flexDirection: 'row',
@@ -778,7 +720,7 @@ const createThemedStyles = (C: ThemeColors) => {
     width: 34,
     height: 34,
     borderRadius: 8,
-    backgroundColor: '#1D4ED815',
+    backgroundColor: '#0284C715',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -838,7 +780,7 @@ const createThemedStyles = (C: ThemeColors) => {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1D4ED815',
+    backgroundColor: '#0284C715',
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 8,
@@ -921,7 +863,7 @@ const createThemedStyles = (C: ThemeColors) => {
   },
   activeAdminItem: {
     borderColor: C.primary,
-    backgroundColor: '#1D4ED815',
+    backgroundColor: '#0284C715',
   },
   adminItemName: {
     fontSize: 13,
@@ -1029,7 +971,7 @@ const createThemedStyles = (C: ThemeColors) => {
   iconActionBtn: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#E8F5F0',
+    backgroundColor: '#E0F2FE',
   },
   modalLabel: {
     fontSize: 12,

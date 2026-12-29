@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   RefreshControl,
   TextInput,
-  Modal,
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
@@ -668,7 +668,7 @@ export default function CustomerDetailsScreen() {
       {/* Add Follow-Up Modal */}
       <Modal visible={showFollowUpModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <ScrollView style={[styles.modalContent, { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <Text style={styles.modalTitle}>{i18n.t('customer_details.schedule_follow_up','Schedule Follow-Up')} </Text>
             <Text style={styles.inputLabel}>{i18n.t('customer_details.date_yyyy_mm_dd','Date (YYYY-MM-DD):')} </Text>
             <TextInput
@@ -734,7 +734,7 @@ export default function CustomerDetailsScreen() {
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 

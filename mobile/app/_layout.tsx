@@ -5,6 +5,7 @@ import { Platform, StatusBar as NativeStatusBar, ActivityIndicator, View } from 
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../contexts/AuthContext';
 import { ThemeProvider, useTheme } from '../contexts/ThemeContext';
+import { KeyboardSpace } from '../components/KeyboardSpace';
 import { useDeepLinking } from '../hooks/useDeepLinking';
 import { usePushNavigation } from '../hooks/usePushNavigation';
 import { initI18n } from '../i18n';
@@ -15,7 +16,7 @@ function RootNavigation() {
   const { colors, isDark } = useTheme();
 
   return (
-    <>
+    <KeyboardSpace style={{ backgroundColor: colors.bg }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -31,7 +32,7 @@ function RootNavigation() {
         <Stack.Screen name="(app)" />
         <Stack.Screen name="(public)" />
       </Stack>
-    </>
+    </KeyboardSpace>
   );
 }
 

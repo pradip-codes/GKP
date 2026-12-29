@@ -13,7 +13,6 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Card } from '../../components/Card';
 import { Icon } from '../../components/Icon';
-import { FaqAccordion } from '../../components/FaqAccordion';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { useAuth } from '../../contexts/AuthContext';
 import apiClient from '../../services/api';
@@ -241,9 +240,6 @@ export default function PartnerSettingsScreen() {
             </View>
           </TouchableOpacity>
         </Card>
-
-        <Text style={styles.sectionTitle}>{i18n.t('partner_settings.help_faq','Help & FAQ')} </Text>
-        <FaqAccordion categories={['general', 'partner', 'credit-cards', 'loans', 'insurance']} title={i18n.t('partner_settings.partner_help_faq','Partner Help & FAQ')} />
       </View>
     </ScrollView>
   );

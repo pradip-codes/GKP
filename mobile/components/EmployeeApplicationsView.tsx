@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Modal, RefreshControl, Alert, Share, useWindowDimensions,
+  ActivityIndicator, RefreshControl, Alert, Share, useWindowDimensions,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { KeyboardModal as Modal } from './KeyboardSpace';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';

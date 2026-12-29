@@ -8,8 +8,8 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
-  Modal,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
 import { spacing } from '../../theme/spacing';

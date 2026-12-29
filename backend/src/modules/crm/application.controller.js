@@ -4777,6 +4777,24 @@ const submitPartnerApplication = async (req, res, next) => {
       sourceVal = 'partner_portal';
     }
 
+    // Loan on Credit Card / Smart EMI: what the customer asked for. Kept in metadata, because loan_amount
+    // also feeds commission and monthly income. Optional: the partner forms do not ask for it.
+    let requestedLoan = null;
+    if (isLocEoc) {
+      for (const key of ['loan_required_amount', 'smart_emi_amount']) {
+        const value = req.body[key];
+        if (value === undefined || value === null || value === '') continue;
+        const amount = Number(value);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 999999999) {
+          await client.query('ROLLBACK');
+          return error(res, 'Please enter a valid amount', 400);
+        }
+        requestedLoan = { ...requestedLoan, [key]: amount };
+      }
+      const requestedTenure = String(req.body.tenure || '').trim().slice(0, 30);
+      if (requestedTenure) requestedLoan = { ...requestedLoan, requested_tenure: requestedTenure };
+    }
+
     // Check duplicate active lead / application (within 30 days)
     if (!is_draft && trimmedMobile && process_type !== 'linked_share') {
       const { rows: [dupApp] } = await client.query(`
@@ -4919,6 +4937,14 @@ const submitPartnerApplication = async (req, res, next) => {
       pincode || null, city || null, state || null, country_code, agree_terms, cleanPan
     ]);
 
+
+    if (requestedLoan && app?.id) {
+      await client.query(
+        `UPDATE applications SET metadata = COALESCE(metadata, '{}'::jsonb) || $1::jsonb WHERE id = $2`,
+        [JSON.stringify(requestedLoan), app.id]
+      );
+      app.metadata = { ...(app.metadata || {}), ...requestedLoan };
+    }
 
     if (syncedLeadId && app?.id) {
       await client.query(`UPDATE leads SET application_id = $1 WHERE id = $2`, [app.id, syncedLeadId]);

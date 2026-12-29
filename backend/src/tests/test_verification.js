@@ -82,6 +82,10 @@ const provider = http.createServer((req, res) => {
   assert.equal((await post('pan', pan)).status, 502); // the provider refused us, not the person
   reply = { error: 1, msg: 'Insufficient balance' };
   assert.equal((await post('pan', pan)).status, 502); // our problem, not a failed check
+  for (const msg of ['Service temporarily unavailable', 'Bank server is down', 'Request timed out', 'Access denied.', 'Something went wrong']) {
+    reply = { error: 1, status: 3, msg };
+    assert.equal((await post('pan', pan)).status, 502, `${msg}: an outage must not reject anyone`);
+  }
   reply = { http: 500, error: 0, status: 1 };
   assert.equal((await post('pan', pan)).status, 502);
 

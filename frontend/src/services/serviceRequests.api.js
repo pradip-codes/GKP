@@ -9,6 +9,7 @@ export const serviceRequests = {
   pay: (id, amount) => data(api.post(`/service-requests/${id}/pay`, { amount })),
   cancel: (id) => data(api.post(`/service-requests/${id}/cancel`)),
   listAll: (params) => data(api.get('/service-requests/admin', { params })),
+  getSummary: () => data(api.get('/service-requests/admin/summary')),
   act: (id, action, payload) => data(api.post(`/service-requests/admin/${id}/${action}`, payload)),
 };
 

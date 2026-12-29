@@ -9,10 +9,9 @@ import {
   ActivityIndicator,
   Alert,
   TextInput,
-  Modal,
   FlatList,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -20,8 +19,10 @@ import * as Sharing from 'expo-sharing';
 import apiClient from '../../../services/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors as lightThemeColors, darkColors, ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 type ReportCategory =
   | 'employees'
@@ -165,16 +166,15 @@ function getStatusPillColors(status: string | undefined, isDark: boolean, C: The
     };
   }
   return {
-    bg: isDark ? 'rgba(27, 116, 187, 0.16)' : '#DBEAFE',
-    text: isDark ? '#1D4ED8' : C.primary,
+    bg: isDark ? 'rgba(56, 189, 248, 0.16)' : '#E0F2FE',
+    text: isDark ? '#38BDF8' : C.primary,
   };
 }
 
 export default function SuperAdminReportsScreen() {
-  const insets = useSafeAreaInsets();
   const { user, token } = useAuth();
-  const { isDark } = useTheme();
-  const C = isDark ? darkColors : lightThemeColors;
+  const { isDark, colors: panelColors } = useTheme();
+  const C = panelColors;
   const styles = useMemo(() => createThemedStyles(isDark, C), [isDark, C]);
 
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -556,32 +556,15 @@ export default function SuperAdminReportsScreen() {
   const currentRoleLabel = HIERARCHY_ROLE_OPTIONS.find((r) => r.key === selectedRole)?.label || 'All Hierarchy Levels';
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={styles.container}>
       {/* Top Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.iconBtn}
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={22} color={C.text} />
-        </TouchableOpacity>
-        <View style={styles.headerTextWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            Reports & Export Center
-          </Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
-            Analytics, performance & secure data exports
-          </Text>
-        </View>
-        <TouchableOpacity
+      <ScreenHeader title="Reports" right={(<TouchableOpacity
           onPress={handleRefresh}
           style={styles.iconBtn}
           accessibilityLabel="Refresh reports"
         >
           <Ionicons name="refresh-outline" size={20} color={C.primary} />
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       <ScrollView
         ref={scrollViewRef}
@@ -702,94 +685,22 @@ export default function SuperAdminReportsScreen() {
         {/* 5 KPI Summary Cards (exact website parity) */}
         {loading ? (
           <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color={C.primary} />
+            <PageLoader color={C.primary} />
             <Text style={styles.loadingText}>Loading reports & analytics...</Text>
           </View>
         ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.kpiScrollRow}
-          >
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.primarySoft }]}>
-                  <Ionicons name="people" size={18} color={C.primary} />
-                </View>
-                <View style={[styles.growthPill, { backgroundColor: C.successSoft }]}>
-                  <Text style={[styles.growthText, { color: isDark ? C.accent : '#15803D' }]}>
-                    {employeeGrowth}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>{totalEmployees.toLocaleString('en-IN')}</Text>
-              <Text style={styles.kpiLabel}>Total Employees</Text>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.primarySoft }]}>
-                  <Ionicons name="document-text" size={18} color={C.primaryDark} />
-                </View>
-                <View style={[styles.growthPill, { backgroundColor: C.successSoft }]}>
-                  <Text style={[styles.growthText, { color: isDark ? C.accent : '#15803D' }]}>
-                    {appGrowth}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>{totalApplications.toLocaleString('en-IN')}</Text>
-              <Text style={styles.kpiLabel}>Total Applications</Text>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.successSoft }]}>
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={18}
-                    color={isDark ? C.accent : '#15803D'}
-                  />
-                </View>
-                <View style={[styles.growthPill, { backgroundColor: C.successSoft }]}>
-                  <Text style={[styles.growthText, { color: isDark ? C.accent : '#15803D' }]}>
-                    {approvedGrowth}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>{approvedApplications.toLocaleString('en-IN')}</Text>
-              <Text style={styles.kpiLabel}>Approved Apps</Text>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.primarySoft }]}>
-                  <Ionicons name="trending-up" size={18} color={C.primary} />
-                </View>
-                <View style={[styles.growthPill, { backgroundColor: C.successSoft }]}>
-                  <Text style={[styles.growthText, { color: isDark ? C.accent : '#15803D' }]}>
-                    {rateGrowth}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>{approvalRate}%</Text>
-              <Text style={styles.kpiLabel}>Approval Rate</Text>
-            </View>
-
-            <View style={styles.kpiCard}>
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBox, { backgroundColor: C.successSoft }]}>
-                  <Ionicons name="wallet" size={18} color={isDark ? C.accent : '#15803D'} />
-                </View>
-                <View style={[styles.growthPill, { backgroundColor: C.successSoft }]}>
-                  <Text style={[styles.growthText, { color: isDark ? C.accent : '#15803D' }]}>
-                    {incentiveGrowth}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.kpiValue}>₹{totalIncentives.toLocaleString('en-IN')}</Text>
-              <Text style={styles.kpiLabel}>Total Incentives</Text>
-            </View>
-          </ScrollView>
+          <KpiPanel
+            title="Total applications"
+            main={totalApplications.toLocaleString('en-IN')}
+            note={appGrowth}
+            perRow={2}
+            items={[
+              { key: 'approved', label: 'Approved', count: approvedApplications.toLocaleString('en-IN'), hint: approvedGrowth },
+              { key: 'rate', label: 'Approval rate', count: `${approvalRate}%`, hint: rateGrowth },
+              { key: 'employees', label: 'Employees', count: totalEmployees.toLocaleString('en-IN'), hint: employeeGrowth },
+              { key: 'incentives', label: 'Incentives', count: `₹${totalIncentives.toLocaleString('en-IN')}`, hint: incentiveGrowth },
+            ]}
+          />
         )}
 
         {/* Quick Related Super Admin Links */}
@@ -1621,16 +1532,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       flex: 1,
       backgroundColor: C.bg,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: C.card,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 10,
-    },
     iconBtn: {
       width: 38,
       height: 38,
@@ -1640,19 +1541,6 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       borderColor: C.border,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    headerTextWrap: {
-      flex: 1,
-    },
-    headerTitle: {
-      fontSize: 17,
-      fontWeight: '700',
-      color: C.text,
-    },
-    headerSubtitle: {
-      fontSize: 12,
-      color: C.textMid,
-      marginTop: 1,
     },
     scroll: {
       flex: 1,
@@ -1822,50 +1710,12 @@ const createThemedStyles = (isDark: boolean, C: ThemeColors) =>
       fontSize: 13,
       color: C.textMid,
     },
-    kpiScrollRow: {
-      gap: 10,
-      paddingVertical: 2,
-    },
-    kpiCard: {
-      width: 152,
-      backgroundColor: C.card,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: C.border,
-      padding: 13,
-    },
-    kpiTopRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: 10,
-    },
     kpiIconBox: {
       width: 34,
       height: 34,
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-    growthPill: {
-      paddingHorizontal: 7,
-      paddingVertical: 3,
-      borderRadius: 999,
-    },
-    growthText: {
-      fontSize: 11,
-      fontWeight: '700',
-    },
-    kpiValue: {
-      fontSize: 20,
-      fontWeight: '800',
-      color: C.text,
-    },
-    kpiLabel: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: C.textMid,
-      marginTop: 2,
     },
     quickNavRow: {
       gap: 8,

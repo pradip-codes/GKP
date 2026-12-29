@@ -6,14 +6,14 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
-  Modal,
   TextInput,
   RefreshControl,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { router } from 'expo-router';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Button } from '../../../components/Button';
@@ -30,6 +30,8 @@ import {
 } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 
 interface AdminUser {
@@ -367,13 +369,6 @@ export default function SuperAdminDashboardScreen() {
   const safePage = Math.min(page, totalPages);
   const pagedAdmins = filteredAdmins.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  const filterTabs = [
-    { id: 'ALL' as const, label: 'All Accounts', count: statusCounts.total, color: '#6D3DF6' },
-    { id: 'ACTIVE' as const, label: 'Active', count: statusCounts.active, color: colors.primary },
-    { id: 'INACTIVE' as const, label: 'Inactive', count: statusCounts.inactive, color: '#64748B' },
-    { id: 'SCHEDULED' as const, label: 'Scheduled', count: statusCounts.scheduled, color: '#8B5CF6' },
-  ];
-
   const TEAL = colors.primary;
 
   if (loading) {
@@ -381,6 +376,11 @@ export default function SuperAdminDashboardScreen() {
   }
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <ScreenHeader title="Admins" right={(<TouchableOpacity style={[styles.dirBtn, styles.dirBtnSmall, { backgroundColor: TEAL, borderColor: TEAL }]} onPress={() => setShowCreateModal(true)}>
+              <Icon name="person-add" size={13} color="#fff" />
+              <Text style={[styles.dirBtnText, styles.dirBtnTextSmall, { color: '#fff' }]}>Create Admin</Text>
+            </TouchableOpacity>)} />
     <ScrollView
       style={[styles.container, { backgroundColor: colors.bg }]}
       contentContainerStyle={styles.content}
@@ -393,51 +393,22 @@ export default function SuperAdminDashboardScreen() {
         </View>
       )}
 
-      {/* ── Administrator Directory — mirrors website SuperAdminDashboard card ── */}
+      <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+        <KpiPanel
+          title="All admin accounts"
+          main={statusCounts.total}
+          selected={statusFilter}
+          onSelect={(key) => setStatusFilter(key as typeof statusFilter)}
+          items={[
+            { key: 'ACTIVE', label: 'Active', count: statusCounts.active },
+            { key: 'INACTIVE', label: 'Inactive', count: statusCounts.inactive },
+            { key: 'SCHEDULED', label: 'Scheduled', count: statusCounts.scheduled },
+          ]}
+        />
+      </View>
+
+      {/* Administrator list */}
       <View style={[styles.directoryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        {/* Card header */}
-        <View style={[styles.dirHeader, { borderBottomColor: colors.border }]}>
-          <View style={styles.dirHeaderLeft}>
-            <View style={[styles.dirIconBox, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#EFF6FF' }]}>
-              <Icon name="people" size={20} color={TEAL} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.dirTitle, { color: colors.text }]} numberOfLines={1}>Admins</Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6, flexShrink: 0 }}>
-            <TouchableOpacity style={[styles.dirBtn, styles.dirBtnSmall, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F9FAFB', borderColor: colors.border }]} onPress={onRefresh}>
-              <Text style={[styles.dirBtnText, styles.dirBtnTextSmall, { color: colors.text }]}>Refresh</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.dirBtn, styles.dirBtnSmall, { backgroundColor: TEAL, borderColor: TEAL }]} onPress={() => setShowCreateModal(true)}>
-              <Icon name="person-add" size={13} color="#fff" />
-              <Text style={[styles.dirBtnText, styles.dirBtnTextSmall, { color: '#fff' }]}>Create Admin</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Status filter tabs — website pill tabs with counts */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabRow}>
-          {filterTabs.map(tab => {
-            const selected = statusFilter === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                style={[
-                  styles.tabBtn,
-                  selected && { borderBottomColor: tab.color, backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF' },
-                ]}
-                onPress={() => setStatusFilter(tab.id)}
-              >
-                <Text style={[styles.tabBtnText, { color: selected ? colors.text : colors.textLight, fontWeight: selected ? '700' : '500' }]}>{tab.label}</Text>
-                <View style={[styles.tabCount, { backgroundColor: selected ? `${tab.color}15` : (isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0') }]}>
-                  <Text style={[styles.tabCountText, { color: selected ? tab.color : colors.textLight }]}>{tab.count}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
         {/* Search bar */}
         <View style={[styles.searchWrap, { backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : '#F9FAFB', borderBottomColor: colors.border }]}>
           <Icon name="search" size={15} color={colors.textLight} />
@@ -488,7 +459,7 @@ export default function SuperAdminDashboardScreen() {
             return (
               <View key={admin.id} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 8, marginBottom: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: idx % 2 === 0 ? colors.card : (isDark ? '#172033' : '#F8FAFC'), gap: 6, width: 720 }}>
                 <View style={{ width: 40, alignItems: 'center' }}>
-                  <View style={[styles.avatar, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#EFF6FF' }]}>
+                  <View style={[styles.avatar, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F0F9FF' }]}>
                     <Text style={[styles.avatarText, { color: TEAL }]}>{getInitials(admin.fullName)}</Text>
                   </View>
                 </View>
@@ -633,7 +604,7 @@ export default function SuperAdminDashboardScreen() {
       {/* Schedule Status Modal — website parity */}
       <Modal visible={showScheduleModal} transparent animationType="fade" onRequestClose={() => setShowScheduleModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
+          <ScrollView style={[[styles.modalContent, { backgroundColor: colors.card }], { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Schedule Status Change</Text>
               <TouchableOpacity onPress={() => setShowScheduleModal(false)}>
@@ -648,7 +619,7 @@ export default function SuperAdminDashboardScreen() {
             <Text style={styles.label}>Reason (optional)</Text>
             <TextInput style={styles.input} placeholder="Reason for schedule" value={scheduleReason} onChangeText={setScheduleReason} />
             <Button title={actionLoading ? 'Scheduling...' : 'Schedule'} onPress={handleSchedule} loading={actionLoading} style={{ marginTop: 8 }} />
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -890,6 +861,7 @@ export default function SuperAdminDashboardScreen() {
         </View>
       </Modal>
     </ScrollView>
+    </View>
   );
 }
 
@@ -1106,33 +1078,6 @@ const createThemedStyles = (C: ThemeColors) => {
     borderWidth: 1,
     overflow: 'hidden',
   },
-  dirHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'nowrap',
-    gap: 8,
-    padding: spacing.md,
-    borderBottomWidth: 1,
-  },
-  dirHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    minWidth: 0,
-  },
-  dirIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dirTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
   dirSubtitle: {
     fontSize: 12,
     marginTop: 2,
@@ -1157,43 +1102,12 @@ const createThemedStyles = (C: ThemeColors) => {
   dirBtnTextSmall: {
     fontSize: 11,
   },
-  tabScroll: {
-    flexGrow: 0,
-  },
-  tabRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: spacing.md,
-    paddingTop: 12,
-  },
   tabLabel: {
     fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginRight: 6,
-  },
-  tabBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 2.5,
-    borderBottomColor: 'transparent',
-  },
-  tabBtnText: {
-    fontSize: 13,
-  },
-  tabCount: {
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-  },
-  tabCountText: {
-    fontSize: 11,
-    fontWeight: '700',
   },
   searchWrap: {
     flexDirection: 'row',

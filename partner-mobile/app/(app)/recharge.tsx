@@ -74,6 +74,7 @@ export default function RechargeScreen() {
   useEffect(() => {
     const asked = SERVICES.find((s) => s.value === route.service);
     if (asked && !busy) openTab(asked.value);
+    if (route.opened) setRequestVersion((v) => v + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.service, route.opened]);
 

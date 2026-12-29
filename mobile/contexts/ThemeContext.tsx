@@ -32,18 +32,16 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 /**
  * Panel resolution:
- *  1. Explicit panel routes win (super-admin/* → blue, employee-* → green,
- *     partner-* → partner blue, admin/hr/work → orange, public/auth → main).
- *  2. Shared screens (wallet, products, applications…) use the logged-in
- *     user's role panel.
- *  3. Logged-out / unknown → main (website emerald).
+ *  1. Public and sign-in pages → main (website emerald).
+ *  2. Signed in → the colour of the user's own panel on every page, whatever the page is called.
+ *  3. No role yet → guessed from the page.
  * Light/dark mode is orthogonal and persisted; every panel defines both.
  * NOTE: must be rendered inside <AuthProvider> (uses useAuth for role).
  */
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const systemScheme = useColorScheme();
   const pathname = usePathname();
-  const { userRole, userDesignation } = useAuth();
+  const { userRole } = useAuth();
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -91,8 +89,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const isDark = theme === 'dark';
 
   const panel = useMemo<PanelId>(
-    () => getPanelFromPath(pathname) ?? getPanelFromRole(userRole, userDesignation),
-    [pathname, userRole, userDesignation],
+    () => {
+      const fromPath = getPanelFromPath(pathname);
+      return fromPath && (fromPath === 'main' || !userRole) ? fromPath : getPanelFromRole(userRole);
+    },
+    [pathname, userRole],
   );
 
   const colors = useMemo(() => getPanelColors(panel, isDark), [panel, isDark]);

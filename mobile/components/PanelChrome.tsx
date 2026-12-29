@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
 import { Icon } from './Icon';
+import { SidebarLogout } from './SidebarLogout';
+import { isPureEmployeeRole } from '../utils/subAdminUtils';
 
 export interface PanelNavItem { label: string; k?: string; icon: string; route: string }
 export interface PanelNavSection { title: string; titleKey?: string; items: PanelNavItem[] }
@@ -167,6 +169,7 @@ export function PanelNavDrawer({ visible, onClose, sections, brand, subtitle }: 
               </View>
             ))}
           </ScrollView>
+          <SidebarLogout onClose={onClose} />
         </View>
       </View>
     </Modal>
@@ -292,6 +295,8 @@ export function isOperatorDesignation(designation?: string | null, role?: string
   if (r && r !== 'ADMIN' && r !== 'EMPLOYEE' && OPERATOR_DESIGNATION_RE.test(r)) return true;
   if (!d) return false;
   if (FULL_NAV_DESIGNATION_RE.test(d)) return false;
+  // Sales Executive, Telecaller and similar are ordinary employees, not operators
+  if (r === 'EMPLOYEE' && isPureEmployeeRole({ role: r, designation: d })) return false;
   return OPERATOR_DESIGNATION_RE.test(d);
 }
 

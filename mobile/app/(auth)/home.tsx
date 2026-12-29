@@ -856,7 +856,7 @@ export default function HomeScreen() {
 
           {/* Copyright */}
           <Text style={[styles.footerCopyright, { color: isDark ? 'rgba(255,255,255,0.85)' : (colors.textMid || '#475569') }]}>
-            © 2026 Developed by SP Technologies. All Rights Reserved.
+            © 2026 GharKaPaisa. All Rights Reserved.
           </Text>
         </View>
 

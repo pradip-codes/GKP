@@ -41,6 +41,16 @@ export const bankRules = (p: any): BankRules => {
   };
 };
 
+/** What a card loan or Smart EMI lead asks for; null for every other product. */
+export const loanRequestOf = (p: any): { amountKey: string; amountLabel: string; tenures: string[] } | null => {
+  const category = String(p.category || p.product_category || '').toLowerCase().trim();
+  if (!LOAN_ON_CARD.includes(category)) return null;
+  const isEmi = category === 'eoc' || category === 'smart_emi' || /^eoc$|smart.*emi/i.test(String(p.sub_category || '').trim());
+  return isEmi
+    ? { amountKey: 'smart_emi_amount', amountLabel: 'Smart EMI amount (₹) *', tenures: ['6 Months', '1 Year', '2 Years', '3 Years', '4 Years'] }
+    : { amountKey: 'loan_required_amount', amountLabel: 'Loan amount required (₹) *', tenures: ['6 Months', '1 Year', '2 Years', '3 Years', '4 Years', '5 Years'] };
+};
+
 export interface ProcessOption {
   id: ProcessType;
   title: string;

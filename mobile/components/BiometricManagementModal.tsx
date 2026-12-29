@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Image, ActivityIndicator, Alert, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Image, ActivityIndicator, Alert, Dimensions } from 'react-native';
+import { KeyboardModal as Modal } from './KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { Icon } from './Icon';
-import { colors } from '../theme/colors';
+import { PageLoader } from './ScreenKit';
+import type { ThemeColors } from '../theme/colors';
+import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import {
@@ -46,6 +49,8 @@ export function BiometricManagementModal({
   employee,
   onUpdated,
 }: BiometricManagementModalProps) {
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [activeTab, setActiveTab] = useState<'status' | 'reenroll' | 'reminders' | 'missing'>('status');
 
   const empId = employee?.id || employee?.employee_id || employee?.user_id || '';
@@ -311,13 +316,11 @@ export function BiometricManagementModal({
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Icon name="x" size={22} color="#fff" />
+            <Icon name="x" size={22} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerTextCol}>
             <Text style={styles.headerTitle}>Biometric Management</Text>
-            <Text style={styles.headerSub}>
-              {empName} • {empCode}
-            </Text>
+            <Text style={styles.headerSub}>{empId ? `${empName} • ${empCode}` : 'Employees without a face photo'}</Text>
           </View>
         </View>
 
@@ -329,7 +332,7 @@ export function BiometricManagementModal({
                 style={[styles.tabItem, activeTab === 'status' && styles.tabItemActive]}
                 onPress={() => setActiveTab('status')}
               >
-                <Icon name="shield" size={16} color={activeTab === 'status' ? colors.primary : '#94A3B8'} />
+                <Icon name="shield" size={16} color={activeTab === 'status' ? colors.primary : colors.textMid} />
                 <Text style={[styles.tabLabel, activeTab === 'status' && styles.tabLabelActive]}>Status</Text>
               </TouchableOpacity>
 
@@ -337,7 +340,7 @@ export function BiometricManagementModal({
                 style={[styles.tabItem, activeTab === 'reenroll' && styles.tabItemActive]}
                 onPress={() => setActiveTab('reenroll')}
               >
-                <Icon name="camera" size={16} color={activeTab === 'reenroll' ? colors.primary : '#94A3B8'} />
+                <Icon name="camera" size={16} color={activeTab === 'reenroll' ? colors.primary : colors.textMid} />
                 <Text style={[styles.tabLabel, activeTab === 'reenroll' && styles.tabLabelActive]}>Re-Enroll</Text>
               </TouchableOpacity>
 
@@ -345,7 +348,7 @@ export function BiometricManagementModal({
                 style={[styles.tabItem, activeTab === 'reminders' && styles.tabItemActive]}
                 onPress={() => setActiveTab('reminders')}
               >
-                <Icon name="bell" size={16} color={activeTab === 'reminders' ? colors.primary : '#94A3B8'} />
+                <Icon name="bell" size={16} color={activeTab === 'reminders' ? colors.primary : colors.textMid} />
                 <Text style={[styles.tabLabel, activeTab === 'reminders' && styles.tabLabelActive]}>Reminders</Text>
               </TouchableOpacity>
             </>
@@ -358,7 +361,7 @@ export function BiometricManagementModal({
               loadMissingQueue();
             }}
           >
-            <Icon name="users" size={16} color={activeTab === 'missing' ? colors.primary : '#94A3B8'} />
+            <Icon name="users" size={16} color={activeTab === 'missing' ? colors.primary : colors.textMid} />
             <Text style={[styles.tabLabel, activeTab === 'missing' && styles.tabLabelActive]}>Pending Queue</Text>
           </TouchableOpacity>
         </View>
@@ -369,7 +372,7 @@ export function BiometricManagementModal({
             <View>
               {loadingStatus ? (
                 <View style={styles.centerContainer}>
-                  <ActivityIndicator size="large" color={colors.primary} />
+                  <PageLoader color={colors.primary} />
                   <Text style={styles.subtleText}>Loading biometric verification status...</Text>
                 </View>
               ) : (
@@ -379,8 +382,8 @@ export function BiometricManagementModal({
                     style={[
                       styles.card,
                       statusData?.is_enrolled
-                        ? { borderColor: '#10B981', backgroundColor: '#064E3B15' }
-                        : { borderColor: '#F59E0B', backgroundColor: '#78350F15' },
+                        ? { borderColor: colors.success, backgroundColor: colors.successSoft }
+                        : { borderColor: colors.warning, backgroundColor: colors.warningSoft },
                     ]}
                   >
                     <View style={styles.rowBetween}>
@@ -388,7 +391,7 @@ export function BiometricManagementModal({
                         <View
                           style={[
                             styles.iconBadge,
-                            { backgroundColor: statusData?.is_enrolled ? '#10B981' : '#F59E0B' },
+                            { backgroundColor: statusData?.is_enrolled ? colors.success : colors.warning },
                           ]}
                         >
                           <Icon name={statusData?.is_enrolled ? 'check' : 'alert-triangle'} size={20} color="#fff" />
@@ -398,7 +401,7 @@ export function BiometricManagementModal({
                             {statusData?.is_enrolled ? 'Face Biometric Enrolled' : 'Face Verification Pending'}
                           </Text>
                           <Text style={styles.cardSub}>
-                            Status: <Text style={{ fontWeight: '700', color: '#fff' }}>{statusData?.status || 'PENDING'}</Text>
+                            Status: <Text style={{ fontWeight: '700', color: colors.text }}>{statusData?.status || 'PENDING'}</Text>
                           </Text>
                         </View>
                       </View>
@@ -476,7 +479,7 @@ export function BiometricManagementModal({
                       style={[styles.secondaryBtn, { flex: 1 }]}
                       onPress={() => setActiveTab('reminders')}
                     >
-                      <Icon name="bell" size={16} color="#fff" />
+                      <Icon name="bell" size={16} color={colors.text} />
                       <Text style={styles.secondaryBtnText}>Send Reminder</Text>
                     </TouchableOpacity>
                   </View>
@@ -489,7 +492,7 @@ export function BiometricManagementModal({
                         <View key={t.id || idx} style={styles.historyItem}>
                           <View style={styles.historyTop}>
                             <Text style={styles.historyVer}>Version {t.version}</Text>
-                            <Text style={[styles.historyStatus, { color: t.status === 'ACTIVE' ? '#10B981' : '#94A3B8' }]}>
+                            <Text style={[styles.historyStatus, { color: t.status === 'ACTIVE' ? colors.success : colors.textMid }]}>
                               {t.status}
                             </Text>
                           </View>
@@ -527,7 +530,7 @@ export function BiometricManagementModal({
                     <TextInput
                       style={styles.textInput}
                       placeholder="e.g. Employee changed appearance, facial surgery, or poor KYC quality"
-                      placeholderTextColor="#64748B"
+                      placeholderTextColor={colors.textLight}
                       value={reason}
                       onChangeText={setReason}
                       multiline
@@ -553,7 +556,7 @@ export function BiometricManagementModal({
                   /* Step 2: Photo Capture & Commit */
                   <View style={{ marginTop: spacing.md }}>
                     <View style={styles.sessionBanner}>
-                      <Icon name="check-circle" size={16} color="#10B981" />
+                      <Icon name="check-circle" size={16} color={colors.success} />
                       <Text style={styles.sessionBannerText}>Authorized Session Active (Valid for 15 mins)</Text>
                     </View>
 
@@ -576,7 +579,7 @@ export function BiometricManagementModal({
                         </TouchableOpacity>
 
                         <TouchableOpacity style={styles.captureBtn} onPress={handlePickLibrary}>
-                          <Icon name="image" size={24} color="#0284C7" />
+                          <Icon name="image" size={24} color={colors.primary} />
                           <Text style={styles.captureBtnTitle}>Upload Photo</Text>
                           <Text style={styles.captureBtnSub}>From photo gallery</Text>
                         </TouchableOpacity>
@@ -586,7 +589,7 @@ export function BiometricManagementModal({
                     <TouchableOpacity
                       style={[
                         styles.primaryBtn,
-                        { marginTop: spacing.lg, backgroundColor: selectedImage ? colors.primary : '#334155' },
+                        { marginTop: spacing.lg, backgroundColor: colors.primary, opacity: selectedImage ? 1 : 0.5 },
                       ]}
                       onPress={handleCommitReEnrollment}
                       disabled={commitBusy || !selectedImage}
@@ -654,7 +657,7 @@ export function BiometricManagementModal({
                     <View key={rem.id || idx} style={styles.historyItem}>
                       <View style={styles.historyTop}>
                         <Text style={styles.historyVer}>{rem.sent_by_name || 'Administrator'}</Text>
-                        <Text style={[styles.historyStatus, { color: rem.status === 'COMPLETED' ? '#10B981' : '#38BDF8' }]}>
+                        <Text style={[styles.historyStatus, { color: rem.status === 'COMPLETED' ? colors.success : colors.primary }]}>
                           {rem.status}
                         </Text>
                       </View>
@@ -673,11 +676,11 @@ export function BiometricManagementModal({
               {/* Batch Action Bar */}
               <View style={styles.queueHeaderRow}>
                 <View style={styles.searchBar}>
-                  <Icon name="search" size={16} color="#94A3B8" />
+                  <Icon name="search" size={16} color={colors.textMid} />
                   <TextInput
                     style={styles.searchInput}
                     placeholder="Search missing employees..."
-                    placeholderTextColor="#64748B"
+                    placeholderTextColor={colors.textLight}
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                     onSubmitEditing={loadMissingQueue}
@@ -701,12 +704,12 @@ export function BiometricManagementModal({
 
               {loadingMissing ? (
                 <View style={styles.centerContainer}>
-                  <ActivityIndicator size="large" color={colors.primary} />
+                  <PageLoader color={colors.primary} />
                   <Text style={styles.subtleText}>Loading pending verification queue...</Text>
                 </View>
               ) : missingEmployees.length === 0 ? (
                 <View style={styles.centerContainer}>
-                  <Icon name="check-circle" size={48} color="#10B981" />
+                  <Icon name="check-circle" size={48} color={colors.success} />
                   <Text style={styles.emptyTitleText}>All Caught Up!</Text>
                   <Text style={styles.emptySubText}>
                     All registered employees have enrolled their facial biometric templates.
@@ -721,13 +724,13 @@ export function BiometricManagementModal({
                           {(emp.full_name || 'E').substring(0, 2).toUpperCase()}
                         </Text>
                       </View>
-                      <View>
-                        <Text style={styles.queueName}>{emp.full_name}</Text>
+                      <View style={{ flex: 1, marginRight: 10 }}>
+                        <Text style={styles.queueName} numberOfLines={1}>{emp.full_name}</Text>
                         <Text style={styles.queueMeta}>
                           {emp.employee_code || 'EMP'} • {emp.department || 'Operations'}
                         </Text>
                         <Text style={styles.queueStatus}>
-                          Face Status: <Text style={{ color: '#F59E0B' }}>{emp.face_verification_status}</Text>
+                          Face Status: <Text style={{ fontWeight: '700', color: colors.text }}>{emp.face_verification_status}</Text>
                         </Text>
                       </View>
                     </View>
@@ -752,24 +755,24 @@ export function BiometricManagementModal({
 
 const { width } = Dimensions.get('window');
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: colors.border,
   },
   closeBtn: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#334155',
+    backgroundColor: colors.bgTertiary,
     marginRight: spacing.sm,
   },
   headerTextCol: {
@@ -778,18 +781,18 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.text,
   },
   headerSub: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 2,
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: colors.border,
     paddingHorizontal: spacing.xs,
   },
   tabItem: {
@@ -808,10 +811,10 @@ const styles = StyleSheet.create({
   tabLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textMid,
   },
   tabLabelActive: {
-    color: '#FFFFFF',
+    color: colors.primary,
     fontWeight: '700',
   },
   content: {
@@ -828,16 +831,16 @@ const styles = StyleSheet.create({
   },
   subtleText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 4,
     lineHeight: 18,
   },
   card: {
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     marginBottom: spacing.md,
   },
   rowBetween: {
@@ -855,18 +858,18 @@ const styles = StyleSheet.create({
   cardHeading: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.text,
   },
   cardSub: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 2,
   },
   templateDetails: {
     marginTop: spacing.md,
     paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: colors.border,
     gap: 6,
   },
   metaRow: {
@@ -875,17 +878,17 @@ const styles = StyleSheet.create({
   },
   metaLabel: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textMid,
   },
   metaVal: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: colors.text,
   },
   sectionHeading: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.text,
   },
   previewContainer: {
     marginTop: spacing.md,
@@ -895,13 +898,13 @@ const styles = StyleSheet.create({
     width: width - 64,
     height: width - 64,
     borderRadius: 12,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgTertiary,
     borderWidth: 1,
-    borderColor: '#475569',
+    borderColor: colors.border,
   },
   previewNotice: {
     fontSize: 11,
-    color: '#38BDF8',
+    color: colors.primary,
     marginTop: 8,
     fontWeight: '600',
   },
@@ -915,7 +918,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 10,
     marginTop: spacing.md,
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
   },
   actionOutlineBtnText: {
     fontSize: 13,
@@ -947,7 +950,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#334155',
+    backgroundColor: colors.bgTertiary,
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -955,21 +958,21 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.text,
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#E2E8F0',
+    color: colors.text,
     marginBottom: 6,
   },
   textInput: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.inputBg,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.inputBorder,
     padding: 10,
-    color: '#FFFFFF',
+    color: colors.text,
     fontSize: 13,
     textAlignVertical: 'top',
   },
@@ -977,8 +980,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#064E3B30',
-    borderColor: '#10B981',
+    backgroundColor: colors.successSoft,
+    borderColor: colors.success,
     borderWidth: 1,
     padding: 10,
     borderRadius: 8,
@@ -987,7 +990,7 @@ const styles = StyleSheet.create({
   sessionBannerText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#10B981',
+    color: colors.success,
   },
   captureOptions: {
     flexDirection: 'row',
@@ -998,9 +1001,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bgSecondary,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     borderStyle: 'dashed',
     borderRadius: 12,
     paddingVertical: 24,
@@ -1008,30 +1011,30 @@ const styles = StyleSheet.create({
   captureBtnTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.text,
     marginTop: 8,
   },
   captureBtnSub: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 2,
   },
   retakeBtn: {
     marginTop: 10,
     paddingVertical: 6,
     paddingHorizontal: 14,
-    backgroundColor: '#334155',
+    backgroundColor: colors.bgTertiary,
     borderRadius: 6,
   },
   retakeBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.text,
   },
   historyItem: {
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: colors.border,
   },
   historyTop: {
     flexDirection: 'row',
@@ -1041,7 +1044,7 @@ const styles = StyleSheet.create({
   historyVer: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.text,
   },
   historyStatus: {
     fontSize: 11,
@@ -1049,17 +1052,17 @@ const styles = StyleSheet.create({
   },
   historyDate: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 2,
   },
   historyRevoked: {
     fontSize: 11,
-    color: '#EF4444',
+    color: colors.error,
     marginTop: 2,
   },
   reminderMsgText: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: colors.textMid,
     marginTop: 4,
     fontStyle: 'italic',
   },
@@ -1073,16 +1076,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     paddingHorizontal: 12,
   },
   searchInput: {
     flex: 1,
     height: 40,
-    color: '#FFFFFF',
+    color: colors.text,
     fontSize: 13,
   },
   batchBtn: {
@@ -1103,11 +1106,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     marginBottom: 8,
   },
   queueItemLeft: {
@@ -1120,35 +1123,35 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#334155',
+    backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   queueAvatarText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#38BDF8',
+    color: colors.primary,
   },
   queueName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.text,
   },
   queueMeta: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 2,
   },
   queueStatus: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 2,
   },
   queueRemindBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#0284C7',
+    backgroundColor: colors.primary,
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -1161,12 +1164,12 @@ const styles = StyleSheet.create({
   emptyTitleText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.text,
     marginTop: 12,
   },
   emptySubText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: colors.textMid,
     marginTop: 4,
     textAlign: 'center',
   },

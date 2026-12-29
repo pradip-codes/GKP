@@ -42,21 +42,20 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
 
   const menuItems = [
     { icon: 'person-circle', label: 'Employee Profile', route: '/(app)/employee-profile' },
+    { icon: 'settings', label: 'Settings', route: '/(app)/employee-settings' },
     { icon: 'calendar', label: 'My Attendance', route: '/(app)/attendance' },
-    { icon: 'check-circle', label: 'Update Tasks', route: '/(app)/employee-tasks' },
-    { icon: 'wallet', label: 'My Salary & Payslips', route: '/(app)/employee-payroll' },
+    { icon: 'person-add', label: 'My Referrals & Invite', route: '/(app)/employee-referrals' },
+    { icon: 'briefcase', label: 'HR Department' },
     { icon: 'folder', label: 'Documents & Reports', route: '/(app)/employee-payroll?tab=documents' },
+    { icon: 'cash', label: 'My Salary', route: '/(app)/employee-payroll?tab=salary' },
+    { icon: 'receipt', label: 'My Payslip Requests', route: '/(app)/employee-payroll?tab=payslips' },
+    { icon: 'grid', label: 'More' },
     { icon: 'gift', label: 'My Incentives', route: '/(app)/employee-incentives' },
     { icon: 'cash', label: 'My Wallet & Withdraw', route: '/(app)/wallet' },
     { icon: 'trophy', label: 'Contests', route: '/(app)/employee-contests' },
     ...(isManager ? [{ icon: 'people', label: 'My Team', route: '/(app)/employee-team' }] : []),
     { icon: 'notifications', label: 'Notifications', route: '/(app)/notifications' },
-    { icon: 'headset', label: 'Support', route: '/(app)/support' },
-    { icon: 'settings', label: 'Settings', route: '/(app)/employee-settings' },
-    // Website EmployeeLayout profile menu: Invite Employee / Invite Partner
-    { icon: 'person-add', label: 'Invite Employee / Candidate', route: '/(app)/employee-referrals?type=employee' },
-    { icon: 'handshake', label: 'Invite Partner', route: '/(app)/employee-referrals?type=partner' },
-  ] as { icon: string; label: string; route: string }[];
+  ] as { icon: string; label: string; route?: string }[]; // without a route it is a section title
 
   return (
     <>
@@ -118,7 +117,9 @@ export function EmployeeTopBar({ onMenuPress, unreadCount = 0, isManager = false
             </View>
 
             <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
-              {menuItems.map((item) => (
+              {menuItems.map((item) => !item.route ? (
+                <Text key={item.label} style={[styles.menuSection, { color: themeColors.textLight }]}>{item.label}</Text>
+              ) : (
                 <TouchableOpacity
                   key={item.label}
                   style={[styles.menuItem, { borderBottomColor: themeColors.border }]}
@@ -229,6 +230,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderBottomWidth: 1,
   },
+  menuSection: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1, marginTop: 14, marginBottom: 2, marginLeft: 4 },
   menuItemText: { flex: 1, fontSize: 13.5, fontWeight: '600' },
   menuLogout: { borderBottomWidth: 0, marginTop: 4 },
 });

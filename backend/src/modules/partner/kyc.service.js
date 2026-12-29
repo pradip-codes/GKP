@@ -41,7 +41,7 @@ const uploadKycDocument = async (partnerId, docType, docNumber, fileUrl, s3Key) 
 };
 
 
-const recalculatePartnerKycStatus = async (partnerId, adminUserId = null) => {
+const recalculatePartnerKycStatus = async (partnerId) => {
   const { rows: docs } = await query(`
     SELECT doc_type, verification_status FROM kyc_documents WHERE partner_id = $1
   `, [partnerId]);
@@ -71,27 +71,11 @@ const recalculatePartnerKycStatus = async (partnerId, adminUserId = null) => {
     return 'rejected';
   }
 
-  const approvedDocTypes = docs.filter(d => d.verification_status === 'approved' || d.verified === true).map(d => d.doc_type);
-  const hasPanApproved = approvedDocTypes.includes('pan');
-  const hasChequeApproved = approvedDocTypes.includes('cancelled_cheque') || approvedDocTypes.includes('cancel_cheque');
-  const hasVideoApproved = video && video.verification_status === 'approved';
-
-  if (hasPanApproved && hasChequeApproved && hasVideoApproved) {
-    await query(`
-      UPDATE partner_profiles 
-      SET kyc_status = 'approved',
-          approved_by = $1,
-          approved_at = NOW(),
-          rejection_reason = NULL,
-          kyc_rejection_reason = NULL
-      WHERE id = $2
-    `, [adminUserId, partnerId]);
-
-    const { rows: [partner] } = await query(`SELECT user_id FROM partner_profiles WHERE id = $1`, [partnerId]);
-    if (partner) {
-      await query(`UPDATE users SET status = 'active'::user_status WHERE id = $1`, [partner.user_id]);
-    }
-    return 'approved';
+  // Documents never approve the KYC or activate the account: an admin does that with Approve KYC
+  const isApproved = (types) => docs.some(d => types.includes(d.doc_type) && d.verification_status === 'approved');
+  if (isApproved(['pan']) && isApproved(['cancelled_cheque', 'cancel_cheque']) && video?.verification_status === 'approved') {
+    const { rows: [partner] } = await query(`SELECT kyc_status FROM partner_profiles WHERE id = $1`, [partnerId]);
+    if (partner?.kyc_status === 'approved') return 'approved';
   }
 
   await query(`
@@ -116,7 +100,7 @@ const verifyKycDocument = async (docId, partnerId, isVerified, adminUserId) => {
   
   if (doc) {
     await logAction(adminUserId, 'VERIFY_KYC_DOCUMENT', docId, { doc_type: doc.doc_type, verified: isVerified });
-    await recalculatePartnerKycStatus(partnerId, adminUserId);
+    await recalculatePartnerKycStatus(partnerId);
   }
   
   return doc;

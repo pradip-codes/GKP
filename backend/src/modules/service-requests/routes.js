@@ -7,6 +7,8 @@ const { rechargeLimiter } = require('../../middleware/rate-limit/rateLimit.middl
 const { attachOwnWallet } = require('../wallet/middleware.js');
 const { requireWalletOwner, requireKyc } = require('../recharge/controller.js');
 const { logAction } = require('../admin/audit.service.js');
+const requireDeskAdmin = require('../../middleware/authentication/requireDeskAdmin.middleware.js');
+const { SERVICES } = require('./catalog');
 const service = require('./service');
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -28,8 +30,10 @@ router.use(jwtAuth);
 const staff = [authorize('ADMIN', 'SUPER_ADMIN'), denyAdministrativeOperator, (req, res, next) => (req.user.is_sub_admin ? forbidden(res, 'Sub Admins cannot handle payments') : next())];
 router.get('/admin', staff, handle(async (req, res) => {
   const status = req.query.status === 'OPEN' || service.STATUSES.includes(req.query.status) ? req.query.status : null;
-  return success(res, await service.listAll({ status, ...paging(req.query) }));
+  const id = Object.hasOwn(SERVICES, String(req.query.service)) ? req.query.service : null;
+  return success(res, await service.listAll({ status, service: id, ...paging(req.query) }));
 }));
+router.get('/admin/summary', staff, requireDeskAdmin, handle(async (req, res) => success(res, await service.getSummary())));
 const TOLD = {
   quote: (r) => ['Your price is ready', `${r.service_label} (${r.summary}): ${inr(r.amount)}. Open it to pay from your wallet.`],
   decline: (r) => ['Request not possible', `${r.service_label} (${r.summary}): ${r.staff_note}`],

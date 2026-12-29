@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Modal, RefreshControl, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, KeyboardAvoidingView, Modal, RefreshControl, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
-import { getTickets, createTicket, SupportTicket } from '../../services/support.service';
+import { getTickets, createTicket, getTicketDetail, addReply, SupportTicket } from '../../services/support.service';
 import { FaqAccordion } from '../../components/FaqAccordion';
+import { apiError, Field, KitButton, Sheet } from '../../components/ScreenKit';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
@@ -26,6 +27,73 @@ const OPERATOR_DESIGNATIONS = [
   'SALES EXECUTIVE', 'TELECALLER', 'ADMINISTRATIVE',
 ];
 
+const statusLabel = (status: string) => {
+  const s = String(status || 'open').toLowerCase().replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+const dateTime = (v: string) => new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** One ticket: the full request, the answers and, until it is closed, a reply box. */
+function TicketSheet({ ticket: listed, isAdmin, onClose, onChanged }: {
+  ticket: SupportTicket; isAdmin: boolean; onClose: () => void; onChanged: () => void;
+}) {
+  const { colors } = useTheme();
+  const [ticket, setTicket] = useState(listed);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const refresh = React.useCallback(async () => {
+    const latest = await getTicketDetail(listed.id).catch(() => null); // the list already holds a copy to show
+    if (latest) setTicket(latest);
+  }, [listed.id]);
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const send = async () => {
+    if (sending) return;
+    if (!message.trim()) return setError('Please write a message.');
+    setSending(true);
+    setError('');
+    try {
+      await addReply(ticket.id, message.trim());
+      setMessage('');
+      await refresh();
+      onChanged();
+    } catch (e) {
+      setError(apiError(e, 'Could not send the reply. Please try again.'));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const replies = Array.isArray(ticket.replies) ? ticket.replies : [];
+  const closed = String(ticket.status).toLowerCase() === 'closed';
+  const showReply = !closed;
+  return (
+    <Sheet visible title="Support ticket" onClose={onClose} footer={showReply ? <KitButton title="Send reply" onPress={send} busy={sending} large flex /> : undefined}>
+      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{ticket.subject}</Text>
+      <Text style={{ fontSize: 12.5, color: colors.textMid, marginTop: 4 }}>
+        {[ticket.ticket_number, statusLabel(ticket.status), `${statusLabel(ticket.priority)} priority`, dateTime(ticket.created_at)].filter(Boolean).join(' • ')}
+      </Text>
+      <Text selectable style={{ fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 14, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>{ticket.description}</Text>
+
+      <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text, marginTop: 18, marginBottom: 8 }}>Replies</Text>
+      {replies.length === 0 && <Text style={{ fontSize: 13, color: colors.textMid, marginBottom: 12 }}>No replies yet.</Text>}
+      {replies.map((r, i) => {
+        const fromSupport = r.sender === 'admin';
+        return (
+          <View key={`${r.sent_at}-${i}`} style={{ padding: 12, borderRadius: 12, marginBottom: 10, backgroundColor: fromSupport ? colors.primarySoft : colors.card, borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: fromSupport ? colors.primary : colors.textMid }}>{fromSupport ? 'Support team' : isAdmin ? ticket.first_name || 'Sender' : 'You'}</Text>
+            <Text selectable style={{ fontSize: 13.5, lineHeight: 20, color: colors.text, marginTop: 3 }}>{r.message}</Text>
+            {!!r.sent_at && <Text style={{ fontSize: 11, color: colors.textMid, marginTop: 5 }}>{dateTime(r.sent_at)}</Text>}
+          </View>
+        );
+      })}
+      {showReply && <Field label="Your reply" value={message} onChange={(v) => { setMessage(v); setError(''); }} placeholder="Write a message" multiline maxLength={2000} caps="sentences" error={error} />}
+    </Sheet>
+  );
+}
+
 export default function SupportScreen() {
   const { colors, isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -40,6 +108,8 @@ export default function SupportScreen() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [openTicket, setOpenTicket] = useState<SupportTicket | null>(null);
+  const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN';
 
   // New Ticket Modal State
   const [modalVisible, setModalVisible] = useState(false);
@@ -95,7 +165,7 @@ export default function SupportScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
@@ -117,8 +187,8 @@ export default function SupportScreen() {
             data={tickets}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
-            ListHeaderComponent={
-              <View style={{ marginBottom: spacing.md }}>
+            ListFooterComponent={
+              <View style={{ marginTop: spacing.md }}>
                 <FaqAccordion categories={faqCategories} title={i18n.t('support.help_faq','Help & FAQ')} />
               </View>
             }
@@ -130,14 +200,14 @@ export default function SupportScreen() {
               </View>
             }
             renderItem={({ item }) => (
-              <View style={styles.ticketCard}>
+              <TouchableOpacity style={styles.ticketCard} activeOpacity={0.8} onPress={() => setOpenTicket(item)} accessibilityRole="button" accessibilityLabel={`Open ticket ${item.subject}`}>
                 <View style={styles.ticketHeader}>
                   <Text style={styles.ticketSubject}>{item.subject}</Text>
                   <View style={[
                     styles.statusPill,
                     ['RESOLVED', 'CLOSED'].includes(String(item.status).toUpperCase()) ? styles.statusResolved : styles.statusOpen
                   ]}>
-                    <Text style={styles.statusText}>{item.status}</Text>
+                    <Text style={styles.statusText}>{statusLabel(item.status)}</Text>
                   </View>
                 </View>
                 <Text style={styles.ticketDesc} numberOfLines={2}>{item.description}</Text>
@@ -146,17 +216,21 @@ export default function SupportScreen() {
                     Priority: <Text style={{ fontWeight: 'bold' }}>{item.priority}</Text>
                   </Text>
                   <Text style={styles.ticketMeta}>
-                    {new Date(item.created_at).toLocaleDateString()}
+                    {new Date(item.created_at).toLocaleDateString('en-IN')}
                   </Text>
                 </View>
-              </View>
+              </TouchableOpacity>
             )}
           />
         )}
 
+        {openTicket && (
+          <TicketSheet key={openTicket.id} ticket={openTicket} isAdmin={isAdmin} onClose={() => setOpenTicket(null)} onChanged={fetchSupportTickets} />
+        )}
+
         {/* Create Ticket Modal */}
-        <Modal visible={modalVisible} animationType="slide" transparent>
-          <View style={styles.modalOverlay}>
+        <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
+          <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>{t('support.newTicket')}</Text>
@@ -169,6 +243,7 @@ export default function SupportScreen() {
               <TextInput
                 style={styles.textInput}
                 placeholder={i18n.t('support.brief_summary_of_your_issue','Brief summary of your issue...')}
+                placeholderTextColor={colors.textLight}
                 value={subject}
                 onChangeText={setSubject}
               />
@@ -190,6 +265,7 @@ export default function SupportScreen() {
               <TextInput
                 style={[styles.textInput, styles.textArea]}
                 placeholder={i18n.t('support.describe_your_issue_or_request','Describe your issue or request...')}
+                placeholderTextColor={colors.textLight}
                 value={description}
                 onChangeText={setDescription}
                 multiline
@@ -208,7 +284,7 @@ export default function SupportScreen() {
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </View>
     </SafeAreaView>

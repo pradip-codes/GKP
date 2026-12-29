@@ -24,6 +24,10 @@ const isSuperAdminUser = (user) => SUPER_ROLES.includes(normTitle(user?.role));
 /** True when the user's role or designation is exactly one of these titles. */
 const hasTitle = (user, titles) => titles.includes(normTitle(user?.role)) || titles.includes(normTitle(user?.designation));
 
+/** Handles recharge and travel records: a Super Admin, or an admin without an operator or operational head title. */
+const isDeskAdmin = (user) => isSuperAdminUser(user)
+  || (normTitle(user?.role) === 'ADMIN' && !hasTitle(user, [...DECISION_TITLES, ...QUEUE_TITLES]));
+
 const isAdministrativeOperator = (user) => !isSuperAdminUser(user) && hasTitle(user, ADMINISTRATIVE_OPERATOR_TITLES);
 
 /**
@@ -44,5 +48,5 @@ const getStatusAccessLevel = (user) => {
 };
 
 module.exports = {
-  normTitle, hasTitle, isSuperAdminUser, isAdministrativeOperator, getStatusAccessLevel, SALES_EXEC_TITLES, HDFC_ONLY_TITLES
+  normTitle, hasTitle, isSuperAdminUser, isDeskAdmin, isAdministrativeOperator, getStatusAccessLevel, SALES_EXEC_TITLES, HDFC_ONLY_TITLES
 };

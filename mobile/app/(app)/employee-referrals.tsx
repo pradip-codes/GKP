@@ -10,15 +10,15 @@ import {
   Share,
   Alert,
   Clipboard,
-  Linking,
   TextInput,
-  Modal,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
+import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Icon } from '../../components/Icon';
+import { InviteCards } from '../../components/InviteCards';
 import {
   fetchEmployeeProfile,
   fetchEmployeeCreditCards,
@@ -37,8 +37,11 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
+import { KpiPanel } from '../../components/attendance/attendanceKit';
 
-export default function EmployeeReferralsScreen() {
+/** `embedded`: shown as a tab of another page, so without its own header. */
+export default function EmployeeReferralsScreen({ embedded }: { embedded?: boolean }) {
   useTranslation(); // subscribe to language changes
   const { isDark,  colors  } = useTheme();
   const { width } = useWindowDimensions();
@@ -46,17 +49,10 @@ export default function EmployeeReferralsScreen() {
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const { user } = useAuth();
-  const { type: typeParam } = useLocalSearchParams<{ type?: string }>();
   const role = String((user as any)?.role || '').toUpperCase();
   const isSuperAdmin = role === 'SUPER_ADMIN';
   const isHR = role === 'HR';
   const isAdminOrHr = isSuperAdmin || isHR;
-
-  // Website EmployeeLayout invite modal — EMPLOYEE (careers) or PARTNER register link
-  const [inviteType, setInviteType] = useState<'EMPLOYEE' | 'PARTNER'>(
-    typeParam === 'partner' ? 'PARTNER' : 'EMPLOYEE'
-  );
-  const [copiedLink, setCopiedLink] = useState(false);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -148,23 +144,8 @@ export default function EmployeeReferralsScreen() {
 
   const empCode = refMeta.referralCode || profileData?.employee?.employee_id || (user as any)?.emp_code || (user as any)?.employee_id || (user as any)?.id || 'EMP';
 
-  // Same links as website EmployeeLayout
-  const baseUrl = 'https://gharkapaisa.in';
-  const careerInviteLink = `${baseUrl}/careers/register?ref=${encodeURIComponent(empCode)}`;
-  const partnerInviteLink = `${baseUrl}/partner/register?ref=${encodeURIComponent(empCode)}`;
-  const currentInviteLink = inviteType === 'EMPLOYEE' ? careerInviteLink : partnerInviteLink;
-
-  const handleCopyInviteLink = () => {
-    Clipboard.setString(currentInviteLink);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 3000);
-  };
-
-  const handleShareInviteWhatsApp = () => {
-    const roleTitle = inviteType === 'EMPLOYEE' ? 'Candidate Employee' : 'Partner';
-    const text = encodeURIComponent(`Join GharKaPaisa as a ${roleTitle}! Register using my official referral code (${empCode}): ${currentInviteLink}`);
-    Linking.openURL(`https://api.whatsapp.com/send?text=${text}`).catch(() => {});
-  };
+  // Only a real employee code: an invite sent with anything else would not be credited to this employee
+  const inviteCode = String(refMeta.referralCode || profileData?.employee?.employee_id || (user as any)?.employee_id || (user as any)?.emp_code || '');
 
   const handleShareLink = async (item: EmployeeProductLink) => {
     try {
@@ -293,7 +274,7 @@ export default function EmployeeReferralsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={isAdminOrHr ? colors.primary : colors.primary} />
+        <PageLoader color={isAdminOrHr ? colors.primary : colors.primary} />
         <Text style={styles.loadingText}>{i18n.t('employee_referrals.loading_referral_links','Loading Referrals...')} </Text>
       </View>
     );
@@ -311,19 +292,9 @@ export default function EmployeeReferralsScreen() {
     return (
       <View style={styles.container}>
         {/* Super Admin / HR Header */}
-        <View style={styles.saHeader}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.saBackBtn}>
-            <Icon name="chevron-left" size={24} color={colors.text} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.saHeaderTitle}>
-              {isHR ? 'Referrals Assigned to You' : 'Employee Referrals'}
-            </Text>
-          </View>
-          <TouchableOpacity onPress={() => loadData(true)} style={styles.saRefreshBtn}>
+        {!embedded && <ScreenHeader title="Employee Referrals" right={(<TouchableOpacity onPress={() => loadData(true)} style={styles.saRefreshBtn}>
             <Icon name="refresh-cw" size={17} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity>)} />}
 
         <ScrollView
           style={{ flex: 1 }}
@@ -331,20 +302,18 @@ export default function EmployeeReferralsScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} colors={[colors.primary]} />}
           keyboardShouldPersistTaps="handled"
         >
-          {/* 5 Summary KPI Cards (Website Parity, Super Admin Theme) */}
-          <View style={styles.saKpiGrid}>
-            {[
-              { label: 'Total Referrals', value: refSummary.total ?? referrals.length, color: colors.primary },
-              { label: 'Link Verified', value: refSummary.verified ?? 0, color: colors.primary },
-              { label: 'Interview in Progress', value: refSummary.inPipeline ?? 0, color: '#D97706' },
-              { label: 'Bonus Eligible', value: refSummary.bonusEligible ?? 0, color: '#6366F1' },
-              { label: 'Manually Credited', value: refSummary.bonusCredited ?? 0, color: colors.primary },
-            ].map((s) => (
-              <View key={s.label} style={[styles.saKpiCard, isTablet && { width: '18.8%', flexGrow: 1 }]}>
-                <Text style={styles.saKpiLabel}>{s.label}</Text>
-                <Text style={[styles.saKpiValue, { color: s.color }]}>{s.value}</Text>
-              </View>
-            ))}
+          <View style={{ marginBottom: 12 }}>
+            <KpiPanel
+              title="Total referrals"
+              main={refSummary.total ?? referrals.length}
+              perRow={2}
+              items={[
+                { key: 'verified', label: 'Link verified', count: refSummary.verified ?? 0 },
+                { key: 'pipeline', label: 'In interview', count: refSummary.inPipeline ?? 0 },
+                { key: 'eligible', label: 'Bonus eligible', count: refSummary.bonusEligible ?? 0 },
+                { key: 'credited', label: 'Manually credited', count: refSummary.bonusCredited ?? 0 },
+              ]}
+            />
           </View>
 
           {/* Referral Activity */}
@@ -566,63 +535,7 @@ export default function EmployeeReferralsScreen() {
         </View>
       ) : null}
 
-      {/* Invite card — mirrors website EmployeeLayout invite modal */}
-      <View style={styles.inviteCard}>
-        <View style={styles.inviteToggleRow}>
-          <TouchableOpacity
-            style={[styles.inviteToggleBtn, inviteType === 'EMPLOYEE' && styles.inviteToggleEmployee]}
-            onPress={() => setInviteType('EMPLOYEE')}
-          >
-            <Text style={[styles.inviteToggleText, inviteType === 'EMPLOYEE' && { color: '#FFFFFF' }]}>{i18n.t('employee_referrals.invite_employee','Invite Employee')} </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.inviteToggleBtn, inviteType === 'PARTNER' && styles.inviteTogglePartner]}
-            onPress={() => setInviteType('PARTNER')}
-          >
-            <Text style={[styles.inviteToggleText, inviteType === 'PARTNER' && { color: '#FFFFFF' }]}>{i18n.t('employee_referrals.invite_partner','Invite Partner')} </Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.inviteTitle}>
-          {inviteType === 'EMPLOYEE' ? 'Invite Candidate / Employee' : 'Invite Partner / DSA'}
-        </Text>
-        <Text style={styles.inviteDesc}>
-          {inviteType === 'EMPLOYEE'
-            ? 'Share this link to register new candidate employees. Your referral ID will be tracked automatically upon registration.'
-            : 'Share this link to onboard new financial partners/DSAs under your referral network.'}
-        </Text>
-
-        <View style={styles.inviteRefBadge}>
-          <Text style={styles.inviteRefLabel}>{i18n.t('employee_referrals.your_official_referral_id','Your Official Referral ID:')} </Text>
-          <Text style={styles.inviteRefValue}>{empCode || 'GKP-EMP'}</Text>
-        </View>
-
-        <Text style={styles.inviteLinkLabel}>
-          {inviteType === 'EMPLOYEE' ? 'Careers Register Form Link:' : 'Partner Register Form Link:'}
-        </Text>
-        <View style={styles.inviteLinkRow}>
-          <View style={styles.inviteLinkBox}>
-            <Text style={styles.inviteLinkText} numberOfLines={1}>{currentInviteLink}</Text>
-          </View>
-          <TouchableOpacity style={styles.inviteCopyBtn} onPress={handleCopyInviteLink}>
-            <Icon name={copiedLink ? 'check' : 'copy'} size={14} color="#FFFFFF" />
-            <Text style={styles.inviteCopyText}>{copiedLink ? 'Copied' : 'Copy'}</Text>
-          </TouchableOpacity>
-        </View>
-        {copiedLink && <Text style={styles.inviteCopiedMsg}>{i18n.t('employee_referrals.copied_to_clipboard','✓ Copied to Clipboard!')} </Text>}
-
-        <View style={styles.inviteShareRow}>
-          <TouchableOpacity style={styles.inviteWaBtn} onPress={handleShareInviteWhatsApp}>
-            <Text style={styles.inviteWaText}>{i18n.t('employee_referrals.whatsapp','WhatsApp')} </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.inviteShareBtn}
-            onPress={() => Share.share({ message: `Join GharKaPaisa as a ${inviteType === 'EMPLOYEE' ? 'Candidate Employee' : 'Partner'}! Register using my official referral code (${empCode}): ${currentInviteLink}` }).catch(() => {})}
-          >
-            <Text style={styles.inviteShareText}>{i18n.t('employee_referrals.more','More')} </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <InviteCards code={inviteCode} />
 
       {/* Referral stats — same 5 cards as website EmployeeReferralManagement */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.refStatsScroll} contentContainerStyle={{ gap: 8 }}>
@@ -900,55 +813,12 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.bg,
   },
-  saHeader: {
-    backgroundColor: colors.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  saBackBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
-  },
-  saHeaderTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: colors.text,
-  },
   saRefreshBtn: {
     padding: 7,
     borderRadius: 8,
     backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.border,
-  },
-  saKpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.md,
-  },
-  saKpiCard: {
-    width: '48.5%',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    padding: 12,
-  },
-  saKpiLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textLight,
-  },
-  saKpiValue: {
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 4,
   },
   saSearchBox: {
     flexDirection: 'row',
@@ -1303,148 +1173,6 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
-  },
-  // Invite card — website EmployeeLayout invite modal styles
-  inviteCard: {
-    backgroundColor: colors.card,
-    borderRadius: 8,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  inviteToggleRow: {
-    flexDirection: 'row',
-    backgroundColor: colors.bg,
-    borderRadius: 8,
-    padding: 4,
-    marginBottom: spacing.md,
-  },
-  inviteToggleBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  inviteToggleEmployee: {
-    backgroundColor: colors.primary,
-  },
-  inviteTogglePartner: {
-    backgroundColor: '#F59E0B',
-  },
-  inviteToggleText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.textLight,
-  },
-  inviteTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: colors.text,
-    marginBottom: 4,
-  },
-  inviteDesc: {
-    fontSize: 12,
-    color: colors.textLight,
-    lineHeight: 18,
-    marginBottom: spacing.md,
-  },
-  inviteRefBadge: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: `${colors.primary}40`,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 8,
-    marginBottom: spacing.md,
-  },
-  inviteRefLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textLight,
-  },
-  inviteRefValue: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: colors.primary,
-  },
-  inviteLinkLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: 6,
-  },
-  inviteLinkRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  inviteLinkBox: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    justifyContent: 'center',
-  },
-  inviteLinkText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  inviteCopyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-  },
-  inviteCopyText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  inviteCopiedMsg: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#10B981',
-    marginTop: 6,
-  },
-  inviteShareRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: spacing.md,
-  },
-  inviteWaBtn: {
-    flex: 1,
-    backgroundColor: '#25D366',
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  inviteWaText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  inviteShareBtn: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  inviteShareText: {
-    color: colors.textLight,
-    fontSize: 14,
-    fontWeight: '800',
   },
   // ── Referral tracking (website EmployeeReferralManagement) ──
   refStatsScroll: { flexGrow: 0, marginBottom: spacing.sm },

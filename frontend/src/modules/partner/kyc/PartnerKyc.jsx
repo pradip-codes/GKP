@@ -3,6 +3,7 @@ import { useAuthStore } from '../../../app/store/authStore';
 import { usePartnerStore } from '../../../app/store/partnerStore';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import AadhaarVerify from '../../../components/AadhaarVerify';
 import { 
   MdUploadFile, MdCheckCircle, MdPendingActions, MdError, 
   MdHelpOutline, MdSecurity, MdVisibility, MdDescription, 
@@ -107,6 +108,7 @@ export default function PartnerKyc() {
   const [panFile, setPanFile] = useState(null);
   const [chequeFile, setChequeFile] = useState(null);
   const [panNumber, setPanNumber] = useState('');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
 
   // Video recording states
   const [cameraActive, setCameraActive] = useState(false);
@@ -169,19 +171,18 @@ export default function PartnerKyc() {
   const hasCheque = kycData.documents?.some(d => d.doc_type === 'cancelled_cheque' && d.verification_status !== 'rejected');
   const hasVideo = kycData.video && kycData.video.verification_status !== 'rejected';
   const isBothDocsUploaded = hasPan && hasCheque;
-  const isAllUploaded = hasPan && hasCheque && hasVideo;
+  const aadhaarStatus = kycData.aadhaar?.status || 'missing';
+  const hasAadhaar = aadhaarStatus === 'approved' || aadhaarStatus === 'pending';
+  const isAllUploaded = hasPan && hasCheque && hasAadhaar && hasVideo;
 
   const getProgress = () => {
     if (isApproved) return 100;
     let count = 0;
     if (hasPan) count++;
     if (hasCheque) count++;
+    if (hasAadhaar) count++;
     if (hasVideo) count++;
-
-    if (count === 0) return 0;
-    if (count === 1) return 33;
-    if (count === 2) return 66;
-    return 100;
+    return count * 25;
   };
 
   // Document Helpers
@@ -396,15 +397,16 @@ export default function PartnerKyc() {
   };
 
   const handleSubmitKyc = async () => {
-    // Validate that all 3 mandatory components are uploaded/recorded
+    // Validate that all 4 mandatory components are uploaded/recorded
     const hasPan = kycData.documents?.some(d => d.doc_type === 'pan' && d.verification_status !== 'rejected');
     const hasCheque = kycData.documents?.some(d => d.doc_type === 'cancelled_cheque' && d.verification_status !== 'rejected');
     const hasVideo = kycData.video && kycData.video.verification_status !== 'rejected';
 
-    if (!hasPan || !hasCheque || !hasVideo) {
+    if (!hasPan || !hasCheque || !hasAadhaar || !hasVideo) {
       const missing = [];
       if (!hasPan) missing.push('PAN Card');
       if (!hasCheque) missing.push('Bank Account Proof (Cancelled Cheque)');
+      if (!hasAadhaar) missing.push('Aadhaar OTP verification');
       if (!hasVideo) missing.push('Video Verification');
       return setErrorMsg(`Cannot submit KYC. Please upload/record all mandatory items first: ${missing.join(', ')}.`);
     }
@@ -421,7 +423,7 @@ export default function PartnerKyc() {
         fetchProfile();
       }
     } catch (err) {
-      setErrorMsg(err.response?.data?.message || 'KYC Submission failed. Please ensure all 3 items are uploaded.');
+      setErrorMsg(err.response?.data?.message || 'KYC Submission failed. Please ensure all 4 items are complete.');
     } finally {
       setActionLoading(false);
     }
@@ -514,7 +516,7 @@ export default function PartnerKyc() {
             {isApproved && 'Your identity is fully verified. You now have unrestricted access to Products, Wallet, and Leads.'}
             {isUnderReview && 'Your documentation has been submitted and is pending compliance team approval.'}
             {isRejected && `Reason: ${kycData.rejection_reason || 'Blurry document images'}. Please correct and re-upload the rejected items.`}
-            {status === 'draft' && 'Please complete all three verification stages below and submit your documents.'}
+            {status === 'draft' && 'Please complete all four verification stages below and submit your documents.'}
           </p>
         </div>
       </div>
@@ -540,7 +542,7 @@ export default function PartnerKyc() {
       {/* Grid containing upload zones */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: isMobile ? '1fr' : isTablet ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)',
+        gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)',
         gap: isMobile ? '16px' : isTablet ? '20px' : '24px',
         marginBottom: isMobile ? '24px' : '32px'
       }}>
@@ -788,7 +790,58 @@ export default function PartnerKyc() {
           </div>
         </div>
 
-        {/* Card 3: Video Verification */}
+        {/* Card 3: Aadhaar by OTP. Open while under review too, for a KYC submitted before Aadhaar was required */}
+        <div style={{
+          background: cardBg,
+          border: `1px solid ${aadhaarStatus === 'rejected' ? '#EF4444' : cardBorder}`,
+          borderRadius: isMobile ? '12px' : '16px',
+          padding: isMobile ? '16px' : '24px',
+          boxShadow: isDark ? 'none' : '0 1px 3px rgba(0,0,0,0.06)',
+          wordBreak: 'break-word'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0, fontSize: isMobile ? '15px' : '16px', fontWeight: 800 }}>3. Aadhaar Verification</h3>
+            <span style={{ fontWeight: 700, fontSize: '12px', padding: '4px 8px', borderRadius: '6px', ...{
+              approved: { color: '#10B981', background: '#ECFDF5' },
+              pending: { color: '#F59E0B', background: '#FFFBEB' },
+              rejected: { color: '#EF4444', background: '#FEF2F2' },
+              missing: { color: '#64748B', background: '#F1F5F9' }
+            }[aadhaarStatus] }}>
+              {{ approved: 'Verified', pending: 'Under Review', rejected: 'Rejected', missing: 'Pending' }[aadhaarStatus]}
+            </span>
+          </div>
+          <p style={{ fontSize: isMobile ? '12px' : '13px', color: textSecondary, margin: '0 0 16px 0', lineHeight: 1.5 }}>
+            {kycData.aadhaar?.last4 && hasAadhaar ? `Aadhaar ending ${kycData.aadhaar.last4}. ` : ''}
+            {kycData.aadhaar?.message || (hasAadhaar ? '' : 'Verify with an OTP sent to the mobile number linked with your Aadhaar.')}
+          </p>
+          {!hasAadhaar && (
+            <div>
+              <label htmlFor="kyc-aadhaar" style={{ fontSize: '12px', fontWeight: 700, color: textSecondary, display: 'block', marginBottom: '6px' }}>Aadhaar Number</label>
+              <input
+                id="kyc-aadhaar"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={12}
+                value={aadhaarNumber}
+                onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, ''))}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px',
+                  background: isDark ? '#0F172A' : '#F8FAFC',
+                  border: `1px solid ${cardBorder}`,
+                  borderRadius: '8px',
+                  color: textPrimary,
+                  fontWeight: 600
+                }}
+              />
+              <AadhaarVerify key={aadhaarNumber} aadhaar={aadhaarNumber} required verifyUrl="/partner/kyc/verify-aadhaar" onDone={() => { setAadhaarNumber(''); loadKycDetails(); }} />
+            </div>
+          )}
+        </div>
+
+        {/* Card 4: Video Verification */}
         <div style={{
           background: cardBg,
           border: `1px solid ${isVideoRejected() ? '#EF4444' : cardBorder}`,
@@ -803,7 +856,7 @@ export default function PartnerKyc() {
         }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
-              <h3 style={{ margin: 0, fontSize: isMobile ? '15px' : '16px', fontWeight: 800 }}>3. Video Verification</h3>
+              <h3 style={{ margin: 0, fontSize: isMobile ? '15px' : '16px', fontWeight: 800 }}>4. Video Verification</h3>
               {isApproved || isVideoApproved() ? (
                 <span style={{ color: '#10B981', fontWeight: 700, fontSize: '12px', background: '#ECFDF5', padding: '4px 8px', borderRadius: '6px' }}>Verified</span>
               ) : kycData.video ? (
@@ -1162,8 +1215,8 @@ export default function PartnerKyc() {
             <h3 style={{ margin: 0, fontSize: isMobile ? '15px' : '16px', fontWeight: 800 }}>Submit KYC Application for Review</h3>
             <p style={{ margin: '4px 0 0 0', fontSize: isMobile ? '12px' : '13px', color: isAllUploaded ? '#10B981' : textSecondary, fontWeight: isAllUploaded ? 700 : 400, wordBreak: 'break-word' }}>
               {isAllUploaded 
-                ? 'All 3 mandatory items (PAN, Bank Proof, Video) uploaded! Click submit for Super Admin & Admin review.'
-                : 'Upload PAN Card, Bank Account Proof, and Video Verification to enable submission.'}
+                ? 'All 4 mandatory items (PAN, Bank Proof, Aadhaar, Video) are complete! Click submit for Super Admin & Admin review.'
+                : 'Complete PAN Card, Bank Account Proof, Aadhaar OTP, and Video Verification to enable submission.'}
             </p>
           </div>
           <button 
@@ -1230,6 +1283,7 @@ export default function PartnerKyc() {
               <ul style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <li><strong>PAN Card:</strong> Make sure the text, photo, and signature are completely visible. No corners of the card should be cropped out.</li>
                 <li><strong>Cancelled Cheque:</strong> Your printed name, account number, and IFSC code must be completely readable. Draw two parallel diagonal lines across the cheque writing "CANCELLED" clearly.</li>
+                <li><strong>Aadhaar:</strong> Keep the mobile number linked with your Aadhaar with you. The OTP is sent to it.</li>
                 <li><strong>Video Declaration:</strong> Read the printed statement in a clear voice. Ensure your face is fully lit, looking straight at the camera. Do not wear sunglasses or hats.</li>
               </ul>
             </div>

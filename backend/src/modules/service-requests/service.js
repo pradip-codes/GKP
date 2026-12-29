@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { query } = require('../../config/database');
 const logger = require('../../config/logger');
 const { ensureWallet, syncWalletBalance } = require('../wallet/service');
+const { isDeskAdmin } = require('../../utils/helpers/operatorAccess');
 const { inTransaction, postLedger, fail } = require('../recharge/service');
 const { SERVICES, GENDERS, readDetails, describe, summarise } = require('./catalog');
 
@@ -132,19 +133,45 @@ const listMine = async ({ partnerId, category, page, limit }) => {
 };
 
 /** Waiting for staff first, oldest first; finished ones newest first. */
-const listAll = async ({ status, page, limit }) => {
+const listAll = async ({ status, service = null, page, limit }) => {
   const filter = status === 'OPEN' ? ['REQUESTED', 'PAID'] : status ? [status] : STATUSES;
   const { rows } = await query(
     `SELECT r.*, TRIM(CONCAT(p.first_name, ' ', p.last_name)) AS owner_name, p.partner_code AS owner_code, u.mobile AS owner_mobile, u.role::text AS owner_role,
             COUNT(*) OVER()::int AS total
        FROM partner_service_requests r JOIN partner_profiles p ON p.id = r.partner_id LEFT JOIN users u ON u.id = r.user_id
-      WHERE r.status = ANY($1::text[])
+      WHERE r.status = ANY($1::text[]) AND ($4::text IS NULL OR r.service = $4::text)
       ORDER BY (r.status IN ('PAID','REQUESTED')) DESC, CASE WHEN r.status IN ('PAID','REQUESTED') THEN r.created_at END ASC, r.updated_at DESC
       LIMIT $2 OFFSET $3`,
-    [filter, limit, (page - 1) * limit]
+    [filter, limit, (page - 1) * limit, service]
   );
-  const { rows: counts } = await query(`SELECT status, COUNT(*)::int AS count FROM partner_service_requests GROUP BY status`);
+  const { rows: counts } = await query(`SELECT status, COUNT(*)::int AS count FROM partner_service_requests
+    WHERE ($1::text IS NULL OR service = $1::text) GROUP BY status`, [service]);
   return { requests: rows.map(present), page, limit, total: rows[0]?.total || 0, counts: Object.fromEntries(counts.map((c) => [c.status, c.count])) };
+};
+
+/** Rows of { service, status, count, amount } as totals per status and per service. `todo` waits for our staff. */
+const tally = (rows, todo) => {
+  const found = { total: 0, todo: 0, statuses: {}, amounts: {}, services: {} };
+  for (const { service, status, count, amount } of rows) {
+    const one = found.services[service] || (found.services[service] = { total: 0, todo: 0 });
+    const waiting = todo.includes(status) ? count : 0;
+    found.total += count;
+    found.todo += waiting;
+    one.total += count;
+    one.todo += waiting;
+    found.statuses[status] = (found.statuses[status] || 0) + count;
+    found.amounts[status] = (found.amounts[status] || 0) + Number(amount || 0);
+  }
+  return found;
+};
+
+/** The two sections of the admin dashboards. */
+const getSummary = async () => {
+  const [recharge, travel] = await Promise.all([
+    query(`SELECT service, status, COUNT(*)::int AS count, SUM(amount) AS amount FROM recharge_transactions GROUP BY service, status`),
+    query(`SELECT service, status, COUNT(*)::int AS count, SUM(amount) AS amount FROM partner_service_requests WHERE category = 'travel' GROUP BY service, status`),
+  ]);
+  return { recharge: tally(recharge.rows, ['PENDING']), travel: tally(travel.rows, ['REQUESTED', 'PAID']) };
 };
 
 /** Notifications never stop or undo a request. */
@@ -159,9 +186,9 @@ const notifyOwner = async (userId, request, title, message) => {
 const notifyStaff = async (request, title) => {
   try {
     const { createNotification } = require('../notifications/service.js');
-    const { rows } = await query(`SELECT id FROM users WHERE role::text = 'SUPER_ADMIN' AND COALESCE(is_active, true)`);
-    await Promise.all(rows.map((admin) => createNotification(admin.id, title, `${request.service_label}: ${request.summary}`, 'info', '/super-admin/service-desk')));
+    const { rows } = await query(`SELECT id, role::text AS role, designation FROM users WHERE role::text IN ('SUPER_ADMIN', 'ADMIN') AND COALESCE(is_active, true)`);
+    await Promise.all(rows.filter(isDeskAdmin).map((admin) => createNotification(admin.id, title, `${request.service_label}: ${request.summary}`, 'info', admin.role === 'ADMIN' ? '/admin/service-desk' : '/super-admin/service-desk')));
   } catch (err) { logger.warn(`Service request notification failed: ${err.message}`); }
 };
 
-module.exports = { STATUSES, getCatalog, createRequest, payQuote, cancelRequest, quote, decline, complete, refund, listMine, listAll, notifyOwner, notifyStaff };
+module.exports = { STATUSES, getCatalog, createRequest, payQuote, cancelRequest, quote, decline, complete, refund, listMine, listAll, tally, getSummary, notifyOwner, notifyStaff };

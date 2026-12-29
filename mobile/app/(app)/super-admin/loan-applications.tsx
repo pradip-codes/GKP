@@ -8,18 +8,20 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
-  Modal,
   Alert,
   ScrollView,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 const STATUS_FILTERS = [
   { key: 'all', label: 'All' },
@@ -43,10 +45,10 @@ const UPDATE_STATUSES = ['new', 'in_review', 'verified', 'disbursed', 'rejected'
 
 const statusColor = (status: string) => {
   const s = (status || '').toLowerCase();
-  if (s === 'disbursed' || s === 'verified' || s === 'approved') return '#1D4ED8';
+  if (s === 'disbursed' || s === 'verified' || s === 'approved') return '#0284C7';
   if (s === 'rejected' || s === 'declined') return '#DC2626';
   if (s === 'in_review' || s === 'in review' || s === 'pending') return '#D97706';
-  return '#1D4ED8';
+  return '#0284C7';
 };
 
 const loanTypeLabel = (slug: string) =>
@@ -341,23 +343,30 @@ export default function SuperAdminLoanApplicationsScreen() {
 
   const listHeader = (
     <View style={{ marginBottom: spacing.xs }}>
-      {/* 8 KPI Cards Grid (Website Parity, Super Admin Theme) */}
-      <View style={styles.statsGrid}>
-        {[
-          ['Total', stats.total, colors.primary],
-          ['Loans', stats.loans, '#6366F1'],
-          ['LOC / EOC', stats.locEoc, '#8B5CF6'],
-          ['New', stats.new, colors.primary],
-          ['In Review', stats.inReview, '#D97706'],
-          ['Verified', stats.verified, colors.primary],
-          ['Disbursed', stats.disbursed, colors.primary],
-          ['Rejected', stats.rejected, '#DC2626'],
-        ].map(([label, val, color]) => (
-          <View key={label as string} style={styles.statChip}>
-            <Text style={[styles.statLabel, { color: colors.textLight }]}>{label}</Text>
-            <Text style={[styles.statNum, { color: color as string }]}>{val}</Text>
-          </View>
-        ))}
+      {/* Counts: tapping one lists exactly those, so the other filters are cleared */}
+      <View style={{ marginBottom: 12 }}>
+        <KpiPanel
+          title="Total applications"
+          main={stats.total}
+          selected={statusFilter !== 'all' ? statusFilter : recentTab}
+          onSelect={(key) => {
+            const category = key === 'loans' || key === 'loc_eoc';
+            setRecentTab((category ? key : 'all') as any);
+            setStatusFilter(category || key === 'ALL' ? 'all' : key);
+            setSubFilter('all');
+            setBankFilter('all');
+            setPage(1);
+          }}
+          items={[
+            { key: 'new', label: 'New', count: stats.new },
+            { key: 'in_review', label: 'In review', count: stats.inReview },
+            { key: 'verified', label: 'Verified', count: stats.verified },
+            { key: 'disbursed', label: 'Disbursed', count: stats.disbursed },
+            { key: 'rejected', label: 'Rejected', count: stats.rejected },
+            { key: 'loans', label: 'Loans', count: stats.loans },
+            { key: 'loc_eoc', label: 'LOC / EOC', count: stats.locEoc },
+          ]}
+        />
       </View>
 
       {/* Search Bar */}
@@ -459,21 +468,13 @@ export default function SuperAdminLoanApplicationsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.text }]}>Loan & LOC/EOC Applications</Text>
-        </View>
-        <TouchableOpacity onPress={() => load(true)} style={[styles.refreshBtn, { borderColor: colors.border, backgroundColor: colors.bg }]}>
+      <ScreenHeader title="Loan Applications" right={(<TouchableOpacity onPress={() => load(true)} style={[styles.refreshBtn, { borderColor: colors.border, backgroundColor: colors.bg }]}>
           <Icon name="refresh-cw" size={16} color={colors.primary} />
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <PageLoader color={colors.primary} />
         </View>
       ) : (
         <FlatList
@@ -623,7 +624,7 @@ export default function SuperAdminLoanApplicationsScreen() {
                         return (
                           <TouchableOpacity
                             key={s}
-                            style={[styles.statusOption, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? '#1D4ED815' : 'transparent' }]}
+                            style={[styles.statusOption, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? '#0284C715' : 'transparent' }]}
                             onPress={() => setNewStatus(s)}
                           >
                             <Text style={[styles.statusOptionText, { color: active ? colors.primary : colors.textLight }]}>
@@ -667,42 +668,11 @@ export default function SuperAdminLoanApplicationsScreen() {
 const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    gap: 10,
-    borderBottomWidth: 1,
-  },
-  backBtn: { padding: 4 },
   refreshBtn: {
     padding: 7,
     borderRadius: 8,
     borderWidth: 1,
   },
-  title: { fontSize: 19, fontWeight: '800' },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.sm,
-  },
-  statChip: {
-    width: '23%',
-    minWidth: 74,
-    flexGrow: 1,
-    backgroundColor: C.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  statNum: { fontSize: 16, fontWeight: '800', marginTop: 2 },
-  statLabel: { fontSize: 10, fontWeight: '600' },
   searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',

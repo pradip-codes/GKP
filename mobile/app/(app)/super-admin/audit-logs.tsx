@@ -6,24 +6,25 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   RefreshControl,
-  Modal,
   Clipboard,
   Alert,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors as lightThemeColors, darkColors, ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
 import { Icon } from '../../../components/Icon';
 import { fetchAuditLogs } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
-const BRAND_BLUE = '#1D4ED8';
+const BRAND_BLUE = '#0284C7';
 const PAGE_LIMIT = 15;
 
 // Exact System Action options from website AuditLogs.jsx
@@ -43,8 +44,8 @@ const ACTION_OPTIONS = [
 
 export default function SuperAdminAuditLogsScreen() {
   useTranslation(); // subscribe to language changes
-  const { isDark } = useTheme();
-  const C = useMemo(() => (isDark ? darkColors : lightThemeColors), [isDark]);
+  const { isDark, colors: panelColors } = useTheme();
+  const C = panelColors;
   const styles = useMemo(() => createThemedStyles(isDark, C), [isDark, C]);
 
   const [logs, setLogs] = useState<any[]>([]);
@@ -218,20 +219,9 @@ export default function SuperAdminAuditLogsScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
       {/* Standard Super Admin Header Bar */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={C.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerSubtitle}>{i18n.t('audit_logs.super_admin', 'SUPER ADMIN')}</Text>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {i18n.t('audit_logs.audit_trail_security', 'System Audit Logs')}
-          </Text>
-        </View>
-        <TouchableOpacity style={styles.refreshIconBtn} onPress={onRefresh} disabled={refreshing || loading}>
+      <ScreenHeader title="System Audit Logs" right={(<TouchableOpacity style={styles.refreshIconBtn} onPress={onRefresh} disabled={refreshing || loading}>
           <Icon name="refresh-cw" size={16} color={BRAND_BLUE} />
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       <ScrollView
         style={styles.contentList}
@@ -241,36 +231,15 @@ export default function SuperAdminAuditLogsScreen() {
         }
         keyboardShouldPersistTaps="handled"
       >
-        {/* Title & Description Card (mirrors website AuditLogs.jsx header) */}
-        <View style={styles.introCard}>
-          <View style={styles.introTitleRow}>
-            <View style={styles.introIconBox}>
-              <Icon name="shield" size={20} color={BRAND_BLUE} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.introTitle}>System Audit Logs</Text>
-              <Text style={styles.introDesc}>
-                Monitor administrative actions, policy changes, wallet updates, and profile updates across the platform
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.kpiRow}>
-            <View style={styles.kpiBox}>
-              <Text style={styles.kpiLabel}>Total Records</Text>
-              <Text style={[styles.kpiValue, { color: BRAND_BLUE }]}>{total}</Text>
-            </View>
-            <View style={styles.kpiBox}>
-              <Text style={styles.kpiLabel}>Showing</Text>
-              <Text style={[styles.kpiValue, { color: C.success }]}>{logs.length}</Text>
-            </View>
-            <View style={styles.kpiBox}>
-              <Text style={styles.kpiLabel}>Page</Text>
-              <Text style={[styles.kpiValue, { color: C.text }]}>
-                {page}/{totalPages}
-              </Text>
-            </View>
-          </View>
+        <View style={{ marginBottom: 12 }}>
+          <KpiPanel
+            title="Total records"
+            main={total}
+            items={[
+              { key: 'showing', label: 'On this page', count: logs.length },
+              { key: 'page', label: 'Page', count: `${page} of ${totalPages}` },
+            ]}
+          />
         </View>
 
         {/* Filter Panel (mirrors website AuditLogs.jsx filter card) */}
@@ -379,7 +348,7 @@ export default function SuperAdminAuditLogsScreen() {
         {/* Logs List */}
         {loading ? (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color={BRAND_BLUE} />
+            <PageLoader color={BRAND_BLUE} />
             <Text style={styles.loadingText}>Loading audit logs...</Text>
           </View>
         ) : logs.length === 0 ? (
@@ -592,31 +561,6 @@ const createThemedStyles = (_isDark: boolean, C: ThemeColors) =>
       flex: 1,
       backgroundColor: C.bg,
     },
-    header: {
-      backgroundColor: C.card,
-      paddingHorizontal: spacing.md,
-      paddingTop: 10,
-      paddingBottom: 12,
-      flexDirection: 'row',
-      alignItems: 'center',
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-    },
-    backBtn: {
-      marginRight: spacing.sm,
-      padding: 4,
-    },
-    headerSubtitle: {
-      fontSize: 10,
-      fontWeight: '800',
-      color: C.textLight,
-      letterSpacing: 1.4,
-    },
-    headerTitle: {
-      fontSize: 19,
-      fontWeight: '800',
-      color: C.text,
-    },
     refreshIconBtn: {
       padding: 8,
       borderRadius: 8,
@@ -632,63 +576,6 @@ const createThemedStyles = (_isDark: boolean, C: ThemeColors) =>
       paddingBottom: 48,
     },
 
-    introCard: {
-      backgroundColor: C.card,
-      borderRadius: 14,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: C.border,
-      marginBottom: 14,
-    },
-    introTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 12,
-    },
-    introIconBox: {
-      width: 38,
-      height: 38,
-      borderRadius: 10,
-      backgroundColor: C.primarySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    introTitle: {
-      fontSize: 17,
-      fontWeight: '800',
-      color: C.text,
-    },
-    introDesc: {
-      fontSize: 12.5,
-      color: C.textMid,
-      marginTop: 4,
-      lineHeight: 18,
-    },
-    kpiRow: {
-      flexDirection: 'row',
-      gap: 8,
-      marginTop: 14,
-    },
-    kpiBox: {
-      flex: 1,
-      backgroundColor: C.bgTertiary,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: C.border,
-      paddingVertical: 10,
-      paddingHorizontal: 8,
-      alignItems: 'center',
-    },
-    kpiLabel: {
-      fontSize: 10.5,
-      fontWeight: '700',
-      color: C.textLight,
-    },
-    kpiValue: {
-      fontSize: 16,
-      fontWeight: '900',
-      marginTop: 2,
-    },
 
     filterCard: {
       backgroundColor: C.card,

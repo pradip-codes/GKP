@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, Modal, RefreshControl, Alert, Share, useWindowDimensions,
+  ActivityIndicator, RefreshControl, Alert, Share, useWindowDimensions,
   KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { Icon } from '../../components/Icon';
 import apiClient from '../../services/api';
 import { fetchPartnerApplications, clearPartnerLeadsCache, describeLoadError, PartnerApplicationPage } from '../../services/partnerApplications.service';
-import { lightColors as colors, darkColors } from '../../theme/colors';
 import { useAuth } from '../../contexts/AuthContext';
 import { buildApplicationsExportCsv, exportCsvFile } from '../../utils/csvExport';
 import { ApplicationDetailModal, DetailModalTab } from '../../components/ApplicationDetailModal';
@@ -62,14 +62,13 @@ const fmtDate = (d: any) => {
 export default function PartnerApplicationsScreen() {
   const router = useRouter();
   const { scope } = useLocalSearchParams<{ scope?: string }>();
-  const { isDark } = useTheme();
+  const { isDark, colors: C } = useTheme();
   const { user } = useAuth();
   const { width, height } = useWindowDimensions();
   const isTablet = width >= 768;
   const isCompact = width < 380;
   const isEmployeeRole = String(user?.role || '').toUpperCase() === 'EMPLOYEE';
   const themeColor = isEmployeeRole ? '#0D5CAB' : '#0D5CAB';
-  const C = isDark ? darkColors : colors;
 
   const [applications, setApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

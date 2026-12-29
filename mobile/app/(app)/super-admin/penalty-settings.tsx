@@ -5,14 +5,13 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   Alert,
   Switch,
   RefreshControl,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -21,6 +20,8 @@ import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 interface PenaltyRecord {
   id: string;
@@ -36,7 +37,8 @@ interface PenaltyRecord {
 
 export default function PenaltySettingsScreen() {
   useTranslation(); // subscribe to language changes
-  const { colors: themeColors, isDark } = useTheme();
+  const { colors, isDark } = useTheme();
+  const themeColors = colors;
   const styles = createThemedStyles(themeColors, isDark);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -119,7 +121,7 @@ export default function PenaltySettingsScreen() {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={themeColors.primary} />
+        <PageLoader color={themeColors.primary} />
         <Text style={styles.loadingText}>{i18n.t('penalty_settings.loading_penalty_settings','Loading penalty settings...')} </Text>
       </View>
     );
@@ -131,13 +133,7 @@ export default function PenaltySettingsScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[themeColors.primary]} />}
     >
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Icon name="arrow-left" size={24} color="#fff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{i18n.t('penalty_settings.penalty_settings','Penalty Settings')} </Text>
-        <View style={{ width: 24 }} />
-      </View>
+      <ScreenHeader title="Penalty Settings" />
 
       {/* Penalty System Toggle */}
       <Card style={styles.toggleCard}>
@@ -191,19 +187,15 @@ export default function PenaltySettingsScreen() {
       </Card>
 
       {/* Penalty Summary */}
-      <Card style={styles.summaryCard}>
-        <Text style={styles.sectionTitle}>{i18n.t('penalty_settings.penalty_summary','Penalty Summary')} </Text>
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>{i18n.t('penalty_settings.total_penalties_applied','Total Penalties Applied')} </Text>
-          <Text style={styles.summaryValue}>{penalties.length}</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>{i18n.t('penalty_settings.total_amount_deducted','Total Amount Deducted')} </Text>
-          <Text style={[styles.summaryValue, { color: colors.error }]}>
-            {formatCurrency(totalPenaltyAmount)}
-          </Text>
-        </View>
-      </Card>
+      <View style={{ marginHorizontal: spacing.md, marginBottom: spacing.md }}>
+        <KpiPanel
+          title="Total amount deducted"
+          main={formatCurrency(totalPenaltyAmount)}
+          items={[
+            { key: 'count', label: 'Penalties applied', count: penalties.length },
+          ]}
+        />
+      </View>
 
       {/* Recent Penalties */}
       <Card style={styles.penaltiesCard}>
@@ -262,22 +254,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     color: C.textMid,
     marginTop: spacing.sm,
   },
-  header: {
-    backgroundColor: dark?'#0F172A':'#FFFFFF',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#fff',
-  },
   toggleCard: {
     marginHorizontal: spacing.md,
     marginTop: spacing.md,
@@ -335,24 +311,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     fontSize: 14,
     color: C.text,
     marginLeft: spacing.sm,
-  },
-  summaryCard: {
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  summaryLabel: {
-    fontSize: 14,
-    color: C.textLight,
-  },
-  summaryValue: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: C.text,
   },
   penaltiesCard: {
     marginHorizontal: spacing.md,

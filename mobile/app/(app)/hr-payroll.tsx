@@ -8,10 +8,10 @@ import {
   RefreshControl,
   ActivityIndicator,
   TextInput,
-  Modal,
   Alert,
   Linking,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';

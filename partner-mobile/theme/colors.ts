@@ -458,36 +458,24 @@ export function getPanelFromPath(pathname?: string | null): PanelId | undefined 
 }
 
 /**
- * Infer the panel from the logged-in user's role + designation.
- * Operator/HR designations always map to the admin (orange) panel, even on
- * shared screens (wallet, details…) and even when the account role is
- * EMPLOYEE — matching the website AdminLayout designation grouping.
+ * The panel of the logged-in user, from the account role: employee → green, partner → blue,
+ * super admin → royal blue, every other staff account (admin, HR, operator) → orange.
  */
-export function getPanelFromRole(role?: string | null, designation?: string | null): PanelId {
-  const r = (role || '').toUpperCase().trim();
-  if (r === 'SUPER_ADMIN') return 'superadmin';
-  if (r === 'HR') return 'admin';
-
-  const d = (designation || '').toUpperCase().replace(/[_-]+/g, ' ').trim();
-  if (d) {
-    if (/^(HR|SR\.?\s*HR|SENIOR\s*HR)\b/.test(d) && !/OPERATOR/.test(d)) return 'admin';
-    if (
-      /OPERATIONAL\s*HEAD|OPERATIONS\s*HEAD|BACKEND|ADMINISTRATIVE|OPERATOR|CURABLE|CHECKER|TELECALLER|SALES\s*EXECUTIVE|CARD\s*ACTIVATION|FINAL\s*STATUS|QUERABLE|QUERYABLE|KYC/i.test(d)
-    ) {
-      return 'admin';
-    }
-  }
-
-  switch (r) {
-    case 'ADMIN':
-      return 'admin';
+export function getPanelFromRole(role?: string | null): PanelId {
+  switch ((role || '').toUpperCase().trim()) {
+    case '':
+      return 'main';
+    case 'SUPER_ADMIN':
+    case 'SUB_ADMIN':
+      return 'superadmin';
     case 'EMPLOYEE':
+    case 'CANDIDATE':
       return 'employee';
     case 'PARTNER':
     case 'TEAM_MEMBER':
       return 'partner';
     default:
-      return 'main';
+      return 'admin';
   }
 }
 

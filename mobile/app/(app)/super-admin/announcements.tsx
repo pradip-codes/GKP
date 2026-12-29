@@ -19,12 +19,14 @@ import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import apiClient from '../../../services/api';
 import { exportCsvFile } from '../../../utils/csvExport';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Super Admin Announcement Manager — mirrors the website page
 // (frontend/src/modules/super-admin/notifications/ManageAnnouncements.jsx).
 // The website uses the shared Super Admin theme (`useTheme()`), i.e. the brand
-// green accent (#1D4ED8 light / #00D4AA dark) on a slate/green surface. All KPI
+// sky blue accent (#0284C7 light / #38BDF8 dark) on a light blue surface. All KPI
 // colors, priority/status badges and layout mirror the web page.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -127,26 +129,26 @@ const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }>
 
 /** Super Admin website palette — mirrors ThemeContext LIGHT/DARK + page tokens */
 const getSAColors = (isDark: boolean) => ({
-  bg: isDark ? '#0A0F0D' : '#F5F8F7',
-  bgSecondary: isDark ? '#0D1411' : '#E8F7EF',
-  card: isDark ? '#0F1A17' : '#FFFFFF',
+  bg: isDark ? '#08131C' : '#F0F9FF',
+  bgSecondary: isDark ? '#0C1D2A' : '#E3F3FC',
+  card: isDark ? '#102636' : '#FFFFFF',
   text: isDark ? '#F1F5F9' : '#101828',
   textMid: isDark ? '#CBD5E1' : '#475569',
   textLight: isDark ? '#94A3B8' : '#64748B',
-  primary: isDark ? '#00D4AA' : '#1D4ED8',
-  primaryDark: isDark ? '#00B898' : '#1D4ED8',
-  primarySoft: isDark ? 'rgba(0,212,170,0.15)' : '#DDF8EA',
-  primaryBorder: isDark ? 'rgba(0,212,170,0.45)' : '#A5E6CE',
-  border: isDark ? '#1E293B' : '#E3EBE8',
+  primary: isDark ? '#38BDF8' : '#0284C7',
+  primaryDark: isDark ? '#0EA5E9' : '#0369A1',
+  primarySoft: isDark ? 'rgba(56,189,248,0.18)' : '#E0F2FE',
+  primaryBorder: isDark ? 'rgba(56,189,248,0.45)' : '#7DD3FC',
+  border: isDark ? '#1E3A4C' : '#D5E8F3',
   borderLight: isDark ? '#334155' : '#F1F5F9',
-  inputBg: isDark ? '#0F1A17' : '#FFFFFF',
+  inputBg: isDark ? '#102636' : '#FFFFFF',
   inputBorder: isDark ? '#334155' : '#CBD5E1',
   error: isDark ? '#F87171' : '#F04444',
   errorSoft: isDark ? 'rgba(248,113,113,0.15)' : '#FEF2F2',
   errorBorder: isDark ? 'rgba(248,113,113,0.45)' : '#FCA5A5',
   overlay: 'rgba(0,0,0,0.6)',
   // text and icons on the primary color (the dark theme's accent is too light for white)
-  onPrimary: isDark ? '#06231D' : '#FFFFFF',
+  onPrimary: isDark ? '#08131C' : '#FFFFFF',
   // KPI icon tiles
   kpiBlue: isDark ? 'rgba(2,132,199,0.18)' : '#e0f2fe',
   kpiGreen: isDark ? 'rgba(22,163,74,0.18)' : '#dcfce7',
@@ -564,13 +566,6 @@ export default function SuperAdminAnnouncementsScreen() {
   const priorityBadge = (pri?: string) => PRIORITY_BADGE[(pri || 'MEDIUM').toUpperCase()] || PRIORITY_BADGE.MEDIUM;
   const statusBadge = (st?: string) => STATUS_BADGE[(st || 'DRAFT').toUpperCase()] || STATUS_BADGE.DRAFT;
 
-  const statusCards = [
-    { label: 'All', val: totalCount, icon: 'megaphone', icColor: C.icBlue, bg: C.kpiBlue, filterKey: 'all' },
-    { label: 'Live', val: publishedCount, icon: 'check-circle', icColor: C.icGreen, bg: C.kpiGreen, filterKey: 'published' },
-    { label: 'Scheduled', val: scheduledCount, icon: 'clock', icColor: C.icAmber, bg: C.kpiAmber, filterKey: 'scheduled' },
-    { label: 'Drafts', val: draftCount, icon: 'create', icColor: C.icSlate, bg: C.kpiSlate, filterKey: 'draft' },
-  ];
-
   const activeFilterCount = [filterStatus, filterAudience, filterPriority].filter((f) => f !== 'all').length;
   const resetFilters = () => {
     setFilterStatus('all');
@@ -605,12 +600,7 @@ export default function SuperAdminAnnouncementsScreen() {
   return (
     <View style={styles.container}>
       {/* HEADER */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Go back">
-          <Icon name="chevron-left" size={22} color={C.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>Announcements</Text>
-      </View>
+      <ScreenHeader title="Announcements" />
 
       {/* ACTIONS: refresh, filters and new announcement on one line */}
       <View style={styles.actionRow}>
@@ -730,27 +720,19 @@ export default function SuperAdminAnnouncementsScreen() {
               </View>
             )}
 
-            {/* STATUS CARDS: tap to filter the list */}
-            <View style={styles.statRow}>
-              {statusCards.map((k) => {
-                const on = filterStatus === k.filterKey;
-                return (
-                  <TouchableOpacity
-                    key={k.filterKey}
-                    style={[styles.statCard, on && styles.statCardActive]}
-                    onPress={() => setFilterStatus(k.filterKey)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={`${k.label}: ${k.val}`}
-                  >
-                    <View style={[styles.statIcon, { backgroundColor: k.bg }]}>
-                      <Icon name={k.icon as any} size={15} color={k.icColor} />
-                    </View>
-                    <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{loading ? '–' : k.val}</Text>
-                    <Text style={[styles.statLabel, on && { color: C.primary }]} numberOfLines={1} adjustsFontSizeToFit>{k.label}</Text>
-                  </TouchableOpacity>
-                );
-              })}
+            {/* Counts: tap one to filter the list */}
+            <View style={{ marginBottom: 12 }}>
+              <KpiPanel
+                title="All announcements"
+                main={loading ? '--' : totalCount}
+                selected={filterStatus}
+                onSelect={(key) => setFilterStatus(key === 'ALL' ? 'all' : key)}
+                items={[
+                  { key: 'published', label: 'Live', count: loading ? '--' : publishedCount },
+                  { key: 'scheduled', label: 'Scheduled', count: loading ? '--' : scheduledCount },
+                  { key: 'draft', label: 'Drafts', count: loading ? '--' : draftCount },
+                ]}
+              />
             </View>
 
             {/* SEARCH, EXPORT */}
@@ -793,7 +775,7 @@ export default function SuperAdminAnnouncementsScreen() {
 
             {loading ? (
               <View style={styles.centered}>
-                <ActivityIndicator size="large" color={C.primary} />
+                <PageLoader color={C.primary} />
                 <Text style={styles.loadingText}>Loading announcements...</Text>
               </View>
             ) : filteredAnnouncements.length === 0 ? (
@@ -912,7 +894,7 @@ export default function SuperAdminAnnouncementsScreen() {
 
             {loadingHistory ? (
               <View style={styles.centered}>
-                <ActivityIndicator size="large" color={C.primary} />
+                <PageLoader color={C.primary} />
                 <Text style={styles.loadingText}>Loading announcement audit history...</Text>
               </View>
             ) : filteredHistory.length === 0 ? (
@@ -1414,16 +1396,6 @@ export default function SuperAdminAnnouncementsScreen() {
 const createStyles = (C: SAColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: C.bg },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 10,
-      backgroundColor: C.card,
-    },
-    backBtn: { width: 32, height: 38, alignItems: 'center', justifyContent: 'center' },
-    headerTitle: { fontSize: 19, fontWeight: '800', color: C.text, flex: 1 },
     squareBtn: {
       width: 44,
       height: 44,
@@ -1515,21 +1487,6 @@ const createStyles = (C: SAColors) =>
     chipText: { fontSize: 11.5, fontWeight: '700', color: C.textMid },
     chipTextActive: { color: C.onPrimary },
 
-    statRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-    statCard: {
-      flex: 1,
-      alignItems: 'center',
-      paddingVertical: 10,
-      paddingHorizontal: 4,
-      borderRadius: 12,
-      backgroundColor: C.card,
-      borderWidth: 1.5,
-      borderColor: C.border,
-    },
-    statCardActive: { borderColor: C.primary, backgroundColor: C.primarySoft },
-    statLabel: { fontSize: 11.5, fontWeight: '700', color: C.textLight, marginTop: 1 },
-    statValue: { fontSize: 19, fontWeight: '800', color: C.text, marginTop: 6 },
-    statIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 
     tabsRow: {
       flexDirection: 'row',

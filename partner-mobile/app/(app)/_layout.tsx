@@ -8,18 +8,20 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { LoadingState } from '../../components/LoadingState';
 import { PartnerDock, PartnerDockItem } from '../../components/PartnerDock';
+import { useKeyboardOpen } from '../../components/KeyboardSpace';
 import { PartnerTopBar } from '../../components/PartnerTopBar';
 import { notificationService } from '../../services/notification.service';
 import { PARTNER_HOME } from '../../utils/appAccess';
 
 // Pages open to a partner whose account is not active yet (same list as the website PartnerLayout)
-const RESTRICTED_PATHS = ['/partner-dashboard', '/partner-kyc', '/profile', '/training', '/notifications', '/partner-settings'];
+const RESTRICTED_PATHS = ['/partner-dashboard', '/partner-kyc', '/profile', '/notifications', '/partner-settings'];
 
 // Pages a team member may not open (same list as the website PartnerLayout)
 const TEAM_MEMBER_BLOCKED_PATHS = ['/team', '/partner-reports'];
 
-// Not offered to partners: old links to these pages go to the dashboard
-const REMOVED_PATHS = ['/messenger', '/travel-utilities'];
+// Not offered to partners: old links to these pages go to the dashboard.
+// Marketing and training are hidden for now. To bring them back, remove them here and add them to the menu in PartnerTopBar.
+const REMOVED_PATHS = ['/messenger', '/travel-utilities', '/marketing', '/training'];
 
 const isUnder = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
@@ -30,6 +32,7 @@ export default function PartnerLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   const routeParams = useGlobalSearchParams<{ category?: string }>();
 
   const [notificationUnread, setNotificationUnread] = useState<number>(0);
@@ -107,7 +110,7 @@ export default function PartnerLayout() {
   const dockClearance = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 8) + 86;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: dockClearance }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingBottom: keyboardOpen ? 0 : dockClearance }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, backgroundColor: colors.bg }}>
         <PartnerTopBar notificationUnread={notificationUnread} onMenuPress={() => setMenuOpen(true)} />
       </View>
@@ -143,7 +146,8 @@ export default function PartnerLayout() {
         <Tabs.Screen name="vault" />
         <Tabs.Screen name="wallet" />
       </Tabs>
-      <PartnerDock items={dockItems} />
+      {/* While typing, the space is for the page */}
+      {!keyboardOpen && <PartnerDock items={dockItems} />}
 
       {/* Side menu */}
       {menuOpen && (

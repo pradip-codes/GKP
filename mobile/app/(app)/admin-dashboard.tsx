@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { Icon } from '../../components/Icon';
+import { ServicesOverview } from '../../components/ServicesOverview';
 import apiClient from '../../services/api';
 import { typography } from '../../theme/typography';
 import i18n from '../../i18n';
@@ -29,6 +30,7 @@ export default function AdminDashboardScreen() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [version, setVersion] = useState(0);
   const [stats, setStats] = useState<any>(null);
   const [topPartners, setTopPartners] = useState<any[]>([]);
   const [productStats, setProductStats] = useState<any[]>([]);
@@ -36,7 +38,7 @@ export default function AdminDashboardScreen() {
 
   const fetchData = useCallback(async (isRefresh = false) => {
     try {
-      if (isRefresh) setRefreshing(true); else setLoading(true);
+      if (isRefresh) { setRefreshing(true); setVersion((v) => v + 1); } else setLoading(true);
       const jobs: Promise<any>[] = [
         apiClient.get('/reports/overview'),
         apiClient.get('/reports/daily-analytics', { params: { days: 14 } }),
@@ -137,6 +139,9 @@ export default function AdminDashboardScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* Recharge & Bills and Travel & Transit */}
+      <ServicesOverview version={version} />
 
       {/* Daily Analytics — website DailyAnalyticsSection parity (last 14 days) */}
       {dailyAnalytics.length > 0 && (() => {

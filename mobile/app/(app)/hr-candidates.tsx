@@ -10,8 +10,8 @@ import {
   Alert,
   Linking,
   RefreshControl,
-  Modal,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
 import { typography } from '../../theme/typography';
@@ -65,6 +65,7 @@ type ModalState =
 
 export default function HrCandidatesScreen() {
   const { colors, isDark } = useTheme();
+  const accent = isDark ? colors.primaryDark : colors.primary; // solid enough for white text in dark mode
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   useTranslation(); // subscribe to language changes
   const cardBg = isDark ? colors.card : '#FFFFFF';
@@ -384,25 +385,25 @@ export default function HrCandidatesScreen() {
 
                   <View style={styles.quickRow}>
                     <TouchableOpacity style={styles.quickBtn} onPress={() => setModal({ kind: 'detail', candidate })}>
-                      <Icon name="eye" size={14} color={'#EA580C'} />
-                      <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('common.view', 'View')}</Text>
+                      <Icon name="eye" size={14} color={accent} />
+                      <Text style={[styles.quickBtnText, { color: accent }]}>{i18n.t('common.view', 'View')}</Text>
                     </TouchableOpacity>
                     {candidate.resume_url ? (
                       <TouchableOpacity style={styles.quickBtn} onPress={() => Linking.openURL(candidate.resume_url as string)}>
-                        <Icon name="file-text" size={14} color={'#EA580C'} />
-                        <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('hr_candidates.view_resume', 'Resume')}</Text>
+                        <Icon name="file-text" size={14} color={accent} />
+                        <Text style={[styles.quickBtnText, { color: accent }]}>{i18n.t('hr_candidates.view_resume', 'Resume')}</Text>
                       </TouchableOpacity>
                     ) : null}
                     {candidate.mobile_number ? (
                       <TouchableOpacity style={styles.quickBtn} onPress={() => Linking.openURL(`tel:${candidate.mobile_number}`)}>
-                        <Icon name="call" size={14} color={'#EA580C'} />
-                        <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('common.call', 'Call')}</Text>
+                        <Icon name="call" size={14} color={accent} />
+                        <Text style={[styles.quickBtnText, { color: accent }]}>{i18n.t('common.call', 'Call')}</Text>
                       </TouchableOpacity>
                     ) : null}
                     {candidate.email_id ? (
                       <TouchableOpacity style={styles.quickBtn} onPress={() => Linking.openURL(`mailto:${candidate.email_id}`)}>
-                        <Icon name="mail" size={14} color={'#EA580C'} />
-                        <Text style={[styles.quickBtnText, { color: '#EA580C' }]}>{i18n.t('common.email', 'Email')}</Text>
+                        <Icon name="mail" size={14} color={accent} />
+                        <Text style={[styles.quickBtnText, { color: accent }]}>{i18n.t('common.email', 'Email')}</Text>
                       </TouchableOpacity>
                     ) : null}
                   </View>
@@ -576,7 +577,7 @@ export default function HrCandidatesScreen() {
       {/* ── Reject Modal ── */}
       <Modal visible={modal.kind === 'reject'} transparent animationType="slide" onRequestClose={() => setModal({ kind: 'none' })}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: cardBg }]}>
+          <ScrollView style={[[styles.modalCard, { backgroundColor: cardBg }], { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <ModalHeader title={i18n.t('hr_candidates.rejectTitle', 'Reject Candidate')} colors={colors} onClose={() => setModal({ kind: 'none' })} />
             <Field label={i18n.t('hr_candidates.rejectionReason', 'Rejection Reason')} colors={colors}>
               <TextInput
@@ -596,7 +597,7 @@ export default function HrCandidatesScreen() {
               onCancel={() => setModal({ kind: 'none' })}
               onConfirm={submitReject}
             />
-          </View>
+          </ScrollView>
         </View>
       </Modal>
     </View>
@@ -657,7 +658,7 @@ const ModalActions = ({
     <TouchableOpacity style={[modalActionStyles.btn, { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border }]} onPress={onCancel}>
       <Text style={[modalActionStyles.btnText, { color: colors.text }]}>{i18n.t('common.cancel', 'Cancel')}</Text>
     </TouchableOpacity>
-    <TouchableOpacity style={[modalActionStyles.btn, { backgroundColor: confirmColor || '#EA580C' }]} onPress={onConfirm} disabled={loading}>
+    <TouchableOpacity style={[modalActionStyles.btn, { backgroundColor: confirmColor || colors.primaryDark }]} onPress={onConfirm} disabled={loading}>
       {loading ? <ActivityIndicator size="small" color="#FFF" /> : <Text style={modalActionStyles.btnText}>{confirmLabel}</Text>}
     </TouchableOpacity>
   </View>

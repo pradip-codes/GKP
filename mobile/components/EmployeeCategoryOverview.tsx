@@ -9,10 +9,10 @@ import {
   ActivityIndicator,
   Share,
   RefreshControl,
-  Modal,
   Image,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardModal as Modal } from './KeyboardSpace';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../contexts/ThemeContext';
 import { Icon, IconName } from './Icon';

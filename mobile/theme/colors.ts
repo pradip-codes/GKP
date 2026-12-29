@@ -3,7 +3,7 @@
 //   main       → website canonical emerald (Home / Login / Register / public)
 //   employee   → deeper green   (website EmployeeLayout: #008A60 → #065F46)
 //   partner    → brand blue     (website PartnerLayout BRAND #0D5CAB)
-//   superadmin → royal/navy blue (website Admin/SuperAdmin #3B82F6 → #1D4ED8)
+//   superadmin → sky blue       (#0284C7)
 //   admin      → orange          (Admin / HR / Operator panels)
 // Every panel is fully defined for BOTH light and dark mode.
 // Semantic colours (success/warning/error) stay identical across all panels.
@@ -297,43 +297,43 @@ const partnerDark = withPanel(darkColors, {
 }, true);
 
 const superadminLight = withPanel(lightColors, {
-  primary: '#1D4ED8',
-  primaryDark: '#1E3A8A',
-  primaryLight: '#3B82F6',
-  primarySoft: '#EAF0FE',
-  blue: '#1D4ED8',
-  blueLight: '#EAF0FE',
-  teal: '#1D4ED8',
-  tealDim: '#1E3A8A',
-  navy: '#172554',
-  navyMid: '#1D4ED8',
-  tealGlow: 'rgba(29, 78, 216, 0.15)',
-  bg: '#EFF4FC',
-  bgSecondary: '#E6EEFA',
-  sidebar: '#172554',
-  sidebarGradient: '#1E3A8A',
+  primary: '#0284C7',
+  primaryDark: '#0369A1',
+  primaryLight: '#0EA5E9',
+  primarySoft: '#E0F2FE',
+  blue: '#0284C7',
+  blueLight: '#E0F2FE',
+  teal: '#0284C7',
+  tealDim: '#0369A1',
+  navy: '#0C4A6E',
+  navyMid: '#0284C7',
+  tealGlow: 'rgba(2, 132, 199, 0.15)',
+  bg: '#F0F9FF',
+  bgSecondary: '#E3F3FC',
+  sidebar: '#0C4A6E',
+  sidebarGradient: '#0369A1',
 }, false);
 
 const superadminDark = withPanel(darkColors, {
-  primary: '#60A5FA',
-  primaryDark: '#3B82F6',
-  primaryLight: '#93C5FD',
-  primarySoft: 'rgba(59, 130, 246, 0.18)',
-  blue: '#60A5FA',
-  blueLight: 'rgba(59, 130, 246, 0.18)',
-  teal: '#60A5FA',
-  tealDim: '#3B82F6',
-  navy: '#172554',
-  navyMid: '#1D4ED8',
-  tealGlow: 'rgba(59, 130, 246, 0.18)',
-  bg: '#0B1120',
-  bgSecondary: '#101A30',
-  bgTertiary: '#14213D',
-  card: '#14213D',
-  cardElevated: '#1A2A4D',
-  inputBg: '#14213D',
-  sidebar: '#172554',
-  sidebarGradient: '#1E3A8A',
+  primary: '#38BDF8',
+  primaryDark: '#0EA5E9',
+  primaryLight: '#7DD3FC',
+  primarySoft: 'rgba(56, 189, 248, 0.18)',
+  blue: '#38BDF8',
+  blueLight: 'rgba(56, 189, 248, 0.18)',
+  teal: '#38BDF8',
+  tealDim: '#0EA5E9',
+  navy: '#0C4A6E',
+  navyMid: '#0284C7',
+  tealGlow: 'rgba(56, 189, 248, 0.18)',
+  bg: '#08131C',
+  bgSecondary: '#0C1D2A',
+  bgTertiary: '#102636',
+  card: '#102636',
+  cardElevated: '#163247',
+  inputBg: '#102636',
+  sidebar: '#0C4A6E',
+  sidebarGradient: '#075985',
 }, true);
 
 const adminLight = withPanel(lightColors, {
@@ -399,7 +399,7 @@ export const PANEL_PRIMARY_LIGHT: Record<PanelId, string> = {
   main: '#008A60',
   employee: '#047857',
   partner: '#0D5CAB',
-  superadmin: '#1D4ED8',
+  superadmin: '#0284C7',
   admin: '#EA580C',
 };
 
@@ -455,36 +455,24 @@ export function getPanelFromPath(pathname?: string | null): PanelId | undefined 
 }
 
 /**
- * Infer the panel from the logged-in user's role + designation.
- * Operator/HR designations always map to the admin (orange) panel, even on
- * shared screens (wallet, details…) and even when the account role is
- * EMPLOYEE — matching the website AdminLayout designation grouping.
+ * The panel of the logged-in user, from the account role: employee → green, partner → blue,
+ * super admin → royal blue, every other staff account (admin, HR, operator) → orange.
  */
-export function getPanelFromRole(role?: string | null, designation?: string | null): PanelId {
-  const r = (role || '').toUpperCase().trim();
-  if (r === 'SUPER_ADMIN') return 'superadmin';
-  if (r === 'HR') return 'admin';
-
-  const d = (designation || '').toUpperCase().replace(/[_-]+/g, ' ').trim();
-  if (d) {
-    if (/^(HR|SR\.?\s*HR|SENIOR\s*HR)\b/.test(d) && !/OPERATOR/.test(d)) return 'admin';
-    if (
-      /OPERATIONAL\s*HEAD|OPERATIONS\s*HEAD|BACKEND|ADMINISTRATIVE|OPERATOR|CURABLE|CHECKER|TELECALLER|SALES\s*EXECUTIVE|CARD\s*ACTIVATION|FINAL\s*STATUS|QUERABLE|QUERYABLE|KYC/i.test(d)
-    ) {
-      return 'admin';
-    }
-  }
-
-  switch (r) {
-    case 'ADMIN':
-      return 'admin';
+export function getPanelFromRole(role?: string | null): PanelId {
+  switch ((role || '').toUpperCase().trim()) {
+    case '':
+      return 'main';
+    case 'SUPER_ADMIN':
+    case 'SUB_ADMIN':
+      return 'superadmin';
     case 'EMPLOYEE':
+    case 'CANDIDATE':
       return 'employee';
     case 'PARTNER':
     case 'TEAM_MEMBER':
       return 'partner';
     default:
-      return 'main';
+      return 'admin';
   }
 }
 

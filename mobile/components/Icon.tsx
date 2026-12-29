@@ -301,6 +301,7 @@ const ICON_MAP: Record<string, IoniconName> = {
   'message-square': 'chatbubble',
   'merge': 'git-merge',
   'plus': 'add',
+  'minus': 'remove',
   'git-branch': 'git-branch',
   'create': 'create',
   'create-outline': 'create-outline',

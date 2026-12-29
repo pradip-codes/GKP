@@ -16,7 +16,7 @@ import { router } from 'expo-router';
 import apiClient from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { colors as lightThemeColors, darkColors, ThemeColors } from '../../theme/colors';
+import type { ThemeColors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
 import { buildCsvString, exportCsvFile, isInsuranceRow, maskMobileLast4, maskPanLast4 } from '../../utils/csvExport';
 
@@ -59,8 +59,7 @@ const DATE_PRESETS = [
 export default function PartnerReportsScreen() {
   const insets = useSafeAreaInsets();
   const { user, userRole } = useAuth();
-  const { isDark } = useTheme();
-  const baseC = isDark ? darkColors : lightThemeColors;
+  const { isDark, colors: baseC } = useTheme();
   const C = useMemo(
     () => ({
       ...baseC,

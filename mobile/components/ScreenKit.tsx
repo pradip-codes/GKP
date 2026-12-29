@@ -1,30 +1,51 @@
 import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, KeyboardTypeOptions, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, KeyboardTypeOptions, Modal, ScrollView, KeyboardAvoidingView, Platform, StyleProp, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { spacing } from '../theme/spacing';
+import { isSuperAdminPanelRole } from '../utils/subAdminUtils';
 import { Icon } from './Icon';
+import { LogoLoader } from './LogoLoader';
 
 /** Small building blocks shared by the management and form screens. */
 
 export const apiError = (e: any, fallback: string): string =>
   e?.response?.data?.message || e?.message || fallback;
 
-export function ScreenHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+/**
+ * Back arrow, page name and the page's own buttons. The Super Admin panel shows only the buttons;
+ * its arrow appears just where onBack steps back inside the page.
+ */
+export function ScreenHeader({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: React.ReactNode; onBack?: () => void }) {
   const { colors } = useTheme();
+  const { userRole } = useAuth();
+  const plain = isSuperAdminPanelRole(userRole);
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/' as any));
+  if (plain && !onBack && !right) return null;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.card }}>
-      <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/' as any))} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back">
-        <Icon name="arrow-left" size={20} color={colors.text} />
-      </TouchableOpacity>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: spacing.md, paddingVertical: plain ? 6 : spacing.md, minHeight: plain ? 48 : undefined, borderBottomWidth: plain ? 0 : 1, borderBottomColor: colors.border, backgroundColor: plain ? colors.bg : colors.card }}>
+      {(!plain || !!onBack) && (
+        <TouchableOpacity onPress={onBack || goBack} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Go back from ${title}`}>
+          <Icon name="arrow-left" size={plain ? 24 : 20} color={colors.text} />
+        </TouchableOpacity>
+      )}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{title}</Text>
-        {!!subtitle && <Text style={{ fontSize: 12, color: colors.textMid, marginTop: 2 }}>{subtitle}</Text>}
+        {!plain && <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text }}>{title}</Text>}
+        {!plain && !!subtitle && <Text style={{ fontSize: 12, color: colors.textMid, marginTop: 2 }}>{subtitle}</Text>}
       </View>
       {right}
     </View>
   );
+}
+
+/** Shown while a page or list loads: the turning logo in the Super Admin panel, a spinner in the others. */
+export function PageLoader({ color, style }: { color?: string; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme();
+  const { userRole } = useAuth();
+  if (!isSuperAdminPanelRole(userRole)) return <ActivityIndicator size="large" color={color || colors.primary} style={style} />;
+  return <View accessible accessibilityLabel="Loading" style={style}><LogoLoader size={84} /></View>;
 }
 
 export function KitButton({ title, onPress, icon, color, outline, busy, disabled, flex, large }: {
@@ -121,7 +142,7 @@ export function ListState({ loading, error, empty, emptyText, onRetry }: {
   loading?: boolean; error?: string; empty?: boolean; emptyText?: string; onRetry?: () => void;
 }) {
   const { colors } = useTheme();
-  if (loading) return <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 36 }} />;
+  if (loading) return <PageLoader style={{ marginVertical: 36 }} />;
   if (error) {
     return (
       <View style={{ alignItems: 'center', gap: 12, paddingVertical: 32 }}>
@@ -143,7 +164,7 @@ export function Sheet({ visible, title, onClose, children, footer }: {
   const bottom = Math.max(spacing.md, useSafeAreaInsets().bottom + 8);
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
         <View style={{ maxHeight: '90%', backgroundColor: colors.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text style={{ flex: 1, fontSize: 16, fontWeight: '800', color: colors.text }}>{title}</Text>

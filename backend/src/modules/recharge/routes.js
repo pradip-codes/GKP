@@ -3,6 +3,7 @@ const router = express.Router();
 const ctrl = require('./controller.js');
 const jwtAuth = require('../../middleware/authentication/jwtAuth.middleware.js');
 const requireSuperAdmin = require('../../middleware/authentication/requireSuperAdmin.middleware.js');
+const requireDeskAdmin = require('../../middleware/authentication/requireDeskAdmin.middleware.js');
 const { attachOwnWallet } = require('../wallet/middleware.js');
 const { rechargeLimiter, billFetchLimiter } = require('../../middleware/rate-limit/rateLimit.middleware.js');
 
@@ -11,7 +12,8 @@ router.all('/callback', express.text({ type: 'text/*' }), ctrl.callback);
 
 router.use(jwtAuth);
 
-router.get('/admin/transactions', requireSuperAdmin, ctrl.listAll);
+// Admins read the list. Only a Super Admin settles a payment or sees the provider balance.
+router.get('/admin/transactions', requireDeskAdmin, ctrl.listAll);
 router.post('/admin/transactions/:id/resolve', requireSuperAdmin, ctrl.resolve);
 
 router.get('/admin/balance', requireSuperAdmin, ctrl.getBalance);

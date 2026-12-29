@@ -8,13 +8,13 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
-  Modal,
   Alert,
   Linking,
   ScrollView,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { canExportData } from '../../../utils/subAdminUtils';
@@ -26,6 +26,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Direct Leads' },
@@ -243,7 +245,7 @@ export default function SuperAdminLeadsScreen() {
 
         <View style={styles.cardActions}>
           <TouchableOpacity
-            style={[styles.actionBtn, { backgroundColor: '#1D4ED815' }]}
+            style={[styles.actionBtn, { backgroundColor: '#0284C715' }]}
             onPress={() => { setStatusTarget(item); setStatusModalVisible(true); }}
           >
             <Icon name="edit" size={14} color={colors.primary} />
@@ -277,24 +279,17 @@ export default function SuperAdminLeadsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* 4 KPI Cards (Website 2x2 Grid) */}
-      <View style={styles.statsRow}>
-        <View style={styles.statChip}>
-          <Text style={styles.statLabel}>Total Direct Leads</Text>
-          <Text style={[styles.statNum, { color: colors.primary }]}>{total}</Text>
-        </View>
-        <View style={styles.statChip}>
-          <Text style={styles.statLabel}>Active Batch (Today)</Text>
-          <Text style={[styles.statNum, { color: colors.primary }]}>{todayCount}</Text>
-        </View>
-        <View style={styles.statChip}>
-          <Text style={styles.statLabel}>Credit Card Leads</Text>
-          <Text style={[styles.statNum, { color: colors.primary }]}>{ccCount}</Text>
-        </View>
-        <View style={styles.statChip}>
-          <Text style={styles.statLabel}>Insurance Leads</Text>
-          <Text style={[styles.statNum, { color: '#D97706' }]}>{insCount}</Text>
-        </View>
+      {/* The last three count only the leads on this page of the list */}
+      <View style={{ marginTop: spacing.sm }}>
+        <KpiPanel
+          title="Direct leads"
+          main={total}
+          items={[
+            { key: 'today', label: 'Today', count: todayCount },
+            { key: 'cards', label: 'Credit card', count: ccCount },
+            { key: 'insurance', label: 'Insurance', count: insCount },
+          ]}
+        />
       </View>
 
       {/* Category Tabs */}
@@ -343,19 +338,12 @@ export default function SuperAdminLeadsScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Direct Product Leads</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Direct Product Leads" />
 
       {/* Leads List */}
       {loading && leads.length === 0 ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <PageLoader color={colors.primary} />
           <Text style={styles.loadingText}>Loading direct product leads...</Text>
         </View>
       ) : (
@@ -492,54 +480,6 @@ const createThemedStyles = (C: ThemeColors) => {
   container: {
     flex: 1,
     backgroundColor: C.bg,
-  },
-  header: {
-    backgroundColor: C.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  backBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: C.text,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: spacing.sm,
-  },
-  statChip: {
-    width: '48.5%',
-    backgroundColor: C.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  statNum: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: C.primary,
-    marginTop: 2,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: C.textLight,
   },
   categoryRow: {
     gap: 8,

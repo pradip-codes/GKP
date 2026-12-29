@@ -93,7 +93,11 @@ const listMine = handle(async (req, res) =>
 
 const listAll = handle(async (req, res) => {
   const status = STATUSES.includes(req.query.status) ? req.query.status : null;
-  return success(res, await service.listTransactions({ status, ...paging(req.query) }));
+  const id = Object.hasOwn(OPERATORS, String(req.query.service)) ? req.query.service : null;
+  const found = await service.listTransactions({ status, service: id, ...paging(req.query) });
+  // What the provider pays us is for the Super Admin only
+  if (String(req.user.role).toUpperCase() === 'ADMIN') found.transactions.forEach((txn) => { delete txn.provider_commission; });
+  return success(res, found);
 });
 
 /** An admin confirms, from the RechargKit panel, how a PENDING order ended. */

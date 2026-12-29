@@ -1,6 +1,7 @@
 import apiClient from './api';
 
 export interface SupportTicket {
+  first_name?: string;
   id: string;
   ticket_number?: string;
   subject: string;
@@ -11,11 +12,9 @@ export interface SupportTicket {
   created_at: string;
   updated_at: string;
   replies?: Array<{
-    id: string;
+    sender: 'admin' | 'partner';
     message: string;
-    sender_name: string;
-    sender_role: string;
-    created_at: string;
+    sent_at: string;
   }>;
 }
 

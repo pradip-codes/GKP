@@ -527,52 +527,39 @@ async function executeCheckIn({ reqUser, body = {} }) {
   }
 
   const todayDate = await getKolkataDateString();
-  const { attendanceType, status: resolvedStatus, isPartTime } = evaluateAttendanceType(new Date());
 
   // Find today's attendance row across ALL linked employee profiles so a
   // check-in marked against a duplicate profile is reused instead of
   // creating a second row (or hitting the unique constraint).
   const { rows: [existingAny] } = await query(
-    `SELECT id, employee_id, check_in_time, check_out_time
+    `SELECT id, employee_id, check_in_time, check_out_time, attendance_type
      FROM employee_attendance
      WHERE employee_id = ANY($1::uuid[]) AND attendance_date = $2
-     ORDER BY (employee_id = $3::uuid) DESC, (check_in_time IS NOT NULL) DESC, created_at DESC
+     ORDER BY (check_in_time IS NOT NULL) DESC, (employee_id = $3::uuid) DESC, created_at DESC
      LIMIT 1`,
     [employeeIds, todayDate, employeeId]
   );
 
-  let attendance;
-  if (existingAny) {
-    // Idempotent upsert on the existing row (keeps first check-in timestamp,
-    // refreshes status/type — same semantics as the previous ON CONFLICT).
-    const { rows: [upd] } = await query(
-      `UPDATE employee_attendance
-       SET check_in_time = COALESCE(check_in_time, NOW()),
-           check_in = COALESCE(check_in, NOW()),
-           status = $2,
-           attendance_type = $3,
-           updated_at = NOW()
-       WHERE id = $1
-       RETURNING id, check_in_time, check_out_time, commitments_submitted_at, status, attendance_type`,
-      [existingAny.id, resolvedStatus, attendanceType]
-    );
-    attendance = upd;
-  } else {
-    const { rows: [ins] } = await query(
-      `INSERT INTO employee_attendance
-       (employee_id, attendance_date, check_in_time, check_in, status, attendance_type, verification_status, source, created_at, updated_at)
-       VALUES ($1, $2, NOW(), NOW(), $3, $4, 'VERIFIED', 'WEB', NOW(), NOW())
-       ON CONFLICT (employee_id, attendance_date) DO UPDATE SET
-         check_in_time = COALESCE(employee_attendance.check_in_time, NOW()),
-         check_in = COALESCE(employee_attendance.check_in, NOW()),
-         status = $3,
-         attendance_type = $4,
-         updated_at = NOW()
-       RETURNING id, check_in_time, check_out_time, commitments_submitted_at, status, attendance_type`,
-      [employeeId, todayDate, resolvedStatus, attendanceType]
-    );
-    attendance = ins;
+  // This route never marks attendance on its own: the check-in must come from a
+  // session where this employee's own face and location were verified.
+  let attendance = existingAny;
+  if (!attendance?.check_in_time) {
+    const verificationSessionId = body?.verification_session_id;
+    if (!verificationSessionId) {
+      const error = new Error('Face and location verification is required to mark attendance.');
+      error.statusCode = 403;
+      error.code = 'VERIFICATION_REQUIRED';
+      throw error;
+    }
+    attendance = await require('../attendance/attendance.service').checkIn({
+      verificationSessionId,
+      reqUser,
+      source: reqUser?.client_type === 'MOBILE' ? 'MOBILE' : 'WEB',
+    });
   }
+
+  const attendanceType = attendance.attendance_type || 'FULL_TIME';
+  const isPartTime = attendanceType === 'PART_TIME';
 
   // Trigger carry-over check
   await carryOverPendingTasks(employeeId, todayDate);

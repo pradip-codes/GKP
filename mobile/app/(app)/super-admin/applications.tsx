@@ -8,17 +8,17 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
-  Modal,
   Alert,
   ScrollView,
   Linking,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { canExportData } from '../../../utils/subAdminUtils';
 import HdfcMisUploadModal, { canUserUploadHdfcMis } from '../../../components/HdfcMisUploadModal';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -33,6 +33,8 @@ import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 
 export default function SuperAdminApplicationsScreen() {
@@ -547,20 +549,12 @@ export default function SuperAdminApplicationsScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>{i18n.t('applications.applications_control','Applications Tracking')} </Text>
-        </View>
-        <TouchableOpacity
+      <ScreenHeader title="Applications Tracking" right={(<TouchableOpacity
           style={[styles.headerIconBtn, { borderColor: colors.border, backgroundColor: colors.bg }]}
           onPress={() => loadApplications(true)}
         >
           <Icon name="refresh-cw" size={16} color={colors.primary} />
-        </TouchableOpacity>
-      </View>
+        </TouchableOpacity>)} />
 
       <ScrollView
         style={{ flex: 1 }}
@@ -579,7 +573,7 @@ export default function SuperAdminApplicationsScreen() {
           </TouchableOpacity>
           {canUploadHdfcMis && (
             <TouchableOpacity
-              style={[styles.exportBtn, { backgroundColor: '#0D9488', flex: 1, justifyContent: 'center', marginLeft: 0 }]}
+              style={[styles.exportBtn, { backgroundColor: '#0284C7', flex: 1, justifyContent: 'center', marginLeft: 0 }]}
               onPress={() => setHdfcUploadOpen(true)}
             >
               <Icon name="upload-cloud" size={14} color="#fff" />
@@ -645,19 +639,19 @@ export default function SuperAdminApplicationsScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* 4 KPI Summary Cards (2x2 Grid, Super Admin Theme) */}
-        <View style={styles.statsGrid}>
-          {[
-            ['Pending', stats.pending, colors.primary],
-            ['Op. Verified', stats.opVerified, '#D97706'],
-            ['Approved', stats.approved, colors.primary],
-            ['Rejected', stats.rejected, '#DC2626'],
-          ].map(([label, val, color]) => (
-            <View key={label as string} style={styles.statChip}>
-              <Text style={styles.statLabel}>{label}</Text>
-              <Text style={[styles.statNum, { color: color as string }]}>{val}</Text>
-            </View>
-          ))}
+        {/* Counts of the applications listed below */}
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+          <KpiPanel
+            title="Applications"
+            main={applications.length}
+            perRow={2}
+            items={[
+              { key: 'pending', label: 'Pending', count: stats.pending },
+              { key: 'opVerified', label: 'Op. verified', count: stats.opVerified },
+              { key: 'approved', label: 'Approved', count: stats.approved },
+              { key: 'rejected', label: 'Rejected', count: stats.rejected },
+            ]}
+          />
         </View>
 
         {/* Inline Search & Quick Status Pills */}
@@ -814,7 +808,7 @@ export default function SuperAdminApplicationsScreen() {
       {/* Main List */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <PageLoader color={colors.primary} />
           <Text style={styles.loadingText}>{i18n.t('applications.fetching_live_applications','Fetching live applications...')} </Text>
         </View>
       ) : (
@@ -913,7 +907,7 @@ export default function SuperAdminApplicationsScreen() {
 
             <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
               {drawerLoading ? (
-                <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 30 }} />
+                <PageLoader color={colors.primary} style={{ marginVertical: 30 }} />
               ) : drawerTab === 'overview' ? (
                 <View>
                   {[
@@ -1151,20 +1145,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     flex: 1,
     backgroundColor: C.bg,
   },
-  header: {
-    backgroundColor: C.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  backBtn: {
-    marginRight: spacing.sm,
-    padding: 4,
-  },
   headerIconBtn: {
     padding: 7,
     borderRadius: 8,
@@ -1176,25 +1156,10 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
   },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-  },
   inlineSearchWrap: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
-  },
-  headerTitleWrap: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: C.text,
   },
   headerSubtitle: {
     fontSize: 12,
@@ -1428,17 +1393,6 @@ const createThemedStyles = (C: ThemeColors, dark: boolean) => {
     paddingBottom: 8,
     marginBottom: 14,
   },
-  statChip: {
-    width: '48.5%',
-    backgroundColor: C.card,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: C.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  statNum: { fontSize: 18, fontWeight: '800', marginTop: 2 },
-  statLabel: { fontSize: 11, fontWeight: '600', color: C.textLight },
   drawerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

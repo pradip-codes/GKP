@@ -8,14 +8,14 @@ import {
   ActivityIndicator,
   RefreshControl,
   TextInput,
-  Modal,
   Alert,
   Linking,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { spacing } from '../../../theme/spacing';
 import { Icon } from '../../../components/Icon';
 import {
@@ -26,6 +26,8 @@ import apiClient from '../../../services/api';
 import { FaqAccordion } from '../../../components/FaqAccordion';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 const STATUS_TABS = [
   { id: 'ALL', label: 'All' },
@@ -37,7 +39,8 @@ const STATUS_TABS = [
 
 export default function SuperAdminSupportScreen() {
   useTranslation();
-  const { colors: themeC, isDark } = useTheme();
+  const { colors, isDark } = useTheme();
+  const themeC = colors;
   const styles = createThemedStyles(themeC);
   const router = useRouter();
 
@@ -185,49 +188,39 @@ export default function SuperAdminSupportScreen() {
     switch (s) {
       case 'RESOLVED':
       case 'CLOSED':
-        return { bg: '#1D4ED820', text: themeC.primary };
+        return { bg: '#0284C720', text: themeC.primary };
       case 'IN_PROGRESS':
-        return { bg: '#1D4ED820', text: themeC.primary };
+        return { bg: '#0284C720', text: themeC.primary };
       default:
         return { bg: '#F59E0B20', text: '#D97706' };
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Icon name="chevron-left" size={24} color={themeC.text} />
-          </TouchableOpacity>
-          <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitle}>{i18n.t('support.support_desk', 'Support Desk')}</Text>
-            <Text style={styles.headerSubtitle}>{i18n.t('support.resolve_member_applicant_inquiries', 'Resolve member & applicant inquiries')}</Text>
-          </View>
-          <TouchableOpacity style={styles.refreshBtn} onPress={() => loadTickets(true)}>
+        <ScreenHeader title="Support Desk" right={(<TouchableOpacity style={styles.refreshBtn} onPress={() => loadTickets(true)}>
             <Icon name="refresh-cw" size={16} color={themeC.primary} />
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity>)} />
 
         <ScrollView
           style={styles.flex1}
           contentContainerStyle={styles.scrollContent}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadTickets(true)} tintColor={themeC.primary} />}
         >
-          {/* KPI Summary Grid */}
-          <View style={styles.kpiGrid}>
-            {[
-              { label: 'Total Tickets', value: tickets.length, color: themeC.primary },
-              { label: 'Open', value: openCount, color: '#F59E0B' },
-              { label: 'Active', value: activeCount, color: '#8B5CF6' },
-              { label: 'Resolved', value: resolvedCount, color: themeC.primary },
-            ].map((k) => (
-              <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
-                <Text style={styles.kpiLabel}>{k.label}</Text>
-                <Text style={[styles.kpiValue, { color: k.color }]}>{k.value}</Text>
-              </View>
-            ))}
+          <View style={{ marginBottom: 12 }}>
+            <KpiPanel
+              title="All tickets"
+              main={tickets.length}
+              selected={statusFilter}
+              onSelect={setStatusFilter}
+              items={[
+                { key: 'OPEN', label: 'Open', count: openCount },
+                { key: 'IN_PROGRESS', label: 'Active', count: activeCount },
+                { key: 'RESOLVED', label: 'Resolved', count: resolvedCount },
+              ]}
+            />
           </View>
 
           {/* Search */}
@@ -273,7 +266,7 @@ export default function SuperAdminSupportScreen() {
           {/* Content */}
           {loading ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color={themeC.primary} />
+              <PageLoader color={themeC.primary} />
               <Text style={styles.loadingText}>{i18n.t('support.fetching_support_tickets', 'Fetching support tickets...')}</Text>
             </View>
           ) : paginatedTickets.length === 0 ? (
@@ -333,7 +326,7 @@ export default function SuperAdminSupportScreen() {
                         <Text style={styles.replyBtnText}>View / Reply</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.replyBtn, { backgroundColor: '#1D4ED818', borderColor: '#1D4ED840' }]}
+                        style={[styles.replyBtn, { backgroundColor: '#0284C718', borderColor: '#0284C740' }]}
                         onPress={() => {
                           setSelectedTicket(item);
                           setNewStatus(String(item.status || 'OPEN').toUpperCase() === 'OPEN' ? 'RESOLVED' : String(item.status).toUpperCase());
@@ -559,21 +552,6 @@ const createThemedStyles = (C: ThemeColors) => {
     container: { flex: 1, backgroundColor: C.bg },
     flex1: { flex: 1 },
     scrollContent: { padding: spacing.md, paddingBottom: 48 },
-    header: {
-      backgroundColor: C.bg,
-      paddingHorizontal: spacing.md,
-      paddingTop: 10,
-      paddingBottom: spacing.sm,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-    backBtn: { padding: 4 },
-    headerTitleWrap: { flex: 1 },
-    headerTitle: { fontSize: 19, fontWeight: '800', color: C.text },
-    headerSubtitle: { fontSize: 12, color: C.textMid, marginTop: 1 },
     refreshBtn: {
       width: 36,
       height: 36,
@@ -584,19 +562,6 @@ const createThemedStyles = (C: ThemeColors) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
-    kpiCard: {
-      flexGrow: 1,
-      flexBasis: '47%',
-      backgroundColor: C.card,
-      borderWidth: 1,
-      borderColor: C.border,
-      borderLeftWidth: 4,
-      borderRadius: 8,
-      padding: 12,
-    },
-    kpiLabel: { fontSize: 10.5, fontWeight: '700', color: C.textLight, textTransform: 'uppercase' },
-    kpiValue: { fontSize: 20, fontWeight: '900', marginTop: 4 },
     searchWrap: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -667,9 +632,9 @@ const createThemedStyles = (C: ThemeColors) => {
       alignItems: 'center',
       paddingVertical: 7,
       paddingHorizontal: 12,
-      backgroundColor: '#1D4ED815',
+      backgroundColor: '#0284C715',
       borderWidth: 1,
-      borderColor: '#1D4ED840',
+      borderColor: '#0284C740',
       borderRadius: 8,
       gap: 5,
     },

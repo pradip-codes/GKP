@@ -8,11 +8,11 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   TextInput,
-  Modal,
   ScrollView,
   Alert,
   Linking,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useAuth } from '../../contexts/AuthContext';
 import { Icon } from '../../components/Icon';
 import { fetchPartnerTeamMembers, fetchPartnerTeamDashboard } from '../../services/partner.service';

@@ -6,6 +6,7 @@ const { getPaginationParams } = require('../../utils/helpers/helpers');
 const { success, created, error, notFound, paginate } = require('../../utils/response/response');
 const { logAction } = require('../admin/audit.service.js');
 const logger = require('../../config/logger');
+const { autoVerifyPartnerKyc, getAadhaarKyc, AADHAAR_FAILED } = require('./kyc-auto-verify.service.js');
 
 // GET /Partners/:PartnerId/profile (Partner profile)
 const getProfile = async (req, res, next) => {
@@ -136,6 +137,12 @@ const updateProfile = async (req, res, next) => {
   }
 };
 
+/** Checks the PAN and bank proof that were just uploaded. */
+const verifyUploaded = async (partnerId, uploaded) => {
+  const kinds = [...(uploaded.includes('pan') ? ['pan'] : []), ...(uploaded.includes('cancelled_cheque') ? ['bank'] : [])];
+  if (kinds.length) await autoVerifyPartnerKyc(partnerId, kinds);
+};
+
 // POST /Partners/:PartnerId/kyc-documents — Partner KYC (multer fields: aadhaar, pan, gst_cert, cancelled_cheque)
 const uploadKYCDocuments = async (req, res, next) => {
   try {
@@ -192,6 +199,7 @@ const uploadKYCDocuments = async (req, res, next) => {
       }
     }
 
+    await verifyUploaded(PartnerId, uploaded);
     // Bulk upload documents without automatically marking KYC under review
     return success(res, { uploaded }, `${uploaded.length} document(s) uploaded successfully.`);
   } catch (err) {
@@ -545,6 +553,7 @@ const uploadSelfKYC = async (req, res, next) => {
       }
     }
 
+    await verifyUploaded(PartnerId, uploaded);
     // Log the KYC upload to audit logs
     await logAction(req, 'UPLOAD_KYC', PartnerId, { uploaded });
 
@@ -1692,6 +1701,14 @@ const getUploadedFile = (req) => {
   return null;
 };
 
+/** The saved document with the result of its automatic check. */
+const withCheck = (doc, check) => ({
+  ...doc,
+  verification_status: check?.status || 'pending',
+  verified: check?.status === 'approved',
+  rejection_reason: check?.status === 'rejected' ? check.message : null,
+});
+
 const uploadPan = async (req, res, next) => {
   try {
     const partnerId = req.partner?.id || req.user.partner_id;
@@ -1728,7 +1745,10 @@ const uploadPan = async (req, res, next) => {
         file_url = COALESCE(EXCLUDED.file_url, kyc_documents.file_url),
         s3_key = COALESCE(EXCLUDED.s3_key, kyc_documents.s3_key),
         verification_status = 'pending',
+        rejection_reason = NULL,
         verified = false,
+        verified_by = NULL,
+        verified_at = NULL,
         uploaded_at = NOW()
       RETURNING *
     `, [partnerId, cleanPan, url, key]);
@@ -1737,7 +1757,8 @@ const uploadPan = async (req, res, next) => {
       await query(`UPDATE partner_profiles SET pan_number = $1 WHERE id = $2`, [cleanPan, partnerId]).catch(() => {});
     }
 
-    return success(res, doc, 'PAN document saved successfully');
+    const { pan: check } = await autoVerifyPartnerKyc(partnerId, ['pan']);
+    return success(res, withCheck(doc, check), check?.message || 'PAN document saved successfully');
   } catch (err) {
     next(err);
   }
@@ -1755,13 +1776,18 @@ const uploadCheque = async (req, res, next) => {
       return error(res, 'Cancelled cheque file or bank details are required', 400);
     }
 
+    let bankChanged = false;
     // Persist bank details to partner_bank_details (account number is encrypted at rest)
     if (account_number || ifsc_code || bank_name || account_holder_name) {
-      const { encrypt } = require('../../utils/helpers/crypto');
+      const { encrypt, decrypt } = require('../../utils/helpers/crypto');
+      // The same account that is checked and paid to: the primary one
       const { rows: [existingBank] } = await query(
-        `SELECT id FROM partner_bank_details WHERE partner_id = $1 LIMIT 1`,
+        `SELECT id, account_number, ifsc_code FROM partner_bank_details WHERE partner_id = $1 ORDER BY is_primary DESC NULLS LAST LIMIT 1`,
         [partnerId]
       );
+      const newNumber = account_number && !String(account_number).includes('*') ? String(account_number).trim() : null;
+      bankChanged = Boolean((newNumber && newNumber !== decrypt(existingBank?.account_number))
+        || (ifsc_code && String(ifsc_code).trim().toUpperCase() !== existingBank?.ifsc_code));
 
       const sets = [];
       const vals = [];
@@ -1791,7 +1817,14 @@ const uploadCheque = async (req, res, next) => {
     }
 
     if (!file) {
-      return success(res, {}, 'Bank details saved successfully');
+      // Proof that was approved for another account does not cover this one, and a rejected one gets a new check
+      await query(`
+        UPDATE kyc_documents
+        SET verification_status = 'pending', verified = false, verified_by = NULL, verified_at = NULL, rejection_reason = NULL
+        WHERE partner_id = $1 AND doc_type = 'cancelled_cheque' AND ($2::boolean OR verification_status = 'rejected')
+      `, [partnerId, bankChanged]);
+      const { bank: check } = await autoVerifyPartnerKyc(partnerId, ['bank']);
+      return success(res, withCheck({}, check), check?.message || 'Bank details saved successfully');
     }
 
     const { url, key } = await uploadToS3(file.buffer, file.originalname, `kyc/${partnerId}`);
@@ -1803,13 +1836,53 @@ const uploadCheque = async (req, res, next) => {
         file_url = EXCLUDED.file_url,
         s3_key = EXCLUDED.s3_key,
         verification_status = 'pending',
+        rejection_reason = NULL,
         verified = false,
+        verified_by = NULL,
+        verified_at = NULL,
         uploaded_at = NOW()
       RETURNING *
     `, [partnerId, url, key]);
 
-    return success(res, doc, 'Cancelled cheque uploaded successfully');
+    const { bank: check } = await autoVerifyPartnerKyc(partnerId, ['bank']);
+    return success(res, withCheck(doc, check), check?.message || 'Cancelled cheque uploaded successfully');
   } catch (err) {
+    next(err);
+  }
+};
+
+/** POST /partner/kyc/verify-aadhaar. The number is saved only once its OTP is right. */
+const verifyKycAadhaar = async (req, res, next) => {
+  try {
+    const partnerId = req.partner?.id;
+    if (!partnerId) return error(res, 'Partner profile not found', 404);
+    const { isAadhaarVerified, confirmAadhaar } = require('../verification/identity-check.service.js');
+    const aadhaar = String(req.body?.aadhaar ?? '').replace(/[\s-]/g, '');
+    const [refId, otp] = [req.body?.ref_id, req.body?.otp].map((v) => String(v ?? '').trim());
+    if (!/^[2-9]\d{11}$/.test(aadhaar)) return error(res, 'Enter a valid 12-digit Aadhaar number');
+
+    const { rows: [profile] } = await query('SELECT aadhaar_number FROM partner_profiles WHERE id = $1', [partnerId]);
+    if (!profile) return error(res, 'Partner profile not found', 404);
+    const { rows: [other] } = await query('SELECT 1 FROM partner_profiles WHERE aadhaar_number = $1 AND id <> $2 LIMIT 1', [aadhaar, partnerId]);
+    if (other) return error(res, 'This Aadhaar is already registered with another account.', 409);
+    const owner = req.user.email || req.user.id;
+    if (profile.aadhaar_number && profile.aadhaar_number !== aadhaar && await isAadhaarVerified(profile.aadhaar_number, owner)) {
+      return error(res, 'Your Aadhaar is already verified. Please contact support to change it.', 409);
+    }
+
+    if (!await isAadhaarVerified(aadhaar, owner)) {
+      if (!/^[A-Z0-9-]{1,64}$/i.test(refId)) return error(res, 'Request a new OTP');
+      if (!/^\d{4,8}$/.test(otp)) return error(res, 'Enter the OTP');
+      const verified = await confirmAadhaar(aadhaar, owner, refId, otp, { keepFailure: true });
+      await logAction(req, 'IDENTITY_VERIFICATION', partnerId, { type: 'aadhaar', number: `XXXX${aadhaar.slice(-4)}`, verified });
+      if (!verified) return error(res, AADHAAR_FAILED, 422);
+    }
+    await query('UPDATE partner_profiles SET aadhaar_number = $1 WHERE id = $2', [aadhaar, partnerId]);
+    const result = await getAadhaarKyc(partnerId);
+    return success(res, result, result.message || 'Aadhaar verified successfully.');
+  } catch (err) {
+    if (err.code === '23505') return error(res, 'This Aadhaar is already registered with another account.', 409);
+    if (err.statusCode) return error(res, err.message, err.statusCode);
     next(err);
   }
 };
@@ -1856,6 +1929,13 @@ const submitKyc = async (req, res, next) => {
     const partnerId = req.partner?.id || req.user.partner_id;
     if (!partnerId) return error(res, 'Partner profile not found', 404);
 
+    // Checks that got no answer when the document was saved
+    const { rows: waiting } = await query(
+      `SELECT doc_type FROM kyc_documents WHERE partner_id = $1 AND doc_type IN ('pan', 'cancelled_cheque') AND verification_status = 'pending'`,
+      [partnerId]
+    );
+    if (waiting.length) await autoVerifyPartnerKyc(partnerId, waiting.map((d) => (d.doc_type === 'pan' ? 'pan' : 'bank')));
+
     const { rows: [pan] } = await query(
       `SELECT verification_status FROM kyc_documents WHERE partner_id = $1 AND doc_type = 'pan' ORDER BY uploaded_at DESC LIMIT 1`,
       [partnerId]
@@ -1873,6 +1953,11 @@ const submitKyc = async (req, res, next) => {
 
     if (!pan || !cheque || !video) {
       return error(res, 'Cannot submit KYC. Please upload all required documents: PAN Card, Bank Account Proof (Cancelled Cheque), and Verification Video.', 400);
+    }
+
+    const aadhaar = await getAadhaarKyc(partnerId);
+    if (['missing', 'rejected'].includes(aadhaar.status)) {
+      return error(res, 'Cannot submit KYC. Please verify your Aadhaar with the OTP first.', 400);
     }
 
     if (pan.verification_status === 'rejected' || cheque.verification_status === 'rejected' || video.verification_status === 'rejected') {
@@ -1923,9 +2008,11 @@ const getKycStatus = async (req, res, next) => {
     const { rows: [video] } = await query(`SELECT id, verification_status FROM partner_videos WHERE partner_id = $1`, [partnerId]);
 
     let progress = 0;
-    if (pan) progress += 33;
-    if (cheque) progress += 33;
-    if (video) progress += 34;
+    const aadhaar = await getAadhaarKyc(partnerId);
+    if (pan) progress += 25;
+    if (cheque) progress += 25;
+    if (['approved', 'pending'].includes(aadhaar.status)) progress += 25;
+    if (video) progress += 25;
 
     return success(res, {
       kyc_status: partner?.kyc_status || 'draft',
@@ -1935,6 +2022,7 @@ const getKycStatus = async (req, res, next) => {
       documents: {
         pan: pan ? { status: pan.verification_status } : null,
         cancelled_cheque: cheque ? { status: cheque.verification_status } : null,
+        aadhaar: aadhaar.status === 'missing' ? null : { status: aadhaar.status },
         verification_video: video ? { status: video.verification_status } : null
       }
     });
@@ -1960,7 +2048,7 @@ const getKycDetails = async (req, res, next) => {
 
     const { rows: [bankDetails] } = await query(`
       SELECT bank_name, account_number, ifsc_code, account_holder_name, is_verified
-      FROM partner_bank_details WHERE partner_id = $1
+      FROM partner_bank_details WHERE partner_id = $1 ORDER BY is_primary DESC NULLS LAST LIMIT 1
     `, [partnerId]);
 
     let bank = null;
@@ -1980,7 +2068,7 @@ const getKycDetails = async (req, res, next) => {
     }
 
     const { rows: documents } = await query(`
-      SELECT id, doc_type, doc_number, file_url, s3_key, verification_status, verified, uploaded_at 
+      SELECT id, doc_type, doc_number, file_url, s3_key, verification_status, verified, rejection_reason, uploaded_at 
       FROM kyc_documents 
       WHERE partner_id = $1
     `, [partnerId]);
@@ -1999,6 +2087,7 @@ const getKycDetails = async (req, res, next) => {
       partner: partner || null,
       bank_details: bank,
       documents,
+      aadhaar: await getAadhaarKyc(partnerId).catch((err) => { logger.error(`Aadhaar KYC status not read: ${err.message}`); return null; }),
       video
     });
   } catch (err) {
@@ -2290,6 +2379,7 @@ module.exports = {
   uploadPan,
   uploadCheque,
   uploadVideo,
+  verifyKycAadhaar,
   submitKyc,
   getKycStatus,
   getKycDetails,

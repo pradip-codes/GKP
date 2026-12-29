@@ -16,7 +16,7 @@ interface FaqAccordionProps {
  * Used in Support, employee/partner settings and other help surfaces.
  */
 export function FaqAccordion({ categories, title = 'Frequently Asked Questions' }: FaqAccordionProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [activeCategory, setActiveCategory] = useState(categories?.[0] || FAQ_CATEGORIES[0].id);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
@@ -25,10 +25,10 @@ export function FaqAccordion({ categories, title = 'Frequently Asked Questions' 
     : FAQ_CATEGORIES;
   const current = visible.find((c) => c.id === activeCategory) || visible[0];
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = colors.card;
+  const bgSecondary = colors.bg;
   const borderCol = colors.border;
-  const accent = '#0F766E';
+  const accent = colors.primary;
 
   if (!current) return null;
 

@@ -6,23 +6,25 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  ActivityIndicator,
   TextInput,
-  Modal,
   FlatList,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { LogoLoader } from '../../../components/LogoLoader';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { Icon } from '../../../components/Icon';
 import { isSubAdminUser } from '../../../utils/subAdminUtils';
 import apiClient from '../../../services/api';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { ServicesOverview } from '../../../components/ServicesOverview';
+import { PageLoader } from '../../../components/ScreenKit';
 
 // Mobile port of website SuperAdminOverview.jsx — Master Control Overview
 // Tabs: overview | customers | partners | employees | team | applications | admins | financials
@@ -30,10 +32,10 @@ import { useTranslation } from 'react-i18next';
 type TabId = 'overview' | 'customers' | 'partners' | 'employees' | 'team' | 'applications' | 'admins' | 'financials';
 
 // Home-page teal palette
-const TEAL = '#1D4ED8';
-const TEAL_DARK = '#1D4ED8';
-const TEAL_MID = '#1D4ED8';
-const TEAL_LIGHT = '#1D4ED8';
+const TEAL = '#0284C7';
+const TEAL_DARK = '#0284C7';
+const TEAL_MID = '#0284C7';
+const TEAL_LIGHT = '#0284C7';
 const TEAL_DEEP = '#0A4E8C';
 
 const inr = (n: any) => `₹${parseFloat(n || 0).toLocaleString('en-IN')}`;
@@ -44,17 +46,20 @@ export default function SuperAdminOverviewScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const isSubAdmin = isSubAdminUser(user);
-  const { colors: tc, isDark } = useTheme() as any;
-  const cardBg = isDark ? '#12121a' : '#ffffff';
-  const bgSecondary = isDark ? '#181824' : '#f8faff';
-  const border = isDark ? '#222234' : colors.border;
+  const { colors, isDark } = useTheme();
+  const tc = colors;
+  const styles = createThemedStyles(colors);
+  const cardBg = colors.card;
+  const bgSecondary = colors.bgSecondary;
+  const border = colors.border;
   const borderColor = border;
-  const textPrimary = isDark ? '#f4f4f8' : '#111827';
-  const textMuted = isDark ? '#9ca3af' : '#6b7280';
+  const textPrimary = colors.text;
+  const textMuted = colors.textMid;
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [version, setVersion] = useState(0);
   const [overviewData, setOverviewData] = useState<any>(null);
   const [customersList, setCustomersList] = useState<any[]>([]);
   const [partnersList, setPartnersList] = useState<any[]>([]);
@@ -82,7 +87,7 @@ export default function SuperAdminOverviewScreen() {
 
   const fetchMasterData = useCallback(async (isRefresh = false) => {
     try {
-      if (isRefresh) setRefreshing(true); else setLoading(true);
+      if (isRefresh) { setRefreshing(true); setVersion((v) => v + 1); } else setLoading(true);
       const [overviewRes, customersRes, partnersRes, teamRes, appsRes, adminsRes, walletBalRes, employeesRes, ledgerRes, withdrawalsRes] = await Promise.allSettled([
         apiClient.get('/reports/overview'),
         apiClient.get('/reports/customers'),
@@ -251,6 +256,21 @@ export default function SuperAdminOverviewScreen() {
     { label: 'Total Customers', value: stats.customers, color: TEAL_LIGHT, tab: 'customers' as TabId },
   ].filter((k) => !(isSubAdmin && k.hideForSubAdmin));
 
+  // Each card leads with its first number; a sub-admin gets only the cards and numbers they may see
+  const kpiGroups = [
+    ['Total Leads', 'Pending Leads', 'Approved Leads', 'Rejected Leads', 'Total Customers'],
+    ['Total Commission', 'Commission Pending', 'Total Withdrawals', 'Pending Withdrawal Value', 'Pending Withdrawals'],
+    ['Total Partners', 'Pending KYC', 'Total Employees', 'Total Admins', 'Active Admins'],
+    ['Total Products', 'Total Banks'],
+  ]
+    .map((labels) => labels.flatMap((label) => kpis.filter((k) => k.label === label)))
+    .filter((group) => group.length > 0)
+    .map(([first, ...rest]) => ({
+      title: first.label,
+      main: first.value,
+      items: rest.map((k) => ({ key: k.label, label: k.label, count: k.value, fixed: !k.tab })),
+    }));
+
   const allTabs: { id: TabId; label: string; hideForSubAdmin?: boolean }[] = [
     { id: 'overview', label: 'System Overview' },
     { id: 'customers', label: `Customers (${stats.customers})` },
@@ -265,9 +285,9 @@ export default function SuperAdminOverviewScreen() {
 
   const processBadge = (pt?: string) => {
     const map: Record<string, { label: string; color: string; bg: string }> = {
-      lead_punching: { label: 'Partner Punch', color: TEAL, bg: '#E8F5F0' },
-      linked_share: { label: 'Linked Share', color: TEAL_DEEP, bg: '#E8F5F0' },
-      direct_bank: { label: 'Direct Bank', color: TEAL_MID, bg: '#E8F5F0' },
+      lead_punching: { label: 'Partner Punch', color: TEAL, bg: '#E0F2FE' },
+      linked_share: { label: 'Linked Share', color: TEAL_DEEP, bg: '#E0F2FE' },
+      direct_bank: { label: 'Direct Bank', color: TEAL_MID, bg: '#E0F2FE' },
       physical_process: { label: 'Physical Process', color: '#F59E0B', bg: colors.warningSoft },
     };
     const b = map[pt || 'lead_punching'] || { label: pt || 'Partner Punch', color: '#6B7280', bg: '#F3F4F6' };
@@ -299,7 +319,7 @@ export default function SuperAdminOverviewScreen() {
             <TouchableOpacity onPress={() => setModal({ type: null })}><Icon name="x" size={20} color={textMuted} /></TouchableOpacity>
           </View>
           {modalLoading ? (
-            <ActivityIndicator size="large" color={TEAL} style={{ marginVertical: 30 }} />
+            <PageLoader color={TEAL} style={{ marginVertical: 30 }} />
           ) : modal.type === 'trace' ? (
             <ScrollView style={{ maxHeight: 420 }}>
               <Text style={[styles.modalSub, { color: textMuted }]}>{modal.item?.customer_name} • {modal.item?.application_number || modal.item?.app_number || modal.item?.id}</Text>
@@ -393,23 +413,11 @@ export default function SuperAdminOverviewScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: isDark ? '#08080c' : colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
         contentContainerStyle={{ padding: spacing.md, paddingBottom: 120, gap: 16 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMasterData(true)} colors={[TEAL]} />}
       >
-        {/* Header — website "Master Control Overview" */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View>
-            <Text style={[styles.pageTitle, { color: textPrimary }]}>{i18n.t('overview.master_control_overview','Master Control Overview')} </Text>
-            <Text style={{ fontSize: 12, color: textMuted }}>{i18n.t('overview.system_wide_metrics_360_directory','System-wide metrics & 360° directory')} </Text>
-          </View>
-          <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchMasterData(true)}>
-            <Icon name="refresh" size={16} color={TEAL} />
-            <Text style={{ color: TEAL, fontWeight: '700', fontSize: 12, marginLeft: 4 }}>{i18n.t('overview.refresh','Refresh')} </Text>
-          </TouchableOpacity>
-        </View>
-
         {isDataIntegrityMismatch && (
           <View style={styles.warnBox}>
             <Icon name="alert-triangle" size={16} color="#F59E0B" />
@@ -419,16 +427,15 @@ export default function SuperAdminOverviewScreen() {
           </View>
         )}
 
-        {/* Top metric cards — horizontal scroll like website row */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-          {topMetrics.map((m) => (
-            <TouchableOpacity key={m.tab} style={[styles.metricCard, { backgroundColor: cardBg, borderColor }]} onPress={() => setActiveTab(m.tab)}>
-              <Text style={[styles.metricLabel, { color: textMuted }]}>{m.label}</Text>
-              <Text style={[styles.metricValue, { color: m.color }]}>{m.value}</Text>
-              <Text style={{ fontSize: 10, color: textMuted }} numberOfLines={1}>{m.sub}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <KpiPanel
+          title="Total applications"
+          main={stats.totalApps.toLocaleString('en-IN')}
+          note={`${stats.approvedApps} approved`}
+          selected={activeTab}
+          onSelect={(key) => setActiveTab(key === 'ALL' ? 'overview' : (key as TabId))}
+          perRow={2}
+          items={topMetrics.filter((m) => m.tab !== 'applications').map((m) => ({ key: m.tab, label: m.label, count: m.value, hint: m.sub }))}
+        />
 
         {/* Master navigation tabs */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
@@ -448,20 +455,18 @@ export default function SuperAdminOverviewScreen() {
 
         {/* ── OVERVIEW TAB ── */}
         {activeTab === 'overview' && (
-          <View style={[styles.card, { backgroundColor: cardBg, borderColor }]}>
-            <View style={styles.kpiGrid}>
-              {kpis.map((k) => (
-                <TouchableOpacity
-                  key={k.label}
-                  style={[styles.kpiCell, { backgroundColor: isDark ? '#181824' : '#f8faff', borderColor }]}
-                  onPress={() => k.tab && setActiveTab(k.tab)}
-                  disabled={!k.tab}
-                >
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: k.color }}>{k.value}</Text>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: textMuted, marginTop: 2 }}>{k.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+          <View style={{ gap: 12 }}>
+            {kpiGroups.map((g) => (
+              <KpiPanel
+                key={g.title}
+                title={g.title}
+                main={g.main}
+                items={g.items}
+                perRow={2}
+                onSelect={(key) => { const tab = kpis.find((k) => k.label === key)?.tab; if (tab) setActiveTab(tab); }}
+              />
+            ))}
+            {!isSubAdmin && <ServicesOverview version={version} />}
           </View>
         )}
 
@@ -696,17 +701,10 @@ export default function SuperAdminOverviewScreen() {
 const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.bg },
-  pageTitle: { fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
-  refreshBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: TEAL + '40', backgroundColor: TEAL + '10' },
   warnBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.warningSoft, borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#FDE68A' },
-  metricCard: { width: 150, borderRadius: 8, padding: 14, borderWidth: 1 },
-  metricLabel: { fontSize: 11, fontWeight: '700' },
-  metricValue: { fontSize: 18, fontWeight: '900', marginTop: 4 },
   tabChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
   card: { borderRadius: 8, padding: 16, borderWidth: 1 },
   sectionTitle: { fontSize: 15, fontWeight: '800', marginBottom: 12 },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  kpiCell: { width: '31.5%', borderRadius: 8, padding: 12, borderWidth: 1, alignItems: 'center' },
   listHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
   listTitle: { fontSize: 16, fontWeight: '800' },
   listSubtitle: { fontSize: 11, marginTop: 2 },
@@ -735,4 +733,3 @@ const createThemedStyles = (C: ThemeColors) => {
 };
 
 // Light-theme fallback for module-level/sub components; main screen overrides with themed styles
-const styles = createThemedStyles(colors);;

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, Modal, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import apiClient from '../../services/api';
@@ -33,6 +34,7 @@ interface Withdrawal {
 export default function AdminWithdrawalsScreen() {
   useTranslation(); // subscribe to language changes
   const { isDark,  colors  } = useTheme();
+  const accent = isDark ? colors.primaryDark : colors.primary; // solid enough for white text in dark mode
   const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -160,7 +162,7 @@ export default function AdminWithdrawalsScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={'#EA580C'} />
+        <ActivityIndicator size="large" color={accent} />
         <Text style={styles.loadingText}>{i18n.t('admin_withdrawals.loading_withdrawals','Loading withdrawals...')} </Text>
       </View>
     );
@@ -201,7 +203,7 @@ export default function AdminWithdrawalsScreen() {
               Alert.alert('Export Failed', e?.message || 'Could not export settlement report');
             }
           }}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#EA580C', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: accent, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
         >
           <Icon name="download" size={14} color="#FFFFFF" />
           <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Export CSV</Text>
@@ -483,8 +485,8 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: '#EA580C',
-    borderColor: '#EA580C',
+    backgroundColor: (isDark ? colors.primaryDark : colors.primary),
+    borderColor: (isDark ? colors.primaryDark : colors.primary),
   },
   filterChipText: {
     fontSize: typography.sizes.sm,
@@ -560,7 +562,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   amountValue: {
     fontSize: typography.sizes.xl,
     fontWeight: typography.weights.bold,
-    color: '#EA580C',
+    color: (isDark ? colors.primaryDark : colors.primary),
   },
   bankDetails: {
     marginBottom: 12,
@@ -629,7 +631,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: colors.border,
   },
   viewPartnerButtonText: {
-    color: '#EA580C',
+    color: (isDark ? colors.primaryDark : colors.primary),
     fontSize: typography.sizes.sm,
     fontWeight: typography.weights.semibold,
   },
@@ -654,7 +656,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     color: '#10B981',
   },
   retryButton: {
-    backgroundColor: '#EA580C',
+    backgroundColor: (isDark ? colors.primaryDark : colors.primary),
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',

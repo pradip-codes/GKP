@@ -6,18 +6,17 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   Alert,
   RefreshControl,
-  Modal,
   FlatList,
   Image,
   Linking,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import apiClient from '../../../services/api';
 import { router } from 'expo-router';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { colors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { typography } from '../../../theme/typography';
 import { spacing } from '../../../theme/spacing';
 import { Card } from '../../../components/Card';
@@ -35,6 +34,8 @@ import {
 } from '../../../services/super-admin.service';
 import i18n from '../../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 
 export default function SuperAdminPartnersScreen() {
@@ -506,14 +507,7 @@ export default function SuperAdminPartnersScreen() {
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Icon name="chevron-left" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>{i18n.t('partners.partner_management','Partners Management')} </Text>
-        </View>
-      </View>
+      <ScreenHeader title="Partners" />
 
       <ScrollView
         style={styles.contentList}
@@ -521,24 +515,17 @@ export default function SuperAdminPartnersScreen() {
         contentContainerStyle={{ paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
       >
-        {/* KPI Summary Cards */}
-        <View style={styles.kpiGrid}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Total Partners</Text>
-            <Text style={[styles.kpiValue, { color: colors.primary }]}>{partners.length}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Active</Text>
-            <Text style={[styles.kpiValue, { color: colors.primary }]}>{activeCount}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Pending KYC</Text>
-            <Text style={[styles.kpiValue, { color: '#D97706' }]}>{pendingKycCount}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Suspended / Blocked</Text>
-            <Text style={[styles.kpiValue, { color: '#DC2626' }]}>{restrictedCount}</Text>
-          </View>
+        {/* Counts of the partners listed below */}
+        <View style={{ marginBottom: 12 }}>
+          <KpiPanel
+            title="Partners"
+            main={partners.length}
+            items={[
+              { key: 'active', label: 'Active', count: activeCount },
+              { key: 'kyc', label: 'Pending KYC', count: pendingKycCount },
+              { key: 'restricted', label: 'Suspended', count: restrictedCount },
+            ]}
+          />
         </View>
 
         {/* Search Input */}
@@ -612,7 +599,7 @@ export default function SuperAdminPartnersScreen() {
         {/* Partner List */}
         {loading ? (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color={colors.primary} />
+            <PageLoader color={colors.primary} />
             <Text style={styles.loadingText}>{i18n.t('partners.loading_partners','Loading partners...')} </Text>
           </View>
         ) : (
@@ -902,7 +889,7 @@ export default function SuperAdminPartnersScreen() {
 
                     {loadingProfile ? (
                       <View style={{ paddingVertical: 32, alignItems: 'center' }}>
-                        <ActivityIndicator size="large" color={colors.primary} />
+                        <PageLoader color={colors.primary} />
                         <Text style={[styles.modalSub, { marginTop: 8 }]}>Loading partner data...</Text>
                       </View>
                     ) : (
@@ -1366,61 +1353,16 @@ const createThemedStyles = (C: ThemeColors) => {
     flex: 1,
     backgroundColor: C.bg,
   },
-  header: {
-    backgroundColor: C.card,
-    paddingHorizontal: spacing.md,
-    paddingTop: 10,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  backBtn: {
-    marginRight: spacing.md,
-    padding: 4,
-  },
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
     color: C.textLight,
     letterSpacing: 1.5,
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: C.text,
-  },
   headerDesc: {
     fontSize: 11.5,
     color: C.textMid,
     marginTop: 2,
-  },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.sm,
-  },
-  kpiCard: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 8,
-    padding: 12,
-  },
-  kpiLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: C.textMid,
-    textTransform: 'uppercase',
-  },
-  kpiValue: {
-    fontSize: 20,
-    fontWeight: '900',
-    marginTop: 4,
   },
   searchBox: {
     flexDirection: 'row',

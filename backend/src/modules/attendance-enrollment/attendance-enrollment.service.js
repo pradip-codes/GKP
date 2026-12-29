@@ -156,6 +156,52 @@ const createEnrollmentSession = async ({ userId, employeeId, isReEnrollment = fa
 };
 
 /**
+ * One face, one account: the photo must show exactly one person, and that person must not
+ * already be the registered face of another employee. Other profiles of the same person
+ * (same login, mobile or email) are allowed.
+ */
+const assertFaceBelongsToOneAccount = async ({ imageBuffer, employeeId, reqUser }) => {
+  const { faceCount, matches } = await faceBiometricProvider.inspectEnrollmentFace(imageBuffer);
+
+  if (faceCount !== null && faceCount !== 1) {
+    const error = new Error(faceCount === 0
+      ? 'No clear face found. Please take the photo again in good light.'
+      : 'More than one face found. Only the employee should be in the photo.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (matches === null) {
+    logger.warn(`[BIOMETRIC ENROLLMENT] Duplicate face check did not run for employee ${employeeId}`);
+    return 'NOT_RUN';
+  }
+  if (matches.length === 0) return 'PASSED';
+
+  const { rows: [other] } = await query(
+    `SELECT t.employee_id, t.employee_code
+     FROM employee_biometric_templates t
+     JOIN employees o ON o.id = t.employee_id
+     JOIN employees me ON me.id = $2
+     WHERE t.status = 'ACTIVE'
+       AND t.rekognition_face_id = ANY($1::text[])
+       AND o.id <> me.id
+       AND o.employee_status IS DISTINCT FROM 'TERMINATED'
+       AND NOT COALESCE(o.user_id = me.user_id, FALSE)
+       AND NOT COALESCE(NULLIF(RIGHT(REGEXP_REPLACE(o.mobile_number, '[^0-9]', '', 'g'), 10), '') = RIGHT(REGEXP_REPLACE(me.mobile_number, '[^0-9]', '', 'g'), 10), FALSE)
+       AND NOT COALESCE(NULLIF(LOWER(TRIM(o.email_id)), '') = LOWER(TRIM(me.email_id)), FALSE)
+     LIMIT 1`,
+    [matches.map((m) => m.faceId), employeeId]
+  );
+  if (!other) return 'PASSED';
+
+  await logAction(reqUser, 'FACE_ENROLLMENT_DUPLICATE_BLOCKED', employeeId, { matched_employee_id: other.employee_id }).catch(() => {});
+  const isAdmin = ['SUPER_ADMIN', 'ADMIN', 'HR'].includes((reqUser.role || '').toUpperCase());
+  const error = new Error(`This face is already registered on another employee account${isAdmin && other.employee_code ? ` (${other.employee_code})` : ''}. Each employee must register their own face.`);
+  error.statusCode = 409;
+  throw error;
+};
+
+/**
  * Commit captured face image as authoritative KYC biometric reference
  */
 const commitFaceEnrollment = async ({ sessionToken, imageBuffer, originalName, mimeType, reqUser }) => {
@@ -194,6 +240,8 @@ const commitFaceEnrollment = async ({ sessionToken, imageBuffer, originalName, m
 
   // 1. Validate image quality, size, and MIME format
   faceBiometricProvider.validateFaceQuality(imageBuffer, mimeType);
+
+  const duplicateFaceCheck = await assertFaceBelongsToOneAccount({ imageBuffer, employeeId: session.employeeId, reqUser });
 
   // 2. Compute cryptographic SHA-256 hash
   const imageHash = faceBiometricProvider.calculateImageHash(imageBuffer);
@@ -293,6 +341,7 @@ const commitFaceEnrollment = async ({ sessionToken, imageBuffer, originalName, m
       image_hash: newTemplate.image_hash,
       source: enrollmentSource,
       reason: session.reason || null,
+      duplicate_face_check: duplicateFaceCheck,
       provider: indexResult.faceProvider || 'LOCAL_S3',
     });
 

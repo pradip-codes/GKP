@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 const logger = require('../../config/logger');
 
-let RekognitionClient, IndexFacesCommand;
+let RekognitionClient, IndexFacesCommand, DetectFacesCommand, SearchFacesByImageCommand;
 try {
-  ({ RekognitionClient, IndexFacesCommand } = require('@aws-sdk/client-rekognition'));
+  ({ RekognitionClient, IndexFacesCommand, DetectFacesCommand, SearchFacesByImageCommand } = require('@aws-sdk/client-rekognition'));
 } catch (e) {
   // @aws-sdk/client-rekognition optional loading
 }
@@ -74,6 +74,36 @@ class FaceBiometricProvider {
    */
   calculateImageHash(buffer) {
     return crypto.createHash('sha256').update(buffer).digest('hex');
+  }
+
+  /**
+   * Count the faces in an enrollment photo and find where the same face is already indexed.
+   * A step AWS could not run returns null, so the caller can tell "none found" from "not checked".
+   */
+  async inspectEnrollmentFace(buffer) {
+    const result = { faceCount: null, matches: null };
+    if (!this.isConfigured || !this.rekognitionClient) return result;
+
+    try {
+      const { FaceDetails = [] } = await this.rekognitionClient.send(new DetectFacesCommand({ Image: { Bytes: buffer } }));
+      result.faceCount = FaceDetails.filter((f) => Number(f.Confidence) >= 90).length;
+    } catch (err) {
+      logger.error('[FACE ENROLLMENT] Could not count faces in photo:', err.message);
+    }
+    if (result.faceCount !== null && result.faceCount !== 1) return result;
+
+    try {
+      const { FaceMatches = [] } = await this.rekognitionClient.send(new SearchFacesByImageCommand({
+        CollectionId: this.collectionId,
+        Image: { Bytes: buffer },
+        FaceMatchThreshold: parseInt(process.env.FACE_MATCH_THRESHOLD || '90', 10), // same limit attendance uses
+        MaxFaces: 50,
+      }));
+      result.matches = FaceMatches.map((m) => ({ faceId: m.Face.FaceId, similarity: Number(m.Similarity || 0) }));
+    } catch (err) {
+      logger.error('[FACE ENROLLMENT] Could not search for an already registered face:', err.message);
+    }
+    return result;
   }
 
   /**

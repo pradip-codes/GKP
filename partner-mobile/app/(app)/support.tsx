@@ -1,421 +1,146 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, Modal, RefreshControl, Alert } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Alert, KeyboardAvoidingView, Linking, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
-import { typography } from '../../theme/typography';
-import { spacing } from '../../theme/spacing';
 import { getTickets, createTicket, SupportTicket } from '../../services/support.service';
 import { FaqAccordion } from '../../components/FaqAccordion';
-import { useAuth } from '../../contexts/AuthContext';
-import { useTranslation } from 'react-i18next';
-import i18n from '../../i18n';
+import { Field, KitButton, ListState, Pills, ScreenHeader, apiError } from '../../components/ScreenKit';
 
-// Role-specific FAQ categories shown on the Support screen
-const ROLE_FAQ_CATEGORIES: Record<string, string[]> = {
-  EMPLOYEE: ['general', 'employee'],
-  PARTNER: ['general', 'partner', 'credit-cards', 'loans', 'insurance'],
-  TEAM_MEMBER: ['general', 'partner', 'credit-cards', 'loans', 'insurance'],
-  ADMIN: ['general', 'admin', 'employee', 'partner'],
-  HR: ['general', 'hr', 'employee'],
-  SUPER_ADMIN: ['general', 'super-admin', 'admin'],
-};
+const FAQ_CATEGORIES = ['general', 'partner', 'credit-cards', 'loans', 'insurance'];
+const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+type Priority = (typeof PRIORITIES)[number];
 
-// Operator designations that get the Operator Panel FAQ instead of full Admin FAQ
-const OPERATOR_DESIGNATIONS = [
-  'KYC', 'PAN', 'QD', 'QUER', 'REMARK', 'FINAL', 'CURABLE', 'CUREABLE',
-  'SALES EXECUTIVE', 'TELECALLER', 'ADMINISTRATIVE',
+// The same details as the public contact page
+const CONTACTS: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string; url: string }[] = [
+  { icon: 'call', label: 'Call us', value: '9270319438', url: 'tel:9270319438' },
+  { icon: 'mail', label: 'Email us', value: 'support@gharkapaisa.in', url: 'mailto:support@gharkapaisa.in' },
 ];
 
 export default function SupportScreen() {
   const { colors, isDark } = useTheme();
-  const styles = React.useMemo(() => createStyles(colors, isDark), [colors, isDark]);
-  const { userRole, userDesignation } = useAuth() as any;
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { t } = useTranslation();
-  const role = (userRole || '').toUpperCase();
-  const desig = (userDesignation || '').toUpperCase();
-  const isOperator = role === 'ADMIN' && OPERATOR_DESIGNATIONS.some((d) => desig.includes(d));
-  const faqCategories = isOperator
-    ? ['general', 'operator']
-    : ROLE_FAQ_CATEGORIES[role] || ['general', 'credit-cards', 'loans', 'insurance'];
+
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-
-  // New Ticket Modal State
-  const [modalVisible, setModalVisible] = useState(false);
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState('MEDIUM');
-  const [creating, setCreating] = useState(false);
+  const [priority, setPriority] = useState<Priority>('medium');
+  const [sending, setSending] = useState(false);
 
-  const fetchSupportTickets = async () => {
-    try {
-      const data = await getTickets();
-      setTickets(data);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  const load = async () => {
+    setTickets(await getTickets());
+    setLoading(false);
+    setRefreshing(false);
   };
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    fetchSupportTickets();
-  }, []);
-
-  const handleCreateTicket = async () => {
-    if (!subject.trim() || !description.trim() || creating) return;
-    setCreating(true);
+  const submit = async () => {
+    setSending(true);
     try {
-      const newTicket = await createTicket({
-        subject: subject.trim(),
-        description: description.trim(),
-        priority: priority.toLowerCase(),
-        category: 'Other',
-      });
-      if (newTicket) {
-        setTickets(prev => [newTicket, ...prev]);
-      }
+      const ticket = await createTicket({ subject: subject.trim(), description: description.trim(), priority, category: 'Other' });
+      if (ticket) setTickets((prev) => [ticket, ...prev]);
       setSubject('');
       setDescription('');
-      setModalVisible(false);
-      fetchSupportTickets();
+      setPriority('medium');
       Alert.alert('Ticket submitted', 'Our support team has received your request.');
-    } catch (e: any) {
-      Alert.alert('Could not submit', e?.response?.data?.message || 'Please check your connection and try again.');
+      load();
+    } catch (err) {
+      Alert.alert('Could not submit', apiError(err, 'Please check your connection and try again.'));
     } finally {
-      setCreating(false);
+      setSending(false);
     }
-  };
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchSupportTickets();
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.title}>{t('support.title')}</Text>
-            <Text style={styles.subtitle}>{t('support.subtitle')}</Text>
-          </View>
-          <TouchableOpacity style={styles.createBtn} onPress={() => setModalVisible(true)}>
-            <Text style={styles.createBtnText}>+ {t('support.newTicket')}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {loading ? (
-          <View style={styles.loaderContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
-          </View>
-        ) : (
-          <FlatList
-            data={tickets}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.list}
-            ListHeaderComponent={
-              <View style={{ marginBottom: spacing.md }}>
-                <FaqAccordion categories={faqCategories} title={i18n.t('support.help_faq','Help & FAQ')} />
-              </View>
-            }
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-            ListEmptyComponent={
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyTitle}>{t('support.noTickets')}</Text>
-                <Text style={styles.emptyText}>{t('support.subtitle')}</Text>
-              </View>
-            }
-            renderItem={({ item }) => (
-              <View style={styles.ticketCard}>
-                <View style={styles.ticketHeader}>
-                  <Text style={styles.ticketSubject}>{item.subject}</Text>
-                  <View style={[
-                    styles.statusPill,
-                    ['RESOLVED', 'CLOSED'].includes(String(item.status).toUpperCase()) ? styles.statusResolved : styles.statusOpen
-                  ]}>
-                    <Text style={styles.statusText}>{item.status}</Text>
-                  </View>
-                </View>
-                <Text style={styles.ticketDesc} numberOfLines={2}>{item.description}</Text>
-                <View style={styles.ticketFooter}>
-                  <Text style={styles.ticketMeta}>
-                    Priority: <Text style={{ fontWeight: 'bold' }}>{item.priority}</Text>
-                  </Text>
-                  <Text style={styles.ticketMeta}>
-                    {new Date(item.created_at).toLocaleDateString()}
-                  </Text>
-                </View>
-              </View>
-            )}
-          />
-        )}
-
-        {/* Create Ticket Modal */}
-        <Modal visible={modalVisible} animationType="slide" transparent>
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>{t('support.newTicket')}</Text>
-                <TouchableOpacity onPress={() => setModalVisible(false)}>
-                  <Text style={styles.modalClose}>✕</Text>
-                </TouchableOpacity>
-              </View>
-
-              <Text style={styles.inputLabel}>{t('support.subject')}</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder={i18n.t('support.brief_summary_of_your_issue','Brief summary of your issue...')}
-                value={subject}
-                onChangeText={setSubject}
-              />
-
-              <Text style={styles.inputLabel}>{t('support.priority')}</Text>
-              <View style={styles.priorityGroup}>
-                {['LOW', 'MEDIUM', 'HIGH', 'URGENT'].map((p) => (
-                  <TouchableOpacity
-                    key={p}
-                    style={[styles.priorityChip, priority === p && styles.priorityActive]}
-                    onPress={() => setPriority(p)}
-                  >
-                    <Text style={[styles.priorityChipText, priority === p && styles.priorityActiveText]}>{t(`support.${p.toLowerCase()}`)}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              <Text style={styles.inputLabel}>{t('support.description')}</Text>
-              <TextInput
-                style={[styles.textInput, styles.textArea]}
-                placeholder={i18n.t('support.describe_your_issue_or_request','Describe your issue or request...')}
-                value={description}
-                onChangeText={setDescription}
-                multiline
-                numberOfLines={4}
-              />
-
+    <View style={styles.screen}>
+      <ScreenHeader title={t('support.title')} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[colors.primary]} tintColor={colors.primary} />}
+        >
+          <View style={styles.contacts}>
+            {CONTACTS.map((c) => (
               <TouchableOpacity
-                style={[styles.submitBtn, (!subject.trim() || !description.trim() || creating) && styles.submitDisabled]}
-                onPress={handleCreateTicket}
-                disabled={!subject.trim() || !description.trim() || creating}
+                key={c.label}
+                style={styles.contact}
+                onPress={() => { Linking.openURL(c.url).catch(() => Alert.alert(c.label, c.value)); }}
+                accessibilityRole="button"
+                accessibilityLabel={`${c.label}: ${c.value}`}
               >
-                {creating ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.submitBtnText}>{t('support.submitTicket')}</Text>
-                )}
+                <View style={styles.contactIcon}><Ionicons name={c.icon} size={17} color={colors.primary} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.contactLabel}>{c.label}</Text>
+                  <Text style={styles.contactValue}>{c.value}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textLight} />
               </TouchableOpacity>
-            </View>
+            ))}
           </View>
-        </Modal>
-      </View>
-    </SafeAreaView>
+
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Raise a Ticket</Text>
+            <Field label={`${t('support.subject')} *`} value={subject} onChange={setSubject} maxLength={255} />
+            <Field label={`${t('support.description')} *`} value={description} onChange={setDescription} multiline />
+            <Pills<Priority>
+              label={t('support.priority')}
+              options={PRIORITIES.map((p) => ({ value: p, label: t(`support.${p}`) }))}
+              selected={priority}
+              onPress={setPriority}
+            />
+            <KitButton title={t('support.submitTicket')} onPress={submit} busy={sending} disabled={!subject.trim() || !description.trim()} large />
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>My Tickets</Text>
+            <ListState loading={loading} empty={!tickets.length} emptyText={t('support.noTickets')} />
+            {tickets.map((ticket, i) => {
+              const status = String(ticket.status || 'open').toLowerCase();
+              const done = ['resolved', 'closed'].includes(status);
+              return (
+                <View key={ticket.id} style={[styles.ticket, i === 0 && { borderTopWidth: 0, paddingTop: 0 }]}>
+                  <View style={styles.ticketHead}>
+                    <Text style={styles.ticketSubject}>{ticket.subject}</Text>
+                    <View style={[styles.badge, { backgroundColor: done ? colors.successSoft : colors.primarySoft }]}>
+                      <Text style={[styles.badgeText, { color: done ? (isDark ? colors.success : '#15803D') : colors.primary }]}>{status.replace('_', ' ')}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.ticketText} numberOfLines={2}>{ticket.description}</Text>
+                  <Text style={styles.ticketDate}>
+                    {[ticket.ticket_number, new Date(ticket.created_at).toLocaleDateString('en-IN')].filter(Boolean).join('  ·  ')}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+
+          <FaqAccordion categories={FAQ_CATEGORIES} title="Help & FAQ" />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
-const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.bg
-  },
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.md,
-    backgroundColor: colors.card,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border
-  },
-  title: {
-    fontSize: typography.sizes.xl,
-    fontWeight: typography.weights.bold,
-    color: colors.text
-  },
-  subtitle: {
-    fontSize: typography.sizes.xs,
-    color: colors.textLight,
-    marginTop: 2
-  },
-  createBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 20
-  },
-  createBtnText: {
-    color: '#fff',
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.bold
-  },
-  loaderContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  list: {
-    padding: spacing.md
-  },
-  ticketCard: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border
-  },
-  ticketHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 6
-  },
-  ticketSubject: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-    flex: 1,
-    marginRight: 8
-  },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10
-  },
-  statusOpen: {
-    backgroundColor: 'rgba(59,130,246,0.15)'
-  },
-  statusResolved: {
-    backgroundColor: 'rgba(16,185,129,0.15)'
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: typography.weights.bold,
-    color: colors.primary
-  },
-  ticketDesc: {
-    fontSize: typography.sizes.xs,
-    color: colors.textLight,
-    marginBottom: spacing.sm
-  },
-  ticketFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 6
-  },
-  ticketMeta: {
-    fontSize: 11,
-    color: colors.textLight
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl
-  },
-  emptyTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.bold,
-    color: colors.text
-  },
-  emptyText: {
-    fontSize: typography.sizes.xs,
-    color: colors.textLight,
-    marginTop: 4
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end'
-  },
-  modalContent: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: spacing.lg
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md
-  },
-  modalTitle: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.bold,
-    color: colors.text
-  },
-  modalClose: {
-    fontSize: 18,
-    color: colors.textLight,
-    fontWeight: typography.weights.bold
-  },
-  inputLabel: {
-    fontSize: typography.sizes.xs,
-    fontWeight: typography.weights.bold,
-    color: colors.text,
-    marginBottom: 4,
-    marginTop: 8
-  },
-  textInput: {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    padding: spacing.sm,
-    fontSize: typography.sizes.sm,
-    color: colors.text
-  },
-  textArea: {
-    height: 90,
-    textAlignVertical: 'top'
-  },
-  priorityGroup: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 8
-  },
-  priorityChip: {
-    flex: 1,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
-    alignItems: 'center',
-    backgroundColor: colors.bg
-  },
-  priorityActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary
-  },
-  priorityChipText: {
-    fontSize: 11,
-    fontWeight: typography.weights.bold,
-    color: colors.text
-  },
-  priorityActiveText: {
-    color: '#fff'
-  },
-  submitBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    padding: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.lg
-  },
-  submitDisabled: {
-    opacity: 0.5
-  },
-  submitBtnText: {
-    color: '#fff',
-    fontWeight: typography.weights.bold,
-    fontSize: typography.sizes.sm
-  }
+const createStyles = (colors: any) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: 14, paddingBottom: 24, gap: 12 },
+  contacts: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 4 },
+  contact: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  contactIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  contactLabel: { fontSize: 11.5, color: colors.textMid },
+  contactValue: { fontSize: 13.5, fontWeight: '700', color: colors.text, marginTop: 1 },
+  card: { backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14 },
+  cardTitle: { fontSize: 15.5, fontWeight: '800', color: colors.text, marginBottom: 12 },
+  ticket: { paddingVertical: 11, borderTopWidth: 1, borderTopColor: colors.border },
+  ticketHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  ticketSubject: { flex: 1, fontSize: 13.5, fontWeight: '700', color: colors.text },
+  badge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 99 },
+  badgeText: { fontSize: 11, fontWeight: '800', textTransform: 'capitalize' },
+  ticketText: { fontSize: 12.5, lineHeight: 17, color: colors.textMid, marginTop: 3 },
+  ticketDate: { fontSize: 11.5, color: colors.textLight, marginTop: 5 },
 });

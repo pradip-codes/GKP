@@ -28,7 +28,7 @@ export function FaqAccordion({ categories, title = 'Frequently Asked Questions' 
   const cardBg = isDark ? '#1E293B' : '#FFFFFF';
   const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
   const borderCol = colors.border;
-  const accent = '#0F766E';
+  const accent = colors.primary;
 
   if (!current) return null;
 

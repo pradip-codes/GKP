@@ -6,14 +6,13 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   RefreshControl,
   Alert,
-  Modal,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { colors as themeColors, darkColors, type ThemeColors } from '../../../theme/colors';
+import type { ThemeColors } from '../../../theme/colors';
 import { useTheme } from '../../../contexts/ThemeContext';
 import apiClient from '../../../services/api';
 import { spacing } from '../../../theme/spacing';
@@ -23,6 +22,8 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../../../i18n';
 import { fetchBonusRules } from '../../../services/super-admin.service';
 import { PaymentDetailModal, incentiveDetail, type PaymentDetail } from '../../../components/admin/PaymentDetailModal';
+import { PageLoader, ScreenHeader } from '../../../components/ScreenKit';
+import { KpiPanel } from '../../../components/attendance/attendanceKit';
 
 const TABS = [
   { id: 'OVERVIEW', label: 'Overview' },
@@ -45,7 +46,7 @@ const DATE_PRESETS = [
 
 // The server accepts only PENDING, HOLD and RELEASE
 type StatusAction = { label: string; status: string; color: string };
-const RELEASE_ACTION: StatusAction = { label: 'Release', status: 'RELEASE', color: '#1D4ED8' };
+const RELEASE_ACTION: StatusAction = { label: 'Release', status: 'RELEASE', color: '#0284C7' };
 const HOLD_ACTION: StatusAction = { label: 'Hold', status: 'HOLD', color: '#F59E0B' };
 const STATUS_ACTIONS: Record<string, StatusAction[]> = {
   PENDING: [RELEASE_ACTION, HOLD_ACTION],
@@ -334,11 +335,11 @@ export default function SuperAdminIncentivesScreen() {
               {
                 backgroundColor:
                   st === 'RELEASE' || st === 'RELEASED' || st === 'PAID'
-                    ? '#1D4ED820'
+                    ? '#0284C720'
                     : st === 'REJECTED'
                     ? '#EF444420'
                     : st === 'APPROVED'
-                    ? '#1D4ED820'
+                    ? '#0284C720'
                     : '#F59E0B20',
               },
             ]}
@@ -438,18 +439,10 @@ export default function SuperAdminIncentivesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Icon name="chevron-left" size={24} color={colors.text} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>{t('inc.title', 'Employee Incentives')}</Text>
-            <Text style={styles.headerSubtitle}>{t('inc.subtitle', 'Rules, earnings, targets & payout releases')}</Text>
-          </View>
-          <TouchableOpacity
+        <ScreenHeader title="Employee Incentives" right={<><TouchableOpacity
             onPress={async () => {
               const rowsToExport = activeTab === 'HISTORICAL' ? historyRows : tableRows;
               if (!rowsToExport.length) {
@@ -507,8 +500,7 @@ export default function SuperAdminIncentivesScreen() {
             style={styles.headerActionBtn}
           >
             <Icon name="refresh-cw" size={16} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity></>} />
 
         <ScrollView
           style={styles.mainScroll}
@@ -611,7 +603,7 @@ export default function SuperAdminIncentivesScreen() {
           {/* Loading */}
           {loading && page === 1 && activeTab !== 'HISTORICAL' ? (
             <View style={styles.centered}>
-              <ActivityIndicator size="large" color={colors.primary} />
+              <PageLoader color={colors.primary} />
               <Text style={styles.loadingText}>{t('inc.loading', 'Loading incentives...')}</Text>
             </View>
           ) : (
@@ -619,20 +611,19 @@ export default function SuperAdminIncentivesScreen() {
               {/* TAB: OVERVIEW */}
               {activeTab === 'OVERVIEW' && (
                 <>
-                  <View style={styles.kpiGrid}>
-                    {[
-                      { label: t('inc.kpiTotal', 'Total Earned'), value: inr(kpi.total_earned), color: colors.primary },
-                      { label: t('inc.kpiPending', 'Pending'), value: inr(kpi.pending_payouts), color: '#F59E0B' },
-                      { label: 'On Hold', value: inr(kpi.on_hold), color: '#8B5CF6' },
-                      { label: t('inc.kpiReleased', 'Released'), value: inr(kpi.total_paid), color: colors.primary },
-                      { label: 'Employees Earning', value: `${kpi.employees_earned ?? 0} Staff`, color: colors.primary },
-                      { label: 'Active Rules', value: `${bonusRules.filter((r) => String(r.status).toUpperCase() === 'ACTIVE').length} Active`, color: colors.primary },
-                    ].map((k) => (
-                      <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
-                        <Text style={styles.kpiLabel}>{k.label}</Text>
-                        <Text style={styles.kpiValue}>{k.value}</Text>
-                      </View>
-                    ))}
+                  <View style={{ marginBottom: 12 }}>
+                    <KpiPanel
+                      title={t('inc.kpiTotal', 'Total Earned')}
+                      main={inr(kpi.total_earned)}
+                      note={`${kpi.employees_earned ?? 0} employees earning`}
+                      perRow={2}
+                      items={[
+                        { key: 'pending', label: t('inc.kpiPending', 'Pending'), count: inr(kpi.pending_payouts) },
+                        { key: 'hold', label: 'On hold', count: inr(kpi.on_hold) },
+                        { key: 'released', label: t('inc.kpiReleased', 'Released'), count: inr(kpi.total_paid) },
+                        { key: 'rules', label: 'Active rules', count: bonusRules.filter((r) => String(r.status).toUpperCase() === 'ACTIVE').length },
+                      ]}
+                    />
                   </View>
 
                   {/* Incentive Trend */}
@@ -753,7 +744,7 @@ export default function SuperAdminIncentivesScreen() {
                           <View
                             style={[
                               styles.statusPill,
-                              { backgroundColor: pct >= 100 ? '#1D4ED820' : pct >= 75 ? '#F59E0B20' : '#EF444420' },
+                              { backgroundColor: pct >= 100 ? '#0284C720' : pct >= 75 ? '#F59E0B20' : '#EF444420' },
                             ]}
                           >
                             <Text
@@ -831,7 +822,7 @@ export default function SuperAdminIncentivesScreen() {
                           <Text style={styles.rowName}>{r.employee_name}</Text>
                           <Text style={styles.rowMeta}>{r.emp_code} · {new Date(r.start_date).toLocaleDateString('en-IN')} – {new Date(r.end_date).toLocaleDateString('en-IN')}</Text>
                         </View>
-                        <View style={[styles.statusPill, { backgroundColor: '#1D4ED820' }]}>
+                        <View style={[styles.statusPill, { backgroundColor: '#0284C720' }]}>
                           <Text style={{ fontSize: 10.5, fontWeight: '800', color: colors.primary }}>{r.status}</Text>
                         </View>
                       </View>
@@ -1009,7 +1000,7 @@ export default function SuperAdminIncentivesScreen() {
                   </View>
 
                   {historyLoading ? (
-                    <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 30 }} />
+                    <PageLoader color={colors.primary} style={{ marginTop: 30 }} />
                   ) : historyRows.length === 0 ? (
                     <View style={styles.emptyCard}>
                       <Icon name="archive" size={32} color={colors.textLight} />
@@ -1119,20 +1110,6 @@ const createThemedStyles = (C: ThemeColors) => {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: C.bg },
     container: { flex: 1, backgroundColor: C.bg },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.md,
-      paddingTop: 10,
-      paddingBottom: spacing.sm,
-      backgroundColor: C.bg,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 8,
-    },
-    backButton: { padding: 4 },
-    headerTitle: { fontSize: 19, fontWeight: '800', color: C.text },
-    headerSubtitle: { fontSize: 12, color: C.textMid, marginTop: 1 },
     headerActionBtn: {
       width: 36,
       height: 36,
@@ -1198,19 +1175,6 @@ const createThemedStyles = (C: ThemeColors) => {
     filterGroupLabel: { fontSize: 11.5, fontWeight: '700', color: C.textMid, marginBottom: 6 },
     centered: { paddingVertical: 60, alignItems: 'center', justifyContent: 'center' },
     loadingText: { color: C.textMid, marginTop: 8, fontSize: 13 },
-    kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
-    kpiCard: {
-      flexGrow: 1,
-      flexBasis: '47%',
-      backgroundColor: C.card,
-      borderWidth: 1,
-      borderColor: C.border,
-      borderLeftWidth: 4,
-      borderRadius: 8,
-      padding: 12,
-    },
-    kpiLabel: { fontSize: 10.5, fontWeight: '800', color: C.textLight, textTransform: 'uppercase' },
-    kpiValue: { fontSize: 16, fontWeight: '900', color: C.text, marginTop: 4 },
     card: {
       backgroundColor: C.card,
       borderWidth: 1,
@@ -1311,7 +1275,7 @@ const createThemedStyles = (C: ThemeColors) => {
     progressFill: { height: '100%', borderRadius: 4 },
     ruleFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
     scopeBadge: {
-      backgroundColor: '#1D4ED818',
+      backgroundColor: '#0284C718',
       borderRadius: 6,
       paddingHorizontal: 8,
       paddingVertical: 3,
@@ -1323,7 +1287,7 @@ const createThemedStyles = (C: ThemeColors) => {
       borderRadius: 6,
       borderWidth: 1,
       borderColor: C.primary,
-      backgroundColor: '#1D4ED812',
+      backgroundColor: '#0284C712',
     },
     whyBtnText: { fontSize: 11, fontWeight: '800', color: C.primary },
     paginationBox: {

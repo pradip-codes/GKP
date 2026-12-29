@@ -9,8 +9,8 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  Modal,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -21,6 +21,8 @@ import apiClient from '../../services/api';
 import { buildCsvString, exportCsvFile } from '../../utils/csvExport';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
+import { PageLoader, ScreenHeader } from '../../components/ScreenKit';
+import { KpiPanel } from '../../components/attendance/attendanceKit';
 
 interface Campaign {
   id: string;
@@ -68,6 +70,7 @@ export default function BulkSmsDashboardScreen() {
   useTranslation();
   const router = useRouter();
   const { isDark, colors: themeC } = useTheme();
+  const accent = isDark ? themeC.primaryDark : themeC.primary; // solid enough for white text in dark mode
   const styles = React.useMemo(() => createStyles(themeC, isDark), [themeC, isDark]);
 
   const [activeTab, setActiveTab] = useState<'create' | 'campaigns' | 'templates'>('campaigns');
@@ -400,40 +403,28 @@ export default function BulkSmsDashboardScreen() {
   const selectedTpl = templates.find((t) => t.id === selectedTemplateId);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['left', 'right']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Icon name="chevron-left" size={24} color={themeC.text} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{i18n.t('bulk_sms_dashboard.bulk_sms_dashboard', 'Bulk SMS Dashboard')}</Text>
-            <Text style={styles.subtitle}>Campaigns, DLT templates & delivery analytics</Text>
-          </View>
-          <TouchableOpacity onPress={() => loadAll(true)} style={styles.refreshBtn}>
-            <Icon name="refresh-cw" size={16} color={'#EA580C'} />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader title="Bulk SMS Dashboard" right={(<TouchableOpacity onPress={() => loadAll(true)} style={styles.refreshBtn}>
+            <Icon name="refresh-cw" size={16} color={accent} />
+          </TouchableOpacity>)} />
 
         <ScrollView
           style={styles.flex1}
           contentContainerStyle={styles.mainScrollContent}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} tintColor={'#EA580C'} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadAll(true)} tintColor={accent} />}
         >
-          {/* 4 KPI Cards (Website Parity) */}
-          <View style={styles.kpiGrid}>
-            {[
-              { label: 'Total Campaigns', value: stats.total_campaigns || campaigns.length, color: '#EA580C' },
-              { label: 'Messages Sent', value: stats.messages_sent || 0, color: '#8B5CF6' },
-              { label: 'Delivered', value: stats.delivered || 0, color: '#EA580C' },
-              { label: 'Failed', value: stats.failed || 0, color: '#EF4444' },
-            ].map((k) => (
-              <View key={k.label} style={[styles.kpiCard, { borderLeftColor: k.color }]}>
-                <Text style={styles.kpiLabel}>{k.label}</Text>
-                <Text style={[styles.kpiValue, { color: k.color }]}>{Number(k.value).toLocaleString('en-IN')}</Text>
-              </View>
-            ))}
+          <View style={{ marginBottom: 12 }}>
+            <KpiPanel
+              title="Total campaigns"
+              main={Number(stats.total_campaigns || campaigns.length).toLocaleString('en-IN')}
+              items={[
+                { key: 'sent', label: 'Sent', count: Number(stats.messages_sent || 0).toLocaleString('en-IN') },
+                { key: 'delivered', label: 'Delivered', count: Number(stats.delivered || 0).toLocaleString('en-IN') },
+                { key: 'failed', label: 'Failed', count: Number(stats.failed || 0).toLocaleString('en-IN') },
+              ]}
+            />
           </View>
 
           {/* Tabs */}
@@ -455,7 +446,7 @@ export default function BulkSmsDashboardScreen() {
 
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={'#EA580C'} />
+              <PageLoader color={accent} />
               <Text style={styles.loadingText}>{i18n.t('bulk_sms_dashboard.loading', 'Loading Bulk SMS...')}</Text>
             </View>
           ) : activeTab === 'create' ? (
@@ -529,7 +520,7 @@ export default function BulkSmsDashboardScreen() {
                         onPress={() => setSelectedTemplateId(tpl.id)}
                       >
                         <View style={styles.cardHeader}>
-                          <Text style={[styles.tplSelectTitle, active && { color: '#EA580C' }]}>{tpl.name}</Text>
+                          <Text style={[styles.tplSelectTitle, active && { color: accent }]}>{tpl.name}</Text>
                           <Text style={styles.cardSubtitle}>{tpl.sender_id || 'GHARKP'}</Text>
                         </View>
                         <Text style={styles.templateText} numberOfLines={2}>
@@ -693,7 +684,7 @@ export default function BulkSmsDashboardScreen() {
                           <Text style={styles.statLabel}>{i18n.t('bulk_sms_dashboard.sent', 'Sent')}</Text>
                         </View>
                         <View style={styles.statItem}>
-                          <Text style={[styles.statValue, { color: '#EA580C' }]}>{campaign.delivered_count ?? 0}</Text>
+                          <Text style={[styles.statValue, { color: accent }]}>{campaign.delivered_count ?? 0}</Text>
                           <Text style={styles.statLabel}>{i18n.t('bulk_sms_dashboard.delivered', 'Delivered')}</Text>
                         </View>
                         <View style={styles.statItem}>
@@ -713,7 +704,7 @@ export default function BulkSmsDashboardScreen() {
                           style={styles.reportButton}
                           onPress={() => openDeliveryReport(campaign)}
                         >
-                          <Icon name="bar-chart-2" size={14} color={'#EA580C'} />
+                          <Icon name="bar-chart-2" size={14} color={accent} />
                           <Text style={styles.reportButtonText}>Delivery Report</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
@@ -731,8 +722,8 @@ export default function BulkSmsDashboardScreen() {
                             }
                           }}
                         >
-                          <Icon name="download" size={14} color={'#EA580C'} />
-                          <Text style={[styles.reportButtonText, { color: '#EA580C' }]}>CSV</Text>
+                          <Icon name="download" size={14} color={accent} />
+                          <Text style={[styles.reportButtonText, { color: accent }]}>CSV</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.sendButton, { flex: 1, marginTop: 0 }]}
@@ -795,7 +786,7 @@ export default function BulkSmsDashboardScreen() {
                           {template.provider || 'MSG91'} · {template.sender_id || 'GHARKP'}
                         </Text>
                         <TouchableOpacity style={styles.reportButton} onPress={() => setPreviewTemplate(template)}>
-                          <Icon name="eye" size={14} color={'#EA580C'} />
+                          <Icon name="eye" size={14} color={accent} />
                           <Text style={styles.reportButtonText}>Preview</Text>
                         </TouchableOpacity>
                       </View>
@@ -828,7 +819,7 @@ export default function BulkSmsDashboardScreen() {
               </View>
 
               {reportLoading ? (
-                <ActivityIndicator size="large" color={'#EA580C'} style={{ marginVertical: 30 }} />
+                <PageLoader color={accent} style={{ marginVertical: 30 }} />
               ) : (
                 <ScrollView style={{ maxHeight: 420 }}>
                   <View style={styles.statsGrid}>
@@ -839,7 +830,7 @@ export default function BulkSmsDashboardScreen() {
                       <Text style={styles.statLabel}>Sent</Text>
                     </View>
                     <View style={styles.statItem}>
-                      <Text style={[styles.statValue, { color: '#EA580C' }]}>
+                      <Text style={[styles.statValue, { color: accent }]}>
                         {reportBreakdown?.delivered_count ?? reportModalCampaign?.delivered_count ?? 0}
                       </Text>
                       <Text style={styles.statLabel}>Delivered</Text>
@@ -895,7 +886,7 @@ export default function BulkSmsDashboardScreen() {
                 <Text style={styles.templateText}>{previewTemplate?.content || ''}</Text>
               </View>
               <TouchableOpacity
-                style={[styles.sendButton, { marginTop: 14, backgroundColor: '#EA580C' }]}
+                style={[styles.sendButton, { marginTop: 14, backgroundColor: accent }]}
                 onPress={() => {
                   if (previewTemplate) {
                     setSelectedTemplateId(previewTemplate.id);
@@ -951,20 +942,6 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
     container: { flex: 1, backgroundColor: C.bg },
     flex1: { flex: 1 },
     mainScrollContent: { padding: spacing.md, paddingBottom: 48 },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: spacing.md,
-      paddingTop: 10,
-      paddingBottom: spacing.sm,
-      backgroundColor: C.bg,
-      borderBottomWidth: 1,
-      borderBottomColor: C.border,
-      gap: 8,
-    },
-    backBtn: { padding: 4 },
-    title: { fontSize: 19, fontWeight: '800', color: C.text },
-    subtitle: { fontSize: 12, color: C.textMid, marginTop: 1 },
     refreshBtn: {
       width: 36,
       height: 36,
@@ -975,19 +952,6 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
-    kpiCard: {
-      flexGrow: 1,
-      flexBasis: '47%',
-      backgroundColor: C.card,
-      borderWidth: 1,
-      borderColor: C.border,
-      borderLeftWidth: 4,
-      borderRadius: 8,
-      padding: 12,
-    },
-    kpiLabel: { fontSize: 10.5, fontWeight: '700', color: C.textLight, textTransform: 'uppercase' },
-    kpiValue: { fontSize: 20, fontWeight: '900', marginTop: 4 },
     tabContainer: {
       flexDirection: 'row',
       backgroundColor: C.card,
@@ -1004,9 +968,9 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       borderBottomWidth: 3,
       borderBottomColor: 'transparent',
     },
-    tabActive: { borderBottomColor: '#EA580C', backgroundColor: '#EA580C10' },
+    tabActive: { borderBottomColor: (isDark ? C.primaryDark : C.primary), backgroundColor: (isDark ? C.primaryDark : C.primary) + '10' },
     tabText: { fontSize: 12.5, color: C.textMid, fontWeight: '700' },
-    tabTextActive: { color: '#EA580C', fontWeight: '800' },
+    tabTextActive: { color: (isDark ? C.primaryDark : C.primary), fontWeight: '800' },
     loadingContainer: { paddingVertical: 60, justifyContent: 'center', alignItems: 'center' },
     loadingText: { marginTop: 10, color: C.textMid, fontSize: 13 },
     sectionWrap: { gap: 10 },
@@ -1032,7 +996,7 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       borderWidth: 1,
       borderColor: C.border,
     },
-    filterChipActive: { backgroundColor: '#EA580C', borderColor: '#EA580C' },
+    filterChipActive: { backgroundColor: (isDark ? C.primaryDark : C.primary), borderColor: (isDark ? C.primaryDark : C.primary) },
     filterChipText: { fontSize: 11.5, fontWeight: '700', color: C.textMid },
     filterChipTextActive: { color: '#FFFFFF' },
     emptyContainer: {
@@ -1084,12 +1048,12 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       paddingVertical: 10,
       borderRadius: 8,
       borderWidth: 1,
-      borderColor: '#EA580C',
-      backgroundColor: '#EA580C12',
+      borderColor: (isDark ? C.primaryDark : C.primary),
+      backgroundColor: (isDark ? C.primaryDark : C.primary) + '12',
     },
-    reportButtonText: { fontSize: 12.5, fontWeight: '700', color: '#EA580C' },
+    reportButtonText: { fontSize: 12.5, fontWeight: '700', color: (isDark ? C.primaryDark : C.primary) },
     sendButton: {
-      backgroundColor: '#EA580C',
+      backgroundColor: (isDark ? C.primaryDark : C.primary),
       paddingVertical: 10,
       borderRadius: 8,
       alignItems: 'center',
@@ -1118,7 +1082,7 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
     },
     inlineInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 6 },
     primaryBtn: {
-      backgroundColor: '#EA580C',
+      backgroundColor: (isDark ? C.primaryDark : C.primary),
       paddingHorizontal: 14,
       paddingVertical: 10,
       borderRadius: 8,
@@ -1134,15 +1098,15 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       borderColor: C.border,
     },
     recipientsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    recipientsCount: { fontSize: 12, fontWeight: '800', color: '#EA580C' },
+    recipientsCount: { fontSize: 12, fontWeight: '800', color: (isDark ? C.primaryDark : C.primary) },
     clearText: { fontSize: 12, fontWeight: '700', color: '#EF4444' },
     numberChip: {
-      backgroundColor: '#EA580C18',
+      backgroundColor: (isDark ? C.primaryDark : C.primary) + '18',
       borderRadius: 6,
       paddingHorizontal: 8,
       paddingVertical: 4,
     },
-    numberChipText: { fontSize: 11.5, fontWeight: '700', color: '#EA580C' },
+    numberChipText: { fontSize: 11.5, fontWeight: '700', color: (isDark ? C.primaryDark : C.primary) },
     moreText: { fontSize: 11.5, color: C.textMid, alignSelf: 'center', marginLeft: 4 },
     tplSelectCard: {
       borderWidth: 1,
@@ -1152,7 +1116,7 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       padding: 10,
       marginTop: 8,
     },
-    tplSelectCardActive: { borderColor: '#EA580C', backgroundColor: '#EA580C10' },
+    tplSelectCardActive: { borderColor: (isDark ? C.primaryDark : C.primary), backgroundColor: (isDark ? C.primaryDark : C.primary) + '10' },
     tplSelectTitle: { fontSize: 13.5, fontWeight: '800', color: C.text },
     complianceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12 },
     checkbox: {
@@ -1164,7 +1128,7 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    checkboxActive: { backgroundColor: '#EA580C', borderColor: '#EA580C' },
+    checkboxActive: { backgroundColor: (isDark ? C.primaryDark : C.primary), borderColor: (isDark ? C.primaryDark : C.primary) },
     complianceText: { flex: 1, fontSize: 12, color: C.textMid, lineHeight: 17 },
     paginationBox: {
       marginTop: 4,
@@ -1185,11 +1149,11 @@ const createStyles = (C: ThemeColors, isDark: boolean) => {
       borderColor: C.border,
       backgroundColor: C.bg,
     },
-    limitPillActive: { backgroundColor: '#EA580C', borderColor: '#EA580C' },
+    limitPillActive: { backgroundColor: (isDark ? C.primaryDark : C.primary), borderColor: (isDark ? C.primaryDark : C.primary) },
     limitPillText: { fontSize: 12, fontWeight: '700', color: C.textMid },
     limitPillTextActive: { color: '#FFFFFF' },
     pageNavRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    pageBtn: { backgroundColor: '#EA580C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    pageBtn: { backgroundColor: (isDark ? C.primaryDark : C.primary), paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
     pageBtnDisabled: { opacity: 0.45 },
     pageBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
     pageInfo: { fontSize: 12, fontWeight: '600', color: C.textMid },

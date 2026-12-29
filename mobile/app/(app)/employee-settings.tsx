@@ -9,10 +9,10 @@ import {
   Switch,
   Alert,
   ActivityIndicator,
-  Modal,
   Linking,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardModal as Modal } from '../../components/KeyboardSpace';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -737,7 +737,7 @@ export default function EmployeeSettingsScreen() {
       {/* Support ticket modal */}
       <Modal visible={showTicketModal} transparent animationType="slide" onRequestClose={() => setShowTicketModal(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
+          <ScrollView style={[[styles.modalCard, { backgroundColor: cardBg, borderColor: borderCol }], { flexGrow: 0 }]} keyboardShouldPersistTaps="handled">
             <Text style={[styles.modalTitle, { color: colors.text }]}>{i18n.t('employee_settings.submit_employee_support_request','Submit Employee Support Request')} </Text>
             <TextInput
               style={[styles.input, { backgroundColor: bgSecondary, borderColor: borderCol, color: colors.text }]}
@@ -763,7 +763,7 @@ export default function EmployeeSettingsScreen() {
                 <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#fff' }}>{i18n.t('employee_settings.submit_ticket','Submit Ticket')} </Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
