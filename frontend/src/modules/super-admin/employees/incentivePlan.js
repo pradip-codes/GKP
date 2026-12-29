@@ -11,18 +11,25 @@ export const formatINR = (value) => `₹${Number(value || 0).toLocaleString('en-
 export const GOLD = '#D9A441';
 export const HEADER_BACKGROUND = 'linear-gradient(120deg, #0B2239 0%, #0F3E63 60%, #166397 100%)';
 
-// Months are handled as 'YYYY-MM' text. toISOString() would move the 1st to the previous day in India.
-export const currentMonth = () => {
+// Dates are handled as 'YYYY-MM-DD' text and months as 'YYYY-MM'. toISOString() would move the 1st to the previous day in India.
+export const today = () => {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
+export const currentMonth = () => today().slice(0, 7);
 export const lastDay = (month) => {
   const [year, number] = month.split('-').map(Number);
   return `${month}-${String(new Date(year, number, 0).getDate()).padStart(2, '0')}`;
 };
 export const formatMonth = (date) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 1)
   .toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-export const formatPeriod = ({ effective_from: from, effective_to: to }) => (from.slice(0, 7) === to.slice(0, 7) ? formatMonth(from) : `${formatMonth(from)} – ${formatMonth(to)}`);
+export const isWholeMonths = (from, to) => from.endsWith('-01') && to === lastDay(to.slice(0, 7));
+const formatDay = (date) => date.split('-').reverse().join('/');
+/** "Dec 2026", "Dec 2026 – Mar 2027", or "10/12/2026 – 25/12/2026" when a month is covered only partly */
+export const formatPeriod = ({ effective_from: from, effective_to: to }) => {
+  if (!isWholeMonths(from, to)) return from === to ? formatDay(from) : `${formatDay(from)} – ${formatDay(to)}`;
+  return from.slice(0, 7) === to.slice(0, 7) ? formatMonth(from) : `${formatMonth(from)} – ${formatMonth(to)}`;
+};
 
 export const isDirectRate = (categories) => categories.length === 1;
 export const targetText = (product) => (product.target_type === 'SALARY_BASED'

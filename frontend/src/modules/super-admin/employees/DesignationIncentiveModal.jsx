@@ -3,7 +3,7 @@ import { FaArrowDown, FaArrowUp, FaChevronDown, FaCoins, FaPlus, FaSearch, FaSta
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
-  DESIGNATIONS, GOLD, HEADER_BACKGROUND, MAX_PRODUCTS, OPTIONS_URL, PLANS_URL, currentMonth, designationLabel, formatMonth, isDirectRate, lastDay
+  DESIGNATIONS, GOLD, HEADER_BACKGROUND, MAX_PRODUCTS, OPTIONS_URL, PLANS_URL, currentMonth, designationLabel, formatMonth, isDirectRate, isWholeMonths, lastDay
 } from './incentivePlan';
 
 let nextKey = 1;
@@ -14,6 +14,20 @@ const fromSaved = (item) => ({
   target_type: item.target_type || 'FIXED', fixed_target: item.target_type === 'FIXED' ? String(item.fixed_target) : '', salary_divisor: String(item.salary_divisor || 1000),
   target_slabs: (item.target_slabs || []).map((s) => ({ max_target: s.max_target === null ? '' : String(s.max_target), incentive: String(s.incentive) }))
 });
+const LAST_DATE = '2099-12-31';
+
+// In a style sheet and not inline: focus and placeholder cannot be styled inline
+const fieldCss = (C, isDark) => {
+  const focus = isDark ? C.blue : '#166397';
+  const field = (state = '') => ['input:not([type="checkbox"]):not([type="radio"])', 'select', '.dir-field'].map((s) => `.dir-form ${s}${state}`).join(', ');
+  return `
+    .dir-form { color-scheme: ${isDark ? 'dark' : 'light'}; }
+    ${field()} { background-color: ${isDark ? '#16241F' : '#F1F5F9'}; border: 1px solid ${isDark ? '#475569' : '#CBD5E1'}; transition: border-color .15s, box-shadow .15s; }
+    ${field(':hover')} { border-color: ${isDark ? '#64748B' : '#94A3B8'}; }
+    ${field(':focus')} { outline: none; border-color: ${focus}; box-shadow: 0 0 0 3px ${focus}40; }
+    .dir-form input::placeholder { color: ${isDark ? '#94A3B8' : '#64748B'}; opacity: 1; }
+  `;
+};
 const slabStart = (slabs, index) => (index === 0 ? 0 : Number(slabs[index - 1].max_target) || 0);
 
 /** Searchable checkbox list of the employees of one designation, with "All, including new joiners". */
@@ -37,7 +51,7 @@ function EmployeePicker({ staff, selected, all, designation, onChange, styles, C
 
   return (
     <div ref={box} style={{ position: 'relative' }} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }}>
-      <button type="button" id="dir-employees" aria-haspopup="true" aria-expanded={open} aria-labelledby="dir-employees-label dir-employees" onClick={() => setOpen((v) => !v)}
+      <button type="button" id="dir-employees" className="dir-field" aria-haspopup="true" aria-expanded={open} aria-labelledby="dir-employees-label dir-employees" onClick={() => setOpen((v) => !v)}
         style={{ ...styles.field, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', textAlign: 'left', cursor: 'pointer', color: all || names.length ? C.text : C.textMid }}>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{summary}</span><FaChevronDown size={11} style={{ flexShrink: 0 }} />
       </button>
@@ -127,7 +141,7 @@ function Slabs({ id, slabs, onChange, styles }) {
         <div key={index} style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', alignItems: 'end', marginBottom: '10px' }}>
           <div>
             <span style={styles.label}>From card</span>
-            <div style={{ ...styles.field, background: 'transparent' }}>{slabStart(slabs, index) + 1}</div>
+            <div style={{ ...styles.field, border: '1px solid transparent', paddingLeft: 0 }}>{slabStart(slabs, index) + 1}</div>
           </div>
           <div>
             <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card</label>
@@ -149,15 +163,15 @@ function Slabs({ id, slabs, onChange, styles }) {
 
 /** Adds an incentive plan, or edits `plan`: who it is for, up to 3 main products and any number of cross-sale products. */
 export default function DesignationIncentiveModal({ plan = null, onClose, onSaved }) {
-  const { C } = useTheme();
+  const { C, isDark } = useTheme();
   const [options, setOptions] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const body = useRef(null);
   const [form, setForm] = useState(() => (plan ? {
     designation: plan.designation, all: plan.applies_to === 'ALL', employee_ids: plan.employees.map((e) => e.id),
-    from: plan.effective_from.slice(0, 7), to: plan.effective_to.slice(0, 7), products: plan.products.map(fromSaved), cross_sales: plan.cross_sales.map(fromSaved)
-  } : { designation: 'TC', all: false, employee_ids: [], from: currentMonth(), to: currentMonth(), products: [newItem()], cross_sales: [] }));
+    from: plan.effective_from, to: plan.effective_to, products: plan.products.map(fromSaved), cross_sales: plan.cross_sales.map(fromSaved)
+  } : { designation: 'TC', all: false, employee_ids: [], from: `${currentMonth()}-01`, to: lastDay(currentMonth()), products: [newItem()], cross_sales: [] }));
 
   useEffect(() => {
     let active = true;
@@ -167,7 +181,7 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
       setOptions(loaded);
       setForm((f) => ({
         ...f,
-        ...(!plan && loaded.go_live_month > f.from ? { from: loaded.go_live_month, to: loaded.go_live_month } : {}),
+        ...(!plan && loaded.go_live_month > f.from.slice(0, 7) ? { from: `${loaded.go_live_month}-01`, to: lastDay(loaded.go_live_month) } : {}),
         // The list has one entry per person; a plan can name another employee row of the same person
         employee_ids: [...new Set(f.employee_ids.map((id) => loaded.employees.find((e) => e.ids.includes(id))?.id || id))]
       }));
@@ -204,12 +218,13 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
   const save = async (e) => {
     e.preventDefault();
     if (!form.all && form.employee_ids.length === 0) { fail('Please select at least one employee'); return; }
+    if (form.to < form.from) { fail('To Date cannot be before From Date'); return; }
     setSaving(true);
     setError('');
     try {
       const res = await api.post(PLANS_URL, {
         id: plan?.id || null, designation: form.designation, applies_to: form.all ? 'ALL' : 'SELECTED', employee_ids: form.all ? [] : form.employee_ids,
-        effective_from: `${form.from}-01`, effective_to: lastDay(form.to),
+        effective_from: form.from, effective_to: form.to,
         products: form.products.map((p) => ({
           bank_id: p.bank_id, target_type: p.target_type, fixed_target: p.fixed_target, salary_divisor: p.salary_divisor,
           card_categories: p.card_categories, priority_category: p.priority_category,
@@ -226,7 +241,7 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
 
   const styles = {
     label: { display: 'block', fontSize: '12px', fontWeight: 800, color: C.textMid, marginBottom: '6px' },
-    field: { width: '100%', padding: '10px 12px', background: C.card, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, boxSizing: 'border-box', fontSize: '13.5px', minHeight: '41px' },
+    field: { width: '100%', padding: '10px 12px', borderRadius: '10px', color: C.text, boxSizing: 'border-box', fontSize: '13.5px', minHeight: '41px' },
     grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: '14px' },
     hint: { fontSize: '12px', color: C.textMid, margin: 0, lineHeight: 1.5 },
     button: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '7px', padding: '9px 14px', borderRadius: '10px', border: `1px solid ${C.border}`, background: C.card, color: C.text, fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }
@@ -238,8 +253,9 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(8,20,34,0.68)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '14px' }}>
-      <form role="dialog" aria-modal="true" aria-labelledby="designation-incentive-title" onSubmit={save} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      <form className="dir-form" role="dialog" aria-modal="true" aria-labelledby="designation-incentive-title" onSubmit={save} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
         style={{ background: C.bg, border: `1px solid ${C.border}`, borderRadius: '20px', width: '100%', maxWidth: '960px', maxHeight: '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 28px 70px rgba(0,0,0,0.4)' }}>
+        <style>{fieldCss(C, isDark)}</style>
         <div style={{ background: HEADER_BACKGROUND, color: '#fff', padding: '18px 22px', display: 'flex', justifyContent: 'space-between', gap: '12px', borderBottom: `3px solid ${GOLD}` }}>
           <div style={{ minWidth: 0 }}>
             <h3 id="designation-incentive-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px', fontWeight: 900, margin: 0, color: '#fff' }}>
@@ -269,14 +285,17 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="dir-from" style={styles.label}>From month *</label>
-                    <input id="dir-from" style={styles.field} type="month" required value={form.from} onChange={(e) => change({ from: e.target.value })} />
+                    <label htmlFor="dir-from" style={styles.label}>From Date *</label>
+                    <input id="dir-from" style={styles.field} type="date" required max={LAST_DATE} value={form.from} onChange={(e) => change({ from: e.target.value })} />
                   </div>
                   <div>
-                    <label htmlFor="dir-to" style={styles.label}>To month *</label>
-                    <input id="dir-to" style={styles.field} type="month" required min={form.from} value={form.to} onChange={(e) => change({ to: e.target.value })} />
+                    <label htmlFor="dir-to" style={styles.label}>To Date *</label>
+                    <input id="dir-to" style={styles.field} type="date" required min={form.from} max={LAST_DATE} value={form.to} onChange={(e) => change({ to: e.target.value })} />
                   </div>
                 </div>
+                {form.from && form.to && !isWholeMonths(form.from, form.to) && (
+                  <p style={{ ...styles.hint, marginTop: '12px' }}>Only cards dated from From Date to To Date count. A month covered only partly keeps its full monthly target.</p>
+                )}
               </section>
 
               <div style={{ margin: '4px 2px 12px' }}>

@@ -164,8 +164,14 @@ const isAmount = (value) => value !== '' && value !== null && Number.isFinite(Nu
 const isCount = (value) => value !== '' && value !== null && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100000;
 const lastDayOf = (date) => new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
-/** Checks a rule sent by the Super Admin screen. Returns { rule } or { message }. */
-const validateDesignationRule = (body = {}) => {
+/** A real calendar day as 'YYYY-MM-DD' (31 February is not one). */
+const isDay = (value) => /^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value) && value <= lastDayOf(value);
+
+/**
+ * Checks a rule sent by the Super Admin screen. Returns { rule } or { message }.
+ * Older rules cover whole months. Plans (wholeMonths = false) can start and end on any day.
+ */
+const validateDesignationRule = (body = {}, { wholeMonths = true } = {}) => {
   const fail = (message) => ({ message });
   const designation = String(body.designation || '').toUpperCase();
   const targetType = String(body.target_type || 'FIXED').toUpperCase();
@@ -179,9 +185,10 @@ const validateDesignationRule = (body = {}) => {
   if (designation !== 'TC' && targetType !== 'FIXED') return fail('Salary-based targets are allowed only for TC');
   if (targetType === 'FIXED' && !(isCount(body.fixed_target) && Number(body.fixed_target) > 0)) return fail('Monthly target must be a whole number above zero');
   if (targetType === 'SALARY_BASED' && !(isAmount(body.salary_divisor) && Number(body.salary_divisor) > 0)) return fail('Salary divisor must be above zero');
-  // Targets are monthly, so a rule covers whole months
-  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(from) || !/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(to) || to !== lastDayOf(to)) return fail('The period must cover whole months');
-  if (to < from) return fail('The period ends before it starts');
+  if (!isDay(from)) return fail('Please enter a valid From Date');
+  if (!isDay(to)) return fail('Please enter a valid To Date');
+  if (wholeMonths && (!from.endsWith('-01') || to !== lastDayOf(to))) return fail('The period must cover whole months');
+  if (to < from) return fail('To Date cannot be before From Date');
 
   const categories = (Array.isArray(body.card_categories) ? body.card_categories : []).map((c) => ({
     category: String(c?.category || '').trim(), incentive_rate: c?.incentive_rate
@@ -269,7 +276,7 @@ const validateIncentivePlan = (body = {}, banks = new Map()) => {
     const { rule, message } = validateDesignationRule({
       ...product, id: null, card_categories: rates.categories, priority_category: product.priority_category || rates.categories[0].category,
       designation: body.designation, effective_from: body.effective_from, effective_to: body.effective_to, cross_sale_bank_id: null, cross_sale_incentive_rate: 0
-    });
+    }, { wholeMonths: false });
     if (message) return { message: `${bank.name}: ${message}` };
     Object.assign(plan, { designation: rule.designation, effective_from: rule.effective_from, effective_to: rule.effective_to });
     plan.products.push({

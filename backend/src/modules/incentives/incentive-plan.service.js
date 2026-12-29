@@ -3,7 +3,8 @@
  * The calculation reads them through loadPlan in designation-incentive.service.js.
  *
  *  - A plan is for selected employees of one designation, or for everybody of it, also people who join later.
- *  - One person has at most one plan of their own per month, and a designation at most one plan for everybody.
+ *  - A plan can start and end on any day. Targets and salaries are monthly, so one person has at most one plan of their own
+ *    per calendar month, and a designation at most one plan for everybody.
  */
 const { query, getClient } = require('../../config/database');
 const calc = require('../../utils/helpers/designationIncentiveCalc');
@@ -96,21 +97,23 @@ const planOptions = async () => {
   };
 };
 
-/** Another active plan of the same designation and months that already covers one of these people (or everybody). */
+/** Another active plan of the same designation that touches the same calendar months and already covers one of these people (or everybody). */
 const assertNoClash = async (db, plan, people) => {
   const { rows } = await db(`
     SELECT ${PERIOD_SQL}, ARRAY(SELECT pe.employee_id::text FROM incentive_plan_employees pe WHERE pe.plan_id = p.id AND pe.employee_id = ANY($5::uuid[])) AS shared
     FROM incentive_plans p
-    WHERE p.status = 'ACTIVE' AND p.designation = $1 AND p.applies_to = $2 AND p.effective_from <= $4::date AND p.effective_to >= $3::date
+    WHERE p.status = 'ACTIVE' AND p.designation = $1 AND p.applies_to = $2 AND p.effective_from < DATE_TRUNC('month', $4::date) + INTERVAL '1 month' AND p.effective_to >= DATE_TRUNC('month', $3::date)
       AND ($6::uuid IS NULL OR p.id <> $6::uuid)
   `, [plan.designation, plan.applies_to, plan.effective_from, plan.effective_to, people.flatMap((p) => p.ids), plan.id]);
   const clash = rows.find((r) => plan.applies_to === 'ALL' || r.shared.length);
   if (!clash) return;
-  const period = `${clash.effective_from.slice(0, 7)} to ${clash.effective_to.slice(0, 7)}`;
+  const day = (date) => date.split('-').reverse().join('/');
+  const period = `${day(clash.effective_from)} to ${day(clash.effective_to)}`;
+  const advice = 'Only one plan can apply in a calendar month. Edit that plan or change the dates.';
   const label = LABELS[plan.designation];
-  if (plan.applies_to === 'ALL') throw new PlanError(`Another plan for all ${label} employees runs from ${period}. Edit that plan or change the months.`, 409);
+  if (plan.applies_to === 'ALL') throw new PlanError(`Another plan for all ${label} employees runs from ${period}. ${advice}`, 409);
   const names = people.filter((p) => p.ids.some((id) => clash.shared.includes(id))).map((p) => p.name);
-  throw new PlanError(`Already in another ${label} plan from ${period}: ${names.join(', ')}. Edit that plan or change the months.`, 409);
+  throw new PlanError(`Already in another ${label} plan from ${period}: ${names.join(', ')}. ${advice}`, 409);
 };
 
 /** Creates a plan, or replaces the content of the plan `body.id`. All of it is saved, or nothing. */

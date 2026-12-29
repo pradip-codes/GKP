@@ -7,6 +7,7 @@
  *    else the older bank + designation rules. A bank outside them pays ₹0; bank, employee and product rates are not used.
  *  - Plan: up to 3 main products, each with its own target. Reaching the target of the first one (First Priority)
  *    unlocks all cross-sale products of the plan. The plan's banks count without a bank assignment.
+ *    Only cards dated inside the plan's From / To dates count. A plan for part of a month keeps its full monthly target.
  *  - Reports only read. Team rows and shortfall recoveries are written by settleIncentiveMonth after the month ends.
  *  - An approved or paid payroll freezes that person's incentives and deductions of the month.
  */
@@ -24,6 +25,7 @@ const SUPERVISOR_COLUMNS = [['TL', 'team_leader_id'], ['MANAGER', 'manager_id'],
 const ABSCONDED = /^ABSCOND/;
 const NO_RULE_REASON = 'No designation rule';
 const NOT_IN_PLAN_REASON = 'Not in your incentive plan';
+const OUTSIDE_DATES_REASON = 'Outside your plan dates';
 
 /** SQL: the payroll of `employee` for the incentive month `month` is approved or paid. */
 const payrollLocked = (employee, month) => `EXISTS (
@@ -37,6 +39,7 @@ const txLocked = (t) => `(${t}.wallet_ledger_id IS NOT NULL OR UPPER(${t}.status
 // card_sources: everything that can describe the card, best source first: dump columns, then the product
 const DESIGNATION_APPS_SQL = incentiveRules.buildMonthAppsSql(`,
     app.employee_id AS owner_employee_id, COALESCE(${txLocked('it')}, false) AS tx_final,
+    TO_CHAR((${incentiveRules.INCENTIVE_MONTH_TS_SQL}) AT TIME ZONE '${incentiveRules.IST}', 'YYYY-MM-DD') AS incentive_date,
     ARRAY[
       r.j->'metadata'->>'card_category', r.j->>'etcc_no', r.j->>'customer_type', r.j->>'card_type',
       r.j->'metadata'->>'customer_type', r.j->'metadata'->>'card_type',
@@ -121,7 +124,7 @@ const loadPlan = async (linkedIds, designation, start, end, db) => {
     if (!plansReady) return null;
   }
   const { rows: [plan] } = await db(`
-    SELECT p.id, p.applies_to, ${PLAN_ITEMS_SQL}
+    SELECT p.id, p.applies_to, TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to, ${PLAN_ITEMS_SQL}
     FROM incentive_plans p
     WHERE p.status = 'ACTIVE' AND p.designation = $2 AND p.effective_from <= $4::date AND p.effective_to >= $3::date
       AND (p.applies_to = 'ALL' OR EXISTS (SELECT 1 FROM incentive_plan_employees pe WHERE pe.plan_id = p.id AND pe.employee_id = ANY($1::uuid[])))
@@ -194,6 +197,13 @@ const calculateEmployeeMonth = async (employeeId, year, month, db = query, { app
 
   const people = [...base.linkedEmployeeIds, ...team.ids];
   const ruledApps = await loadApplications(people, [...new Set([...ruled, ...crossTargets, ...planCrossIds])], start, end, db, appFile);
+  // Still listed in the report, but such a card neither fills a target nor earns
+  if (plan) {
+    for (const app of ruledApps) {
+      app.outside_plan_dates = app.incentive_date < plan.effective_from || app.incentive_date > plan.effective_to;
+      if (app.outside_plan_dates) app.eligible = false;
+    }
+  }
   const unruledApps = await loadApplications(base.linkedEmployeeIds, unruled, start, end, db, appFile);
   const ofBank = (apps, bankId) => apps.filter((a) => String(a.bank_id).toLowerCase() === bankId);
   const absconded = role === 'TC' && ABSCONDED.test(profile.status || '');
@@ -507,11 +517,11 @@ const ensureIncentiveMonthSettled = async (year, month) => {
   await settleIncentiveMonth(year, month);
 };
 
-/** Changed rules: the months they cover have to be calculated again. */
+/** Changed rules: the months they cover, also partly, have to be calculated again. */
 const markMonthsForSettlement = (from, to) => {
   estimates.clear();
   return query(
-    `UPDATE incentive_month_settlements SET settled_at = NULL, summary = '{}'::jsonb WHERE incentive_month BETWEEN $1::date AND $2::date`, [from, to]
+    `UPDATE incentive_month_settlements SET settled_at = NULL, summary = '{}'::jsonb WHERE incentive_month BETWEEN DATE_TRUNC('month', $1::date)::date AND $2::date`, [from, to]
   );
 };
 
@@ -644,6 +654,9 @@ const getMonthlyReport = async (employeeId, year, month) => {
       (SELECT settled_at IS NOT NULL FROM incentive_month_settlements WHERE incentive_month = $4::date) AS settled
   `, [await payrollProfile(result.linkedIds, year, month, query), year, month, result.start]);
   const ended = await isMonthEnded(result.start);
+  // Only when the plan covers a part of this month
+  const planDates = result.plan && (result.plan.effective_from > result.start || result.plan.effective_to < result.end)
+    ? { from: result.plan.effective_from, to: result.plan.effective_to } : null;
 
   const nameOf = (bankId) => bankById.get(String(bankId).toLowerCase())?.name;
   const crossBankOf = (rule) => (rule?.cross_sale_bank_id ? String(rule.cross_sale_bank_id).toLowerCase() : null);
@@ -677,7 +690,7 @@ const getMonthlyReport = async (employeeId, year, month) => {
       paidByApp.set(String(app.id), amount);
       earned += amount;
       if (isReleased) released += amount;
-      const { card_sources, owner_employee_id, eligible, tx_final, ...visible } = app;
+      const { card_sources, owner_employee_id, eligible, tx_final, incentive_date, ...visible } = app;
       applications.push({
         ...visible, card_approved: incentiveRules.isApprovedStatus(app.status), dump_approved: false,
         approval_sequence: line?.sequence || null, bank_target: bank.target, card_category: line?.category || null,
@@ -719,6 +732,7 @@ const getMonthlyReport = async (employeeId, year, month) => {
   const own = breakdown.filter((b) => b.is_department);
   return {
     role: result.role,
+    plan_dates: planDates,
     payroll_status: payroll.status,
     // FINAL: recoveries are calculated. CALCULATING: the month is over, but not calculated yet.
     month_status: !ended ? 'RUNNING' : payroll.settled ? 'FINAL' : 'CALCULATING',
@@ -744,10 +758,11 @@ const cardReason = (app) => {
   if (!incentiveRules.isApprovedStatus(app.status)) return 'Not approved yet';
   return incentiveRules.isAppFileYes(app.app_file_generated) ? null : 'App File not generated';
 };
-const lineReason = (result, bank, line) => {
+const lineReason = (result, bank, line, applicationId) => {
   if (result.plan && (!bank || bank.mode === 'NO_RULE')) return NOT_IN_PLAN_REASON;
   if (!bank) return result.role ? 'Bank not assigned' : NO_RULE_REASON;
   if (bank.mode === 'NO_RULE') return NO_RULE_REASON;
+  if (bank.apps.find((a) => String(a.id) === String(applicationId))?.outside_plan_dates) return OUTSIDE_DATES_REASON;
   if (result.absconded) return 'Not eligible';
   if (bank.ineligible) return 'No active salary structure';
   if (!bank.achieved) return bank.mode === 'CROSS_SALE' ? 'Cross-sale locked' : `Target not reached: ${bank.count} of ${bank.target}`;
@@ -848,7 +863,7 @@ const getApplicationIncentives = async (applicationIds, { viewerUserId = null } 
         const stored = bank?.team ? teamTx.find((t) => String(t.bank_id).toLowerCase() === bank.bankId) : tx;
         // The salary of that month is closed and does not contain this incentive
         if (locked && !stored && line?.amount > 0) set(0, null, 'Salary already finalised');
-        else set(line?.amount || 0, payState(stored), lineReason(result, bank, line));
+        else set(line?.amount || 0, payState(stored), lineReason(result, bank, line, app.id));
       }
     }
   };
