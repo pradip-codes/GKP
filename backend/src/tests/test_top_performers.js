@@ -1,5 +1,5 @@
 /**
- * Monthly Top Performers on real SQL: ranking rules, routes, cache, and the same numbers as the incentive calculation.
+ * Monthly Top Performers on real SQL: ranking rules, routes, cache, and the same targets as the incentive calculation.
  * The database is an in-process Postgres (PGlite) that exists only in memory. Your own database is never opened.
  * Setup of PGlite: see the top of test_salary_incentive_flow.js.
  */
@@ -107,52 +107,76 @@ const test = async (name, work) => {
     incentive_plan_employees, employee_salary_structures, employee_candidates, employees, users CASCADE`);
   const lists = async (month = MONTH) => {
     const data = await service.buildTopPerformers(month);
-    return Object.fromEntries(['tc', 'tl', 'manager', 'senior_manager'].map((k) => [k, data[k].map((p) => `${p.full_name} ${p.approved_cards}/${p.target_count} ${p.achievement_percentage}`)]));
+    return Object.fromEntries(['tc', 'tl', 'manager', 'senior_manager'].map((k) => [k, data[k].map((p) => `${p.full_name} ${p.approved_cards}/${p.target_count} ${p.achievement_percentage}`.replace('/0 null', ' no target'))]));
   };
-  /** Every ranked person has the numbers of the incentive calculation, and everybody with such numbers is ranked. */
-  const sameAsIncentives = async (staff, month = MONTH) => {
+  const SUPERVISOR = { TL: 'team_leader_id', MANAGER: 'manager_id', SENIOR_MANAGER: 'senior_manager_id' };
+  /** Everybody has the target of the incentive calculation and the approved cards counted directly from the tables. */
+  const checkNumbers = async (staff, month = MONTH) => {
     const ranked = new Map((await service.rankPerformers(month)).map((r) => [r.person.id, `${r.count}/${r.target}`]));
     const [year, m] = month.split('-').map(Number);
+    let listed = 0;
     for (const p of staff) {
-      const { banks, role } = await calculateEmployeeMonth(p.id, year, m);
-      const main = role ? banks.filter((b) => b.mode === 'DESIGNATION' && !b.ineligible && b.target > 0) : [];
-      const count = main.reduce((sum, b) => sum + b.count, 0);
-      assert.strictEqual(ranked.get(p.id), count > 0 ? `${count}/${main.reduce((sum, b) => sum + b.target, 0)}` : undefined, `${p.full_name} (${p.designation})`);
+      const { banks, role, linkedIds } = await calculateEmployeeMonth(p.id, year, m);
+      const target = banks.filter((b) => b.mode === 'DESIGNATION' && !b.ineligible).reduce((sum, b) => sum + b.target, 0);
+      const { rows: [{ n }] } = await query(`
+        WITH people AS (SELECT id, user_id FROM employees WHERE id = ANY($1::uuid[]) ${SUPERVISOR[role] ? `OR id IN (SELECT employee_id FROM employee_hierarchy WHERE is_active AND ${SUPERVISOR[role]} = ANY($1::uuid[]))` : ''})
+        SELECT COUNT(*)::int AS n FROM applications a WHERE a.status = 'approved' AND COALESCE(a.final_status, '') NOT IN ('Declined', 'Rejected')
+          AND TO_CHAR(COALESCE(a.approved_at, a.created_at) AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') = $2
+          AND (a.employee_id IN (SELECT id FROM people) OR (a.employee_id IS NULL AND a.submitted_by IN (SELECT user_id FROM people)))`, [linkedIds, month]);
+      assert.strictEqual(ranked.get(p.id), role ? `${n}/${target}` : undefined, `${p.full_name} (${p.designation})`);
+      if (role) listed += 1;
     }
-    return ranked.size;
+    return listed;
   };
 
-  await test('only APPROVED + App File YES cards, not declined by the bank, count; no limit at 100%; nobody with 0 cards', async () => {
+  await test('every APPROVED card counts, also without App File, but not when the bank declined it; no limit at 100%; staff with 0 cards are listed', async () => {
     await plan('TC', [[HDFC, 'FIXED', 10]], { cross: [SBI] });
     const best = await person('Best', 'Telecaller');
     const good = await person('Good', 'TC');
     const none = await person('None', 'TC');
     await cards(15, { employee_id: best.id });
-    await cards(4, { employee_id: best.id, bank_id: SBI }); // cross-sale: no target
+    await cards(1, { employee_id: best.id, bank_id: SBI }); // another bank: the card counts, its target does not
     await cards(6, { employee_id: good.id });
     await cards(9, { employee_id: good.id, final_status: 'Declined' });
-    await cards(3, { employee_id: none.id, app_file_generated: 'No' });
+    await cards(2, { employee_id: good.id, app_file_generated: null });
     await cards(3, { employee_id: none.id, status: 'pending' });
-    await cards(1, { employee_id: none.id, bank_id: AXIS }); // not in the plan
-    assert.deepStrictEqual((await lists()).tc, ['Best 15/10 150', 'Good 6/10 60']);
-    assert.strictEqual(await sameAsIncentives([best, good, none]), 2);
+    await cards(3, { employee_id: none.id, status: 'rejected' });
+    assert.deepStrictEqual((await lists()).tc, ['Best 16/10 160', 'Good 8/10 80', 'None 0/10 0']);
+    await checkNumbers([best, good, none]);
   });
 
-  await test('the person\'s own plan wins over the plan for everybody, and only cards inside its dates count', async () => {
+  await test('the highest percentage is first, then more cards, then the name; without a target there is no percentage', async () => {
+    await reset();
+    const named = async (name, count, target) => {
+      const p = await person(name, 'TC', { department: 'Sales - HDFC Bank' });
+      if (target) await plan('TC', [[HDFC, 'FIXED', target]], { people: [p] });
+      await cards(count, { employee_id: p.id });
+    };
+    for (const row of [['Siya', 20, 40], ['Niya', 18, 20], ['Zoya', 5, 10], ['Uma', 0, 10], ['Tina', 0, 10], ['Free', 3, 0]]) await named(...row);
+    assert.deepStrictEqual((await lists()).tc, ['Niya 18/20 90', 'Siya 20/40 50', 'Zoya 5/10 50', 'Free 3 no target', 'Tina 0/10 0', 'Uma 0/10 0']);
+    assert.deepStrictEqual((({ department, designation }) => [department, designation])((await service.buildTopPerformers(MONTH)).tc[0]), ['Sales - HDFC Bank', 'TC']);
+    await reset();
+    await plan('TC', [[HDFC, 'FIXED', 10]]);
+    const best = await person('Best', 'TC'); await person('Good', 'TC');
+    await cards(16, { employee_id: best.id });
+  });
+
+  await test('the target of the person\'s own plan wins over the plan for everybody; all approved cards of the month count', async () => {
     const [good] = (await query(`SELECT * FROM employees WHERE full_name = 'Good'`)).rows;
     await plan('TC', [[HDFC, 'FIXED', 4], [AXIS, 'FIXED', 2]], { people: [good], from: '2026-12-15' });
     await cards(5, { employee_id: good.id, approved_at: '2026-12-20T10:00:00Z' });
     await cards(1, { employee_id: good.id, bank_id: AXIS, approved_at: '2026-12-20T10:00:00Z' });
-    assert.deepStrictEqual((await lists()).tc, ['Best 15/10 150', 'Good 6/6 100']);
-    await sameAsIncentives([good]);
+    await cards(3, { employee_id: good.id });
+    assert.deepStrictEqual((await lists()).tc, ['Best 16/10 160', 'Good 9/6 150']);
+    await checkNumbers([good]);
   });
 
   await test('months follow India time', async () => {
     const best = (await query(`SELECT * FROM employees WHERE full_name = 'Best'`)).rows[0];
     await cards(1, { employee_id: best.id, approved_at: '2026-11-30T19:00:00Z' }); // 1 December, 00:30 in India
     await cards(1, { employee_id: best.id, approved_at: '2026-12-31T19:00:00Z' }); // 1 January in India
-    assert.strictEqual((await lists()).tc[0], 'Best 16/10 160');
-    await sameAsIncentives([best]);
+    assert.strictEqual((await lists()).tc[0], 'Best 17/10 170');
+    await checkNumbers([best]);
     assert.strictEqual(service.currentMonth(), new Date(Date.now() + 330 * 60000).toISOString().slice(0, 7));
   });
 
@@ -167,12 +191,11 @@ const test = async (name, work) => {
     for (const p of [a, b, left]) await under(p, { tl, manager, sm });
     await cards(6, { employee_id: a.id }); await cards(2, { employee_id: twin.id }); await cards(3, { submitted_by: b.user_id }); await cards(4, { employee_id: left.id }); await cards(9, { employee_id: blocked.id });
     await cards(1, { employee_id: tl.id });
-    // The cards of the person who left still belong to the team, as in the team incentive
     const result = await lists();
     assert.deepStrictEqual(result.tc, ['Ann 8/5 160', 'Bob 3/5 60']);
-    await sameAsIncentives([tl, manager, sm, a, b]);
-    assert.deepStrictEqual([result.tl.length, result.manager.length, result.senior_manager.length], [1, 1, 1]);
-    assert.match(result.tl[0], /^Lead 1\d\/10/);
+    // Own 1, Ann 6, Bob 3, and 4 of the person who left, as in the team incentive
+    assert.deepStrictEqual([result.tl, result.manager, result.senior_manager].map((l) => l.length), [1, 1, 1]);
+    assert.strictEqual(result.tl[0], 'Lead 14/10 140');
   });
 
   await test('older bank rules: only the person\'s own banks; salary-based targets use the offered salary, also from the candidate', async () => {
@@ -188,11 +211,11 @@ const test = async (name, work) => {
     for (const p of [paid, candidate, noSalary]) await query(`INSERT INTO employee_bank_assignments VALUES ($1, $2)`, [p.id, SBI]);
     await cards(10, { employee_id: own.id });
     for (const p of [paid, candidate, noSalary]) await cards(6, { employee_id: p.id, bank_id: SBI });
-    assert.deepStrictEqual((await lists()).tc, ['Own 10/10 100', 'Candidate 6/8 75', 'Paid 6/10 60']);
-    await sameAsIncentives([own, paid, candidate, noSalary]);
+    assert.deepStrictEqual((await lists()).tc, ['Own 10/10 100', 'Candidate 6/8 75', 'Paid 6/10 60', 'NoSalary 6 no target']);
+    await checkNumbers([own, paid, candidate, noSalary]);
   });
 
-  await test('60 random people with plans, older rules and teams: the same numbers as the incentive calculation', async () => {
+  await test('60 random people with plans, older rules and teams: the targets of the incentive calculation and all approved cards', async () => {
     await reset();
     let seed = 7;
     const pick = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
@@ -219,8 +242,7 @@ const test = async (name, work) => {
     }
     const chosen = of(/^(TC|Telecaller)$/).slice(0, 6);
     await plan('TC', [[AXIS, 'SALARY_BASED', 2500], [SBI, 'FIXED', 4]], { people: chosen, from: '2026-12-12' });
-    const ranked = await sameAsIncentives(staff);
-    assert.ok(ranked > 20, `only ${ranked} ranked`);
+    assert.ok(await checkNumbers(staff) > 40);
     queries = 0;
     const data = await service.buildTopPerformers(MONTH);
     assert.ok(queries < 15, `${queries} queries for 60 people`);
@@ -236,10 +258,10 @@ const test = async (name, work) => {
     }
     const { tc } = await service.buildTopPerformers(MONTH);
     assert.deepStrictEqual(tc.map((p) => p.profile_photo_url), ['signed:photos/a b.jpg', 'signed:photos/b.jpg', null, null]);
-    assert.deepStrictEqual(Object.keys(tc[0]).sort(), ['achievement_percentage', 'approved_cards', 'designation', 'employee_code', 'full_name', 'profile_photo_url', 'rank', 'target_count']);
+    assert.deepStrictEqual(Object.keys(tc[0]).sort(), ['achievement_percentage', 'approved_cards', 'department', 'designation', 'employee_code', 'full_name', 'profile_photo_url', 'rank', 'target_count']);
   });
 
-  await test('both routes: open before check-in, no employee record for a Super Admin, one calculation in 10 minutes', async () => {
+  await test('both routes: open before check-in, no employee record for a Super Admin, one calculation in 10 minutes, but lists without cards are not kept', async () => {
     const commitments = require('../modules/employee/employee-commitments.service');
     commitments.getDayStatus = async () => ({ state: 'NOT_CHECKED_IN' });
     await cache.initCacheClient();
@@ -254,6 +276,7 @@ const test = async (name, work) => {
       const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1${url}`);
       return { status: res.status, body: await res.json() };
     };
+    await query(`DELETE FROM applications`);
     const { rows: [staff] } = await query(`SELECT * FROM employees LIMIT 1`);
     const employee = { id: staff.user_id, role: 'EMPLOYEE' };
     const admin = { id: id(99999), role: 'SUPER_ADMIN' };
@@ -261,12 +284,18 @@ const test = async (name, work) => {
     const before = await count();
     writes = [];
 
-    queries = 0;
     const answers = await Promise.all(Array.from({ length: 5 }, () => get('/employees/top-performers', admin)));
     assert.ok(answers.every((a) => a.status === 200 && a.body.data.month === service.currentMonth()), JSON.stringify(answers[0]));
+    assert.ok(answers[0].body.data.tc.length === 4 && answers[0].body.data.tc.every((p) => p.approved_cards === 0), 'staff without cards are listed');
+    await query(`INSERT INTO applications (status, employee_id, bank_id, approved_at) VALUES ('approved', $1, $2, NOW())`, [staff.id, HDFC]);
+    writes = [];
+    assert.strictEqual((await get('/employees/top-performers', admin)).body.data.tc[0].approved_cards, 1, 'the first card shows at once');
+    await cache.delPattern('top-performers:*');
+    queries = 0;
+    await Promise.all(Array.from({ length: 5 }, () => service.getTopPerformers()));
     assert.ok(queries < 15, `${queries} queries for 5 dashboards at once`);
     queries = 0;
-    assert.strictEqual((await get('/employees/top-performers', admin)).status, 200);
+    assert.strictEqual((await get('/employees/top-performers', admin)).body.data.tc[0].approved_cards, 1);
     assert.strictEqual(queries, 0, 'from the cache');
     assert.deepStrictEqual([await count(), writes.length], [before, 0], 'nothing was written');
 

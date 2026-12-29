@@ -1,12 +1,12 @@
 /**
- * Monthly Top Performers: sales staff ranked by counted cards ÷ monthly target.
+ * Monthly Top Performers: active sales staff ranked by approved cards ÷ monthly target.
  *
- * Counts and targets are those of calculateEmployeeMonth (designation-incentive.service.js), read for everybody at once
- * instead of person by person. test_top_performers.js checks that both give the same numbers.
- *  - Card: APPROVED + App File YES, not declined by the bank, in the India-time month. A plan counts only cards inside its dates.
- *  - Target: the main products of the person's incentive plan, else the older bank + designation rules. Cross-sale has no target.
+ * A display ranking only. It is not the incentive calculation: cards count here before their App File is generated.
+ *  - Card: every application with status APPROVED in the India-time month, of any bank, that the bank did not decline.
+ *  - Target: the main products of the person's incentive plan, else the older bank + designation rules, read as in
+ *    calculateEmployeeMonth (designation-incentive.service.js). Cross-sale has no target.
  *  - TL / Manager / Senior Manager: own + team cards.
- *  - No limit at 100%. Nobody without a counted card or without a target is listed.
+ *  - No limit at 100%. Staff with 0 cards are listed too. Without a target there is no percentage: they rank like 0%.
  * Read only.
  */
 const { query } = require('../../config/database');
@@ -79,15 +79,13 @@ const loadPlans = async (start, end) => {
   return (role, ids) => rows.find((p) => p.designation === role && (p.applies_to === 'ALL' || p.employee_ids.some((id) => ids.has(id)))) || null;
 };
 
-/** Every counted card of the month: { owner, submitter, bank_id, day }. The first conditions keep the bank check to a few rows. */
+/** Every approved card of the month: { id, owner, submitter }. The first conditions keep the bank check to a few rows. */
 const loadCards = async (start, end) => (await query(`
-  SELECT app.id, app.employee_id::text AS owner, app.submitted_by::text AS submitter, LOWER(COALESCE(p.bank_id, app.bank_id)::text) AS bank_id,
-    TO_CHAR((${incentiveRules.INCENTIVE_MONTH_TS_SQL}) AT TIME ZONE '${incentiveRules.IST}', 'YYYY-MM-DD') AS day
+  SELECT app.id, app.employee_id::text AS owner, app.submitted_by::text AS submitter
   FROM applications app
-  LEFT JOIN products p ON p.id = app.product_id
   LEFT JOIN physical_application_details pd ON pd.application_id = app.id
   CROSS JOIN LATERAL (SELECT to_jsonb(app) AS j, to_jsonb(pd) AS pj) r
-  WHERE app.status = 'approved' AND LOWER(TRIM(app.app_file_generated::text)) = 'yes'
+  WHERE app.status = 'approved'
     AND (app.approved_at IS NULL OR app.approved_at >= $1::date::timestamp AT TIME ZONE '${incentiveRules.IST}')
     AND ${incentiveRules.INCENTIVE_MONTH_TS_SQL} >= $1::date::timestamp AT TIME ZONE '${incentiveRules.IST}'
     AND ${incentiveRules.INCENTIVE_MONTH_TS_SQL} < ($2::date + 1)::timestamp AT TIME ZONE '${incentiveRules.IST}'
@@ -125,7 +123,7 @@ const photoLink = async (stored) => {
   }
 };
 
-/** Everybody with a counted card and a target in the month ('YYYY-MM'), best first. */
+/** All active sales staff with their cards and target of the month ('YYYY-MM'), best first. */
 const rankPerformers = async (month) => {
   const { start, end } = incentiveRules.monthRange(...month.split('-'));
   const [staff, planOf, olderRuleOf, cards, { rows: hierarchy }, { rows: assignments }] = await Promise.all([
@@ -177,54 +175,54 @@ const rankPerformers = async (month) => {
     const rules = plan ? plan.products.map((rule) => ({ bankId: lower(rule.bank_id), rule }))
       : [...new Set([...assignedBanks(profiles, [me.department]), ...assignedBanks([...team], [...team].map((p) => p.own_department))])]
         .map((bankId) => ({ bankId, rule: olderRuleOf(bankId, role) })).filter((r) => r.rule);
-    if (rules.length) people.push({ ...me, ids, profiles, role, plan, rules, everyone: [...profiles, ...team] });
+    people.push({ ...me, ids, profiles, role, rules, everyone: [...profiles, ...team] });
   }
 
   const salaryBased = people.filter((p) => p.rules.some(({ rule }) => rule.target_type === 'SALARY_BASED'));
   const salaryOf = await loadSalaries([...new Set(salaryBased.flatMap((p) => [...p.ids]))]);
   return people.map((person) => {
     const salary = salaryBased.includes(person) ? salaryOf(person) : 0;
-    const own = new Map([
+    const cardIds = new Set([
       ...person.everyone.flatMap((p) => cardsOfOwner(p.id)),
       ...person.everyone.flatMap((p) => (p.user_id ? cardsOfSubmitter(p.user_id) : []))
-    ].filter((c) => !person.plan || (c.day >= person.plan.effective_from && c.day <= person.plan.effective_to)).map((c) => [c.id, c]));
-    let count = 0;
-    let target = 0;
-    for (const { bankId, rule } of person.rules) {
+    ].map((c) => c.id));
+    // Without a salary a salary-based target cannot be worked out: that bank adds nothing
+    const target = person.rules.reduce((sum, { rule }) => {
       const bank = calc.calculateBank(rule, [], salary);
-      // Without a salary, or with a salary below the divisor, this bank has no target to measure against
-      if (bank.ineligible || !(bank.target > 0)) continue;
-      target += bank.target;
-      count += [...own.values()].filter((c) => c.bank_id === bankId).length;
-    }
-    return { person, role: person.role, count, target };
-  }).filter((r) => r.count > 0 && r.target > 0)
-    .sort((a, b) => b.count / b.target - a.count / a.target || b.count - a.count || String(a.person.full_name).localeCompare(String(b.person.full_name)));
+      return sum + (bank.ineligible ? 0 : bank.target);
+    }, 0);
+    return { person, role: person.role, count: cardIds.size, target, achieved: target > 0 ? cardIds.size / target : 0 };
+  }).sort((a, b) => b.achieved - a.achieved || b.count - a.count || String(a.person.full_name).localeCompare(String(b.person.full_name)));
 };
 
 const buildTopPerformers = async (month) => {
   const ranked = await rankPerformers(month);
   const data = { month };
   for (const [key, role, limit] of LISTS) {
-    data[key] = await Promise.all(ranked.filter((r) => r.role === role).slice(0, limit).map(async ({ person, count, target }, index) => ({
+    data[key] = await Promise.all(ranked.filter((r) => r.role === role).slice(0, limit).map(async ({ person, count, target, achieved }, index) => ({
       rank: index + 1, full_name: person.full_name, employee_code: person.code, designation: person.designation,
-      approved_cards: count, target_count: target, achievement_percentage: Math.round((count / target) * 10000) / 100,
+      department: person.department || person.profiles.find((p) => p.department)?.department || null,
+      approved_cards: count, target_count: target, achievement_percentage: target > 0 ? Math.round(achieved * 10000) / 100 : null,
       profile_photo_url: await photoLink(person.profiles.find((p) => p.profile_photo_url)?.profile_photo_url)
     })));
   }
   return data;
 };
 
+const hasCards = (data) => LISTS.some(([key]) => data[key].some((p) => p.approved_cards > 0));
 const running = new Map();
-/** The lists of the current month in India. Calculated at most once in 10 minutes, also when many dashboards open together. */
+/**
+ * The lists of the current month in India. Calculated once in 10 minutes, also when many dashboards open together.
+ * Lists without any card are not kept, so the first approved card of a month shows at once.
+ */
 const getTopPerformers = async () => {
   const month = currentMonth();
-  const key = `top-performers:v1:${month}`;
+  const key = `top-performers:v2:${month}`;
   const saved = await cache.get(key);
   if (saved) return saved;
   if (!running.has(key)) {
     running.set(key, buildTopPerformers(month)
-      .then(async (data) => { await cache.set(key, data, CACHE_SECONDS); return data; })
+      .then(async (data) => { if (hasCards(data)) await cache.set(key, data, CACHE_SECONDS); return data; })
       .finally(() => running.delete(key)));
   }
   return running.get(key);

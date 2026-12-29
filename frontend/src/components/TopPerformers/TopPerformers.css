@@ -36,7 +36,8 @@
 .tp-crown { position: absolute; top: -12px; right: -9px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(145deg, #FFF8D9, #F5D778); border: 2px solid #D4AF37; box-shadow: 0 3px 9px rgba(180, 135, 20, .28); }
 .tp-crown svg { transform: rotate(18deg); }
 .tp-name { min-height: 34px; margin-bottom: 4px; font-size: 13px; font-weight: 800; overflow-wrap: anywhere; color: var(--tp-text); }
-.tp-code { min-height: 14px; margin-bottom: 12px; font-size: 11px; color: var(--tp-muted); }
+.tp-code { min-height: 14px; margin-bottom: 4px; font-size: 11px; color: var(--tp-muted); }
+.tp-job { min-height: 28px; margin-bottom: 10px; font-size: 11px; line-height: 14px; font-weight: 600; overflow-wrap: anywhere; color: var(--tp-muted); }
 .tp-percent { margin-bottom: 8px; padding: 9px 5px; border-radius: 10px; font-size: 10px; font-weight: 700; color: var(--tp-strong); background: rgba(var(--tp-glow), .14); }
 .tp-percent strong { display: block; font-size: 19px; font-weight: 900; }
 .tp-cards { font-size: 11px; font-weight: 600; color: var(--tp-muted); }

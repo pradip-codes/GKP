@@ -5,10 +5,10 @@ import { useTheme } from '../../contexts/ThemeContext';
 import './TopPerformers.css';
 
 const SECTIONS = [
-  { key: 'tc', title: 'Top 20 Telecallers', limit: 20 },
-  { key: 'tl', title: 'Top 5 Team Leaders', limit: 5 },
-  { key: 'manager', title: 'Top 5 Managers', limit: 5 },
-  { key: 'senior_manager', title: 'Top 5 Senior Managers', limit: 5 }
+  { key: 'tc', title: 'Top 20 Telecallers', limit: 20, people: 'Telecallers' },
+  { key: 'tl', title: 'Top 5 Team Leaders', limit: 5, people: 'Team Leaders' },
+  { key: 'manager', title: 'Top 5 Managers', limit: 5, people: 'Managers' },
+  { key: 'senior_manager', title: 'Top 5 Senior Managers', limit: 5, people: 'Senior Managers' }
 ];
 const MEDALS = {
   1: { name: 'tp-gold', main: '#D4AF37', ribbon: '#F4D778', edge: '#A87908' },
@@ -46,6 +46,7 @@ function PerformerCard({ person }) {
   const { C, isDark } = useTheme();
   const [photoFailed, setPhotoFailed] = useState(false);
   const medal = MEDALS[person.rank];
+  const hasTarget = person.target_count > 0;
   const themed = medal ? undefined : { background: C.bg, '--tp-text': C.text, '--tp-muted': C.textMid, '--tp-strong': isDark ? '#93C5FD' : '#1D4ED8' };
   return (
     <li className={`tp-card ${medal?.name || 'tp-normal'}`} style={themed}>
@@ -69,9 +70,12 @@ function PerformerCard({ person }) {
         </div>
       </div>
       <div className="tp-name">{person.full_name}</div>
-      <div className="tp-code">{person.employee_code || person.designation}</div>
-      <div className="tp-percent"><strong>{Number(person.achievement_percentage).toFixed(1)}%</strong>Target Achieved</div>
-      <div className="tp-cards">{person.approved_cards} / {person.target_count} cards</div>
+      <div className="tp-code">{person.employee_code}</div>
+      <div className="tp-job">{[person.department, person.designation].filter(Boolean).join(' • ')}</div>
+      <div className="tp-percent">
+        <strong>{hasTarget ? `${Number(person.achievement_percentage).toFixed(1)}%` : '–'}</strong>{hasTarget ? 'Target Achieved' : 'No target set'}
+      </div>
+      <div className="tp-cards">{person.approved_cards}{hasTarget && ` / ${person.target_count}`} {!hasTarget && person.approved_cards === 1 ? 'card' : 'cards'}</div>
     </li>
   );
 }
@@ -173,10 +177,8 @@ export default function TopPerformers({ endpoint }) {
   }, [endpoint]);
 
   const box = { background: C.card, border: `1px solid ${C.border}`, color: C.textMid };
-  const nobody = data && SECTIONS.every(({ key }) => !data[key]?.length);
   const message = failed ? 'The top performers could not be loaded. Please try again later.'
-    : !data ? 'Loading monthly performers...'
-      : nobody ? 'No approved cards are counted yet this month.' : null;
+    : !data ? 'Loading monthly performers...' : null;
 
   return (
     <section aria-label="Monthly Top Performers" style={{ marginBottom: '28px', minWidth: 0 }}>
@@ -189,7 +191,7 @@ export default function TopPerformers({ endpoint }) {
           {open ? 'Collapse' : 'Expand'}{open ? <FaChevronUp aria-hidden="true" /> : <FaChevronDown aria-hidden="true" />}
         </button>
       </div>
-      {open && (message ? <div className="tp-message" role="status" style={box}>{message}</div> : SECTIONS.map(({ key, title, limit }) => {
+      {open && (message ? <div className="tp-message" role="status" style={box}>{message}</div> : SECTIONS.map(({ key, title, limit, people }) => {
         const performers = data[key] || [];
         return (
           <div key={key} className="tp-section" style={box}>
@@ -197,7 +199,7 @@ export default function TopPerformers({ endpoint }) {
               <h3 style={{ color: C.text }}>{title}</h3>
               <span className="tp-count" style={{ color: isDark ? '#93C5FD' : '#1D4ED8' }}>{performers.length} / {limit}</span>
             </div>
-            {performers.length ? <PerformerRow title={title} performers={performers} /> : <p className="tp-empty">No approved cards are counted yet this month.</p>}
+            {performers.length ? <PerformerRow title={title} performers={performers} /> : <p className="tp-empty">There are no active {people}.</p>}
           </div>
         );
       }))}
