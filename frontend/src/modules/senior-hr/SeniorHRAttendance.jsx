@@ -312,6 +312,13 @@ export default function SeniorHRAttendance() {
 
   return (
     <>
+      <section className="shr-page-banner" aria-label="Attendance Console">
+        <div>
+          <span className="shr-page-banner-kicker">Attendance Operations</span>
+          <h2>Daily Attendance &amp; Exemptions</h2>
+          <p>Monitor live check-ins, review historical records, export logs, and manage biometric/location exemptions.</p>
+        </div>
+      </section>
       <Tabs label="Attendance" tabs={TABS} value={tab} onChange={(key) => { setNotice(''); update({ tab: key === 'today' ? '' : key, status: '' }); }} />
       <div className="shr-toolbar">
         <SearchField value={shared.search} onSearch={setSearch} placeholder="Name or employee code" />
