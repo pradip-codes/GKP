@@ -109,6 +109,7 @@ export default function PartnerKyc() {
   const [chequeFile, setChequeFile] = useState(null);
   const [panNumber, setPanNumber] = useState('');
   const [aadhaarNumber, setAadhaarNumber] = useState('');
+  const [bank, setBank] = useState({ account_holder_name: '', account_number: '', ifsc_code: '', bank_name: '' });
 
   // Video recording states
   const [cameraActive, setCameraActive] = useState(false);
@@ -136,6 +137,16 @@ export default function PartnerKyc() {
         const panDoc = data.documents?.find(d => d.doc_type === 'pan');
         if (panDoc?.doc_number) {
           setPanNumber(panDoc.doc_number);
+        }
+        // The saved account number comes masked, so it is only shown as a hint. Anything already typed is kept.
+        const savedBank = data.bank_details;
+        if (savedBank) {
+          setBank(b => ({
+            ...b,
+            account_holder_name: b.account_holder_name || savedBank.account_holder_name || '',
+            ifsc_code: b.ifsc_code || savedBank.ifsc_code || '',
+            bank_name: b.bank_name || savedBank.bank_name || ''
+          }));
         }
 
         if (data.video) {
@@ -285,11 +296,18 @@ export default function PartnerKyc() {
     setRecordingTime(0);
   };
 
+  // The server answers with the verification result: verified, rejected, or left for our team to check
+  const showCheckResult = (res, fallback) => {
+    const message = res.data.message || fallback;
+    if (res.data.data?.verification_status === 'rejected') setErrorMsg(message);
+    else setSuccessMsg(message);
+  };
+
   // Upload handlers
   const handleUploadPan = async (selectedFile) => {
     const fileToUpload = selectedFile instanceof File ? selectedFile : panFile;
-    if (!fileToUpload && !isDocApproved('pan')) return setErrorMsg('Please choose a PAN Card file first.');
-    if (!panNumber.trim()) return setErrorMsg('Please enter your 10-digit PAN Card number.');
+    if (!fileToUpload && !getDoc('pan')) return setErrorMsg('Please choose a PAN Card file first.');
+    if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(panNumber.trim().toUpperCase())) return setErrorMsg('Please enter a valid 10-character PAN, for example ABCDE1234F.');
     setActionLoading(true);
     setErrorMsg('');
     setSuccessMsg('');
@@ -303,7 +321,7 @@ export default function PartnerKyc() {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       if (res.data?.success) {
-        setSuccessMsg('PAN Card uploaded successfully!');
+        showCheckResult(res, 'PAN Card saved.');
         setPanFile(null);
         loadKycDetails();
       }
@@ -316,21 +334,31 @@ export default function PartnerKyc() {
 
   const handleUploadCheque = async (selectedFile) => {
     const fileToUpload = selectedFile instanceof File ? selectedFile : chequeFile;
-    if (!fileToUpload) return setErrorMsg('Please choose a Cancelled Cheque / Bank Proof file first.');
+    if (!fileToUpload && !getDoc('cancelled_cheque')) return setErrorMsg('Please choose a Cancelled Cheque / Bank Proof file first.');
+    const accountNumber = bank.account_number.trim();
+    const ifscCode = bank.ifsc_code.trim().toUpperCase();
+    if (!bank.account_holder_name.trim()) return setErrorMsg('Please enter the account holder name.');
+    if (accountNumber ? !/^[A-Z0-9]{6,20}$/i.test(accountNumber) : !kycData.bank_details?.account_number) return setErrorMsg('Please enter a valid bank account number.');
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode)) return setErrorMsg('Please enter a valid 11-character IFSC code, for example HDFC0001234.');
     setActionLoading(true);
     setErrorMsg('');
     setSuccessMsg('');
 
     try {
       const formData = new FormData();
-      formData.append('document', fileToUpload);
+      if (fileToUpload) formData.append('document', fileToUpload);
+      if (accountNumber) formData.append('account_number', accountNumber);
+      formData.append('ifsc_code', ifscCode);
+      formData.append('account_holder_name', bank.account_holder_name.trim());
+      if (bank.bank_name.trim()) formData.append('bank_name', bank.bank_name.trim());
 
       const res = await api.post('/partner/kyc/upload-cheque', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       if (res.data?.success) {
-        setSuccessMsg('Cancelled Cheque uploaded successfully!');
+        showCheckResult(res, 'Bank details saved.');
         setChequeFile(null);
+        setBank(b => ({ ...b, account_number: '' }));
         loadKycDetails();
       }
     } catch (err) {
@@ -576,6 +604,10 @@ export default function PartnerKyc() {
 
             <p style={{ fontSize: isMobile ? '12px' : '13px', color: textSecondary, margin: '0 0 16px 0', lineHeight: 1.5 }}>Upload clear digital photo or PDF of your PAN Card. Max 5MB.</p>
 
+            {isDocRejected('pan') && getDoc('pan').rejection_reason && (
+              <p role="alert" style={{ fontSize: '12px', fontWeight: 600, color: '#EF4444', margin: '0 0 16px 0', lineHeight: 1.5 }}>{getDoc('pan').rejection_reason}</p>
+            )}
+
             <div style={{ marginBottom: '16px' }}>
               <label style={{ fontSize: '12px', fontWeight: 700, color: textSecondary, display: 'block', marginBottom: '6px' }}>PAN Card Number</label>
               <input 
@@ -674,7 +706,7 @@ export default function PartnerKyc() {
                   cursor: 'pointer'
                 }}
               >
-                {actionLoading ? 'Uploading...' : 'Upload PAN'}
+                {actionLoading ? 'Please wait...' : 'Verify PAN'}
               </button>
             )}
           </div>
@@ -707,7 +739,44 @@ export default function PartnerKyc() {
               )}
             </div>
 
-            <p style={{ fontSize: isMobile ? '12px' : '13px', color: textSecondary, margin: '0 0 16px 0', lineHeight: 1.5 }}>Upload cancelled cheque or latest bank account statement. Max 5MB.</p>
+            <p style={{ fontSize: isMobile ? '12px' : '13px', color: textSecondary, margin: '0 0 16px 0', lineHeight: 1.5 }}>Enter your bank details and upload a cancelled cheque or latest bank statement. Max 5MB.</p>
+
+            {isDocRejected('cancelled_cheque') && getDoc('cancelled_cheque').rejection_reason && (
+              <p role="alert" style={{ fontSize: '12px', fontWeight: 600, color: '#EF4444', margin: '0 0 16px 0', lineHeight: 1.5 }}>{getDoc('cancelled_cheque').rejection_reason}</p>
+            )}
+
+            {!isDocApproved('cancelled_cheque') && !isUnderReview && [
+              { field: 'account_holder_name', label: 'Account Holder Name', placeholder: 'As per bank records', maxLength: 100 },
+              { field: 'account_number', label: 'Account Number', placeholder: kycData.bank_details?.account_number || 'Enter account number', maxLength: 20 },
+              { field: 'ifsc_code', label: 'IFSC Code', placeholder: 'e.g. HDFC0001234', maxLength: 11 },
+              { field: 'bank_name', label: 'Bank Name (optional)', placeholder: 'e.g. HDFC Bank', maxLength: 100 }
+            ].map(({ field, label, placeholder, maxLength }) => (
+              <div key={field} style={{ marginBottom: '12px' }}>
+                <label htmlFor={`kyc-${field}`} style={{ fontSize: '12px', fontWeight: 700, color: textSecondary, display: 'block', marginBottom: '6px' }}>{label}</label>
+                <input
+                  id={`kyc-${field}`}
+                  type="text"
+                  autoComplete="off"
+                  maxLength={maxLength}
+                  placeholder={placeholder}
+                  value={bank[field]}
+                  onChange={(e) => {
+                    const { value } = e.target;
+                    setBank(b => ({ ...b, [field]: ['account_number', 'ifsc_code'].includes(field) ? value.replace(/[\s-]/g, '').toUpperCase() : value }));
+                  }}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '10px',
+                    background: isDark ? '#0F172A' : '#F8FAFC',
+                    border: `1px solid ${cardBorder}`,
+                    borderRadius: '8px',
+                    color: textPrimary,
+                    fontWeight: 600
+                  }}
+                />
+              </div>
+            ))}
 
             {!isDocApproved('cancelled_cheque') && !isUnderReview && (
               <div style={{ marginBottom: '16px' }}>
@@ -784,7 +853,7 @@ export default function PartnerKyc() {
                   cursor: 'pointer'
                 }}
               >
-                {actionLoading ? 'Uploading...' : 'Upload Cheque'}
+                {actionLoading ? 'Please wait...' : 'Verify Bank Account'}
               </button>
             )}
           </div>
