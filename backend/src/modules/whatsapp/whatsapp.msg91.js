@@ -17,12 +17,12 @@ const nameAtMsg91 = (name) => MSG91_NAMES[name] || name;
 const ourName = (name) => Object.keys(MSG91_NAMES).find(key => MSG91_NAMES[key] === name) || name;
 
 /** Resolves to MSG91's reply, or throws an Error with a readable message. */
-async function call(method, url, { data, params } = {}) {
+async function call(method, url, { data, params, timeout = 20000 } = {}) {
   if (!authKey()) throw new Error('MSG91_AUTH_KEY is not set on the server.');
   let reply;
   try {
     reply = (await axios.request({
-      method, url, data, params, timeout: 20000, headers: { authkey: authKey(), accept: 'application/json', 'Content-Type': 'application/json' }
+      method, url, data, params, timeout, headers: { authkey: authKey(), accept: 'application/json', 'Content-Type': 'application/json' }
     })).data;
   } catch (err) {
     reply = err.response?.data;
@@ -85,6 +85,33 @@ async function sendMessage(phoneNumber, payload) {
   }
 }
 
+/**
+ * Sends a login or verification code with an approved AUTHENTICATION template (a "copy code" button).
+ * Throws when MSG91 refuses it. The code is never logged.
+ */
+async function sendOtp(phoneNumber, templateName, mobile, otp) {
+  const code = String(otp);
+  return call('post', `${BASE}/whatsapp-outbound-message/bulk/`, {
+    timeout: 6000, // the apps wait 15 seconds in all, and an SMS may still have to follow
+    data: {
+      integrated_number: digits(phoneNumber),
+      content_type: 'template',
+      payload: {
+        messaging_product: 'whatsapp',
+        type: 'template',
+        template: {
+          name: templateName,
+          language: { code: 'en', policy: 'deterministic' },
+          to_and_components: [{
+            to: [`91${mobile}`],
+            components: { body_1: { type: 'text', value: code }, button_1: { subtype: 'url', type: 'text', value: code } }
+          }]
+        }
+      }
+    }
+  });
+}
+
 const listNumbers = async () => ((await call('get', `${BASE}/whatsapp-activation/`)).data || []).map(n => String(n.integrated_number));
 
 /** Every template of the number, in the format Meta's own API uses. */
@@ -135,4 +162,4 @@ function readWebhook(event) {
   return text ? { message: { from: String(event.customerNumber), text: { body: text } } } : {};
 }
 
-module.exports = { isEnabled, authKey, digits, sendMessage, listNumbers, listTemplates, createTemplate, readWebhook };
+module.exports = { isEnabled, authKey, digits, sendMessage, sendOtp, listNumbers, listTemplates, createTemplate, readWebhook };
