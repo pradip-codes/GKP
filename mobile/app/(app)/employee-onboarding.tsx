@@ -236,6 +236,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.full_name','Full Name *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.fullName}
           onChangeText={(text) => setFormData({ ...formData, fullName: text })}
           placeholder={i18n.t('employee_onboarding.enter_your_full_name','Enter your full name')}
@@ -246,6 +247,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.date_of_birth','Date of Birth *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.dateOfBirth}
           onChangeText={(text) => setFormData({ ...formData, dateOfBirth: text })}
           placeholder={i18n.t('employee_onboarding.dd_mm_yyyy','DD/MM/YYYY')}
@@ -281,6 +283,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.father_s_name','Father\'s Name *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.fatherName}
           onChangeText={(text) => setFormData({ ...formData, fatherName: text })}
           placeholder={i18n.t('employee_onboarding.enter_father_s_name','Enter father\'s name')}
@@ -291,6 +294,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.mother_s_name','Mother\'s Name *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.motherName}
           onChangeText={(text) => setFormData({ ...formData, motherName: text })}
           placeholder={i18n.t('employee_onboarding.enter_mother_s_name','Enter mother\'s name')}
@@ -301,6 +305,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.address','Address *')} </Text>
         <TextInput
           style={[styles.input, styles.textArea]}
+          placeholderTextColor={colors.textLight}
           value={formData.address}
           onChangeText={(text) => setFormData({ ...formData, address: text })}
           placeholder={i18n.t('employee_onboarding.enter_your_full_address','Enter your full address')}
@@ -313,6 +318,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.city','City *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.city}
           onChangeText={(text) => setFormData({ ...formData, city: text })}
           placeholder={i18n.t('employee_onboarding.enter_city','Enter city')}
@@ -323,6 +329,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.state','State *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.state}
           onChangeText={(text) => setFormData({ ...formData, state: text })}
           placeholder={i18n.t('employee_onboarding.enter_state','Enter state')}
@@ -333,6 +340,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.pincode','Pincode *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.pincode}
           onChangeText={(text) => setFormData({ ...formData, pincode: text })}
           placeholder={i18n.t('employee_onboarding.enter_pincode','Enter pincode')}
@@ -345,6 +353,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.emergency_contact','Emergency Contact *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.emergencyContact}
           onChangeText={(text) => setFormData({ ...formData, emergencyContact: text })}
           placeholder={i18n.t('employee_onboarding.enter_emergency_contact_number','Enter emergency contact number')}
@@ -356,6 +365,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.emergency_relation','Emergency Relation *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.emergencyRelation}
           onChangeText={(text) => setFormData({ ...formData, emergencyRelation: text })}
           placeholder={i18n.t('employee_onboarding.e_g_father_spouse_sibling','e.g., Father, Spouse, Sibling')}
@@ -403,7 +413,7 @@ export default function EmployeeOnboardingScreen() {
                   borderRadius: 10,
                   borderWidth: 1,
                   borderColor: isChecked ? colors.primary : colors.border,
-                  backgroundColor: isChecked ? `${colors.primary}12` : (isDark ? '#1E293B' : '#F8FAFC'),
+                  backgroundColor: isChecked ? `${colors.primary}12` : (isDark ? colors.bg : '#F8FAFC'),
                 }}
               >
                 <View style={[styles.checkbox, isChecked && styles.checkboxChecked, { marginTop: 2 }]}>
@@ -452,6 +462,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.pan_number','PAN Number *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.panNumber}
           onChangeText={(text) => setFormData({ ...formData, panNumber: text.toUpperCase() })}
           placeholder={i18n.t('employee_onboarding.enter_pan_number','Enter PAN number')}
@@ -471,6 +482,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.aadhaar_number','Aadhaar Number *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.aadhaarNumber}
           onChangeText={(text) => setFormData({ ...formData, aadhaarNumber: text })}
           placeholder={i18n.t('employee_onboarding.enter_aadhaar_number','Enter Aadhaar number')}
@@ -493,6 +505,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.account_holder_name','Account Holder Name *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.bankAccountHolderName}
           onChangeText={(text) => setFormData({ ...formData, bankAccountHolderName: text })}
           placeholder={i18n.t('employee_onboarding.name_as_per_bank_account','Name as per bank account')}
@@ -503,6 +516,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.account_number','Account Number *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.bankAccountNumber}
           onChangeText={(text) => setFormData({ ...formData, bankAccountNumber: text.replace(/\D/g, '') })}
           placeholder={i18n.t('employee_onboarding.bank_account_number','Bank account number')}
@@ -515,6 +529,7 @@ export default function EmployeeOnboardingScreen() {
         <Text style={styles.label}>{i18n.t('employee_onboarding.ifsc_code','IFSC Code *')} </Text>
         <TextInput
           style={styles.input}
+          placeholderTextColor={colors.textLight}
           value={formData.ifscCode}
           onChangeText={(text) => setFormData({ ...formData, ifscCode: text.toUpperCase() })}
           placeholder={i18n.t('employee_onboarding.e_g_hdfc0001234','e.g. HDFC0001234')}
@@ -570,7 +585,7 @@ export default function EmployeeOnboardingScreen() {
   const renderCompleted = () => (
     <Card style={styles.card}>
       <View style={styles.completedContainer}>
-        <Icon name="check-circle" size={80} color="#10B981" />
+        <Icon name="check-circle" size={80} color={colors.success} />
         <Text style={styles.completedTitle}>{i18n.t('employee_onboarding.onboarding_complete','Onboarding Complete!')} </Text>
         <Text style={styles.completedText}>
           Your onboarding has been completed successfully. You can now start using the employee app.
@@ -603,6 +618,7 @@ export default function EmployeeOnboardingScreen() {
           
           return (
             <View key={step.key} style={styles.stepItem}>
+              {index < steps.length - 1 && <View style={styles.stepLine} />}
               <View
                 style={[
                   styles.stepCircle,
@@ -613,7 +629,7 @@ export default function EmployeeOnboardingScreen() {
                 {isCompleted ? (
                   <Icon name="check" size={12} color="#fff" />
                 ) : (
-                  <Text style={styles.stepNumber}>{index + 1}</Text>
+                  <Text style={[styles.stepNumber, isCurrent && { color: '#fff' }]}>{index + 1}</Text>
                 )}
               </View>
               <Text
@@ -625,7 +641,6 @@ export default function EmployeeOnboardingScreen() {
               >
                 {step.label}
               </Text>
-              {index < steps.length - 1 && <View style={styles.stepLine} />}
             </View>
           );
         })}
@@ -639,7 +654,7 @@ export default function EmployeeOnboardingScreen() {
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Icon name="chevron-left" size={24} color="#fff" />
+            <Icon name="chevron-left" size={24} color={colors.text} />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: spacing.sm }}>
             <Text style={styles.headerSubtitle}>{i18n.t('employee_onboarding.employee_onboarding','EMPLOYEE ONBOARDING')} </Text>
@@ -665,7 +680,7 @@ export default function EmployeeOnboardingScreen() {
 const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B1120',
+    backgroundColor: colors.bg,
   },
   scrollContent: {
     padding: spacing.md,
@@ -683,17 +698,17 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   headerSubtitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: colors.textLight,
     letterSpacing: 1.5,
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
   },
   headerDesc: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textLight,
     marginTop: 2,
   },
   stepIndicator: {
@@ -709,37 +724,37 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderWidth: 2,
-    borderColor: '#334155',
+    borderColor: colors.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: spacing.xs,
   },
   stepCircleCompleted: {
-    backgroundColor: '#10B981',
-    borderColor: '#10B981',
+    backgroundColor: colors.success,
+    borderColor: colors.success,
   },
   stepCircleCurrent: {
-    backgroundColor: '#0284C7',
-    borderColor: '#0284C7',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   stepNumber: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: colors.textLight,
   },
   stepLabel: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: colors.textLight,
     textAlign: 'center',
   },
   stepLabelCompleted: {
-    color: '#10B981',
+    color: colors.success,
     fontWeight: '700',
   },
   stepLabelCurrent: {
-    color: '#0284C7',
+    color: colors.primary,
     fontWeight: '700',
   },
   stepLine: {
@@ -748,19 +763,19 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     left: '50%',
     width: '100%',
     height: 2,
-    backgroundColor: '#334155',
+    backgroundColor: colors.border,
   },
   card: {
     padding: spacing.lg,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
   },
   cardTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#fff',
+    color: colors.text,
     marginBottom: 4,
   },
   cardSubtitle: {
@@ -778,14 +793,14 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginBottom: 4,
   },
   input: {
-    backgroundColor: '#0F172A',
+    backgroundColor: isDark ? colors.bg : colors.inputBg,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.inputBorder,
     borderRadius: 10,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 13,
-    color: '#fff',
+    color: colors.text,
   },
   textArea: {
     minHeight: 80,
@@ -799,14 +814,14 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     flex: 1,
     padding: spacing.sm,
     borderRadius: 8,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     alignItems: 'center',
   },
   optionButtonActive: {
-    backgroundColor: '#0284C7',
-    borderColor: '#0284C7',
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   optionButtonText: {
     fontSize: 12,
@@ -819,7 +834,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   },
   termsContent: {
     maxHeight: 200,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bg,
     borderRadius: 10,
     padding: spacing.md,
     marginBottom: spacing.md,
@@ -838,27 +853,27 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 4,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: colors.border,
     marginRight: spacing.sm,
     justifyContent: 'center',
     alignItems: 'center',
   },
   checkboxChecked: {
-    backgroundColor: '#10B981',
-    borderColor: '#10B981',
+    backgroundColor: colors.success,
+    borderColor: colors.success,
   },
   checkboxLabel: {
     fontSize: 12,
     color: colors.text,
   },
   uploadBox: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bg,
     borderRadius: 12,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#334155',
+    borderColor: colors.border,
     padding: spacing.lg,
     alignItems: 'center',
     marginBottom: spacing.md,
@@ -866,11 +881,11 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   uploadText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
     marginTop: spacing.xs,
   },
   verificationBox: {
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bg,
     borderRadius: 12,
     padding: spacing.xl,
     alignItems: 'center',
@@ -879,7 +894,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   verificationText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#fff',
+    color: colors.text,
     marginTop: spacing.md,
     textAlign: 'center',
   },
@@ -890,7 +905,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   completedTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#10B981',
+    color: colors.success,
     marginTop: spacing.md,
     marginBottom: spacing.sm,
   },

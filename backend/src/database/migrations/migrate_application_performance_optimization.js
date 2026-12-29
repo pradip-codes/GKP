@@ -35,13 +35,9 @@ async function migrateApplicationPerformanceOptimization() {
       `CREATE INDEX IF NOT EXISTS idx_apps_assigned_to_emp ON applications(assigned_to_employee_id) WHERE assigned_to_employee_id IS NOT NULL`,
       `CREATE INDEX IF NOT EXISTS idx_apps_assigned_to_user ON applications(assigned_to_user_id) WHERE assigned_to_user_id IS NOT NULL`,
       
-      // Physical application details
-      `CREATE INDEX IF NOT EXISTS idx_pad_app_id_status ON physical_application_details(application_id, status)`,
-      
       // Leads table indexes
       `CREATE INDEX IF NOT EXISTS idx_leads_status_created ON leads(status, created_at DESC)`,
       `CREATE INDEX IF NOT EXISTS idx_leads_partner_status ON leads(partner_id, status)`,
-      `CREATE INDEX IF NOT EXISTS idx_leads_employee_status ON leads(employee_id, status)`,
       
       // Customers table indexes
       `CREATE INDEX IF NOT EXISTS idx_customers_mobile ON customers(mobile)`,

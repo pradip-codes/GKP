@@ -1,9 +1,6 @@
 import React from 'react';
-import EmployeeCategoryOverview from '../../components/EmployeeCategoryOverview';
-import i18n from '../../i18n';
-import { useTranslation } from 'react-i18next';
+import ProductsScreen from './products';
 
 export default function EmployeeCreditCardsScreen() {
-  useTranslation(); // subscribe to language changes
-  return <EmployeeCategoryOverview category="credit_card" />;
+  return <ProductsScreen defaultCategory="credit_card" />;
 }

@@ -13,9 +13,6 @@ import { resolveMediaUrl } from '../../services/messenger.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-// Website accent for Smart EMI pages
-const ACCENT = '#4338CA';
-const SCHEME_ACCENT = '#047857';
 
 const DEFAULT_SMART_EMI_APPLY_URL = 'https://applyonline.hdfc.bank.in/loan-against-assets/smartemi/smartemi?rpo=total&Channel=DSA&DSACode=XYOH&LC1=YOH5&LC2=YOH5&SMCode=S54558&LGCode=YOH5';
 
@@ -32,7 +29,6 @@ interface SmartEmiScheme {
   bank: string;
   title: string;
   logo?: string | null;
-  accent: string;
   minTransaction: string;
   minRoi: string;
   tenure: string;
@@ -66,7 +62,6 @@ const defaultHdfcScheme: SmartEmiScheme = {
   bank: 'HDFC Bank',
   title: 'HDFC Bank EMI on Credit Card',
   logo: null,
-  accent: SCHEME_ACCENT,
   minTransaction: '₹2,500',
   minRoi: '1.15% per month (13.80% p.a.)',
   tenure: '3 - 48 Months',
@@ -137,7 +132,6 @@ export default function EmployeeSmartEmiScreen() {
               bank: bName,
               title: p.name || 'Credit Card EMI & Smart EMI',
               logo: resolveMediaUrl(p.bank_logo || p.logo || p.image_url),
-              accent: SCHEME_ACCENT,
               minTransaction: p.joining_fee && p.joining_fee !== 'Nil' ? String(p.joining_fee) : '₹2,500',
               minRoi: p.interest_rate || '1.15% per month (13.80% p.a.)',
               tenure: p.time_period || p.tenure || '3 - 48 Months',
@@ -299,7 +293,7 @@ export default function EmployeeSmartEmiScreen() {
     }
   };
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
+  const cardBg = colors.card;
   const borderCol = colors.border;
 
   const renderMetric = (label: string, value: string, valueColor?: string) => (
@@ -319,29 +313,29 @@ export default function EmployeeSmartEmiScreen() {
           {scheme.logo ? (
             <Image source={{ uri: scheme.logo }} style={{ height: 30 }} resizeMode="contain" />
           ) : (
-            <View style={[styles.logoFallback, { backgroundColor: `${scheme.accent}15` }]}>
-              <Text style={{ color: scheme.accent, fontWeight: '900', fontSize: 13 }}>{scheme.bank.charAt(0)}</Text>
+            <View style={[styles.logoFallback, { backgroundColor: `${colors.primary}15` }]}>
+              <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 13 }}>{scheme.bank.charAt(0)}</Text>
             </View>
           )}
         </View>
         <Text style={[styles.offerBank, { color: colors.text }]} numberOfLines={1}>{scheme.bank}</Text>
-        <View style={[styles.badgeChip, { backgroundColor: `${scheme.accent}15` }]}>
-          <Text style={{ color: scheme.accent, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>{scheme.badge}</Text>
+        <View style={[styles.badgeChip, { backgroundColor: `${colors.primary}15` }]}>
+          <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>{scheme.badge}</Text>
         </View>
       </View>
 
       {/* Row 2: centered title */}
       <View style={[styles.titleWrap, { borderBottomColor: borderCol }]}>
-        <Text style={[styles.offerTitle, { color: scheme.accent }]} numberOfLines={2}>{scheme.title}</Text>
+        <Text style={[styles.offerTitle, { color: colors.primary }]} numberOfLines={2}>{scheme.title}</Text>
       </View>
 
       {/* Metrics grid */}
-      <View style={[styles.metricsBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+      <View style={[styles.metricsBox, { backgroundColor: isDark ? colors.bg : '#F8FAFC' }]}>
         <View style={styles.metricsGrid}>
           {renderMetric('Min Purchase Value', scheme.minTransaction)}
           {renderMetric('Interest Rate', scheme.minRoi, '#10B981')}
           {renderMetric('Tenure', scheme.tenure)}
-          {renderMetric('Processing Fee', scheme.processingFee, scheme.accent)}
+          {renderMetric('Processing Fee', scheme.processingFee, colors.primary)}
         </View>
       </View>
 
@@ -358,29 +352,29 @@ export default function EmployeeSmartEmiScreen() {
       {/* Actions */}
       <View style={[styles.actionsBox, { borderTopColor: borderCol }]}>
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol }]} onPress={() => handleWhatsAppShare(scheme)}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol }]} onPress={() => handleWhatsAppShare(scheme)}>
             <Icon name="share-2" size={13} color={colors.text} />
             <Text style={[styles.actionBtnText, { color: colors.text }]}>{i18n.t('employee_smart_emi.share','Share')} </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionBtn, {
-              backgroundColor: compareList.includes(scheme.id) ? `${ACCENT}15` : (isDark ? '#0F172A' : '#F8FAFC'),
-              borderColor: compareList.includes(scheme.id) ? ACCENT : borderCol,
+              backgroundColor: compareList.includes(scheme.id) ? `${colors.primary}15` : (isDark ? colors.bg : '#F8FAFC'),
+              borderColor: compareList.includes(scheme.id) ? colors.primary : borderCol,
             }]}
             onPress={() => handleToggleCompare(scheme)}
           >
-            <Icon name="git-merge" size={13} color={compareList.includes(scheme.id) ? ACCENT : colors.text} />
-            <Text style={[styles.actionBtnText, { color: compareList.includes(scheme.id) ? ACCENT : colors.text }]}>
+            <Icon name="git-merge" size={13} color={compareList.includes(scheme.id) ? colors.primary : colors.text} />
+            <Text style={[styles.actionBtnText, { color: compareList.includes(scheme.id) ? colors.primary : colors.text }]}>
               {compareList.includes(scheme.id) ? '✓ Compared' : 'Compare'}
             </Text>
           </TouchableOpacity>
         </View>
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol }]} onPress={() => setBenefitsScheme(scheme)}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol }]} onPress={() => setBenefitsScheme(scheme)}>
             <Icon name="information-circle" size={13} color={colors.text} />
             <Text style={[styles.actionBtnText, { color: colors.text }]}>{i18n.t('employee_smart_emi.benefits','Benefits')} </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.applyBtn, { backgroundColor: ACCENT }]} onPress={() => setApplyScheme(scheme)}>
+          <TouchableOpacity style={[styles.applyBtn, { backgroundColor: colors.primary }]} onPress={() => setApplyScheme(scheme)}>
             <Icon name="person-circle" size={13} color="#fff" />
             <Text style={styles.applyBtnText}>{i18n.t('employee_smart_emi.apply','Apply')} </Text>
           </TouchableOpacity>
@@ -409,14 +403,14 @@ export default function EmployeeSmartEmiScreen() {
           </View>
           <TouchableOpacity
             style={[styles.calcToggle, {
-              borderColor: showCalculator ? ACCENT : borderCol,
-              backgroundColor: showCalculator ? `${ACCENT}15` : cardBg,
+              borderColor: showCalculator ? colors.primary : borderCol,
+              backgroundColor: showCalculator ? `${colors.primary}15` : cardBg,
             }]}
             onPress={() => setShowCalculator(!showCalculator)}
           >
-            <Icon name="calculator" size={14} color={showCalculator ? ACCENT : colors.text} />
-            <Text style={[styles.calcToggleText, { color: showCalculator ? ACCENT : colors.text }]}>{i18n.t('employee_smart_emi.emi_calculator','EMI Calculator')} </Text>
-            <Text style={{ fontSize: 10, color: showCalculator ? ACCENT : colors.textMid }}>{showCalculator ? '▲' : '▼'}</Text>
+            <Icon name="calculator" size={14} color={showCalculator ? colors.primary : colors.text} />
+            <Text style={[styles.calcToggleText, { color: showCalculator ? colors.primary : colors.text }]}>{i18n.t('employee_smart_emi.emi_calculator','EMI Calculator')} </Text>
+            <Text style={{ fontSize: 10, color: showCalculator ? colors.primary : colors.textMid }}>{showCalculator ? '▲' : '▼'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -424,8 +418,8 @@ export default function EmployeeSmartEmiScreen() {
         {showCalculator && (
           <View style={[styles.calcCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
             <View style={styles.calcHead}>
-              <View style={[styles.calcIcon, { backgroundColor: `${ACCENT}15` }]}>
-                <Icon name="calculator" size={16} color={ACCENT} />
+              <View style={[styles.calcIcon, { backgroundColor: `${colors.primary}15` }]}>
+                <Icon name="calculator" size={16} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.calcTitle, { color: colors.text }]}>{i18n.t('employee_smart_emi.smart_purchase_to_emi_converter_calculator','Smart Purchase-to-EMI Converter Calculator')} </Text>
@@ -436,10 +430,10 @@ export default function EmployeeSmartEmiScreen() {
             {/* Purchase amount */}
             <Text style={[styles.fieldLabel, { color: colors.textMid }]}>{i18n.t('employee_smart_emi.transaction_purchase_value','Transaction / Purchase Value:')} </Text>
             <View style={styles.amountRow}>
-              <Text style={[styles.amountValue, { color: ACCENT }]}>₹{(parseFloat(purchaseAmt) || 0).toLocaleString('en-IN')}</Text>
+              <Text style={[styles.amountValue, { color: colors.primary }]}>₹{(parseFloat(purchaseAmt) || 0).toLocaleString('en-IN')}</Text>
             </View>
             <TextInput
-              style={[styles.calcInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+              style={[styles.calcInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
               value={purchaseAmt}
               onChangeText={setPurchaseAmt}
               keyboardType="numeric"
@@ -460,8 +454,8 @@ export default function EmployeeSmartEmiScreen() {
                   <TouchableOpacity
                     key={rt.id}
                     style={[styles.rateCard, {
-                      borderColor: active ? ACCENT : borderCol,
-                      backgroundColor: active ? ACCENT : (isDark ? '#0F172A' : '#F8FAFC'),
+                      borderColor: active ? colors.primary : borderCol,
+                      backgroundColor: active ? colors.primary : (isDark ? colors.bg : '#F8FAFC'),
                     }]}
                     onPress={() => setRateType(rt.id)}
                   >
@@ -479,8 +473,8 @@ export default function EmployeeSmartEmiScreen() {
                 <TouchableOpacity
                   key={m}
                   style={[styles.tenureChip, {
-                    borderColor: tenure === m ? ACCENT : borderCol,
-                    backgroundColor: tenure === m ? ACCENT : (isDark ? '#0F172A' : '#F8FAFC'),
+                    borderColor: tenure === m ? colors.primary : borderCol,
+                    backgroundColor: tenure === m ? colors.primary : (isDark ? colors.bg : '#F8FAFC'),
                   }]}
                   onPress={() => setTenure(m)}
                 >
@@ -490,10 +484,10 @@ export default function EmployeeSmartEmiScreen() {
             </View>
 
             {/* Results */}
-            <View style={[styles.resultBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol }]}>
+            <View style={[styles.resultBox, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol }]}>
               <Text style={[styles.resultCap, { color: colors.textLight }]}>{i18n.t('employee_smart_emi.monthly_emi_installment','MONTHLY EMI INSTALLMENT')} </Text>
               <View style={styles.emiRow}>
-                <Text style={[styles.emiVal, { color: ACCENT }]}>₹{emiDetails.emi.toLocaleString('en-IN')}</Text>
+                <Text style={[styles.emiVal, { color: colors.primary }]}>₹{emiDetails.emi.toLocaleString('en-IN')}</Text>
                 <Text style={{ fontSize: 13, color: colors.textMid }}>/ month</Text>
               </View>
               <View style={[styles.resultDivider, { backgroundColor: borderCol }]} />
@@ -513,9 +507,9 @@ export default function EmployeeSmartEmiScreen() {
                 <Text style={{ color: colors.text, fontWeight: '800' }}>{i18n.t('employee_smart_emi.total_repayment_amount','Total Repayment Amount:')} </Text>
                 <Text style={{ color: colors.text, fontWeight: '900' }}>₹{emiDetails.totalPayable.toLocaleString('en-IN')}</Text>
               </View>
-              <View style={[styles.noteBox, { backgroundColor: `${ACCENT}10` }]}>
-                <Icon name="information-circle" size={13} color={ACCENT} />
-                <Text style={[styles.noteText, { color: ACCENT }]}>{i18n.t('employee_smart_emi.note_customer_can_convert_purchases_via_sms_or_n','Note: Customer can convert purchases via SMS or NetBanking after swipe.')} </Text>
+              <View style={[styles.noteBox, { backgroundColor: `${colors.primary}10` }]}>
+                <Icon name="information-circle" size={13} color={colors.primary} />
+                <Text style={[styles.noteText, { color: colors.primary }]}>{i18n.t('employee_smart_emi.note_customer_can_convert_purchases_via_sms_or_n','Note: Customer can convert purchases via SMS or NetBanking after swipe.')} </Text>
               </View>
             </View>
           </View>
@@ -536,8 +530,8 @@ export default function EmployeeSmartEmiScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             <TouchableOpacity
               style={[styles.bankChip, {
-                borderColor: selectedBank === 'ALL' ? ACCENT : borderCol,
-                backgroundColor: selectedBank === 'ALL' ? ACCENT : cardBg,
+                borderColor: selectedBank === 'ALL' ? colors.primary : borderCol,
+                backgroundColor: selectedBank === 'ALL' ? colors.primary : cardBg,
               }]}
               onPress={() => setSelectedBank('ALL')}
             >
@@ -549,8 +543,8 @@ export default function EmployeeSmartEmiScreen() {
               <TouchableOpacity
                 key={b}
                 style={[styles.bankChip, {
-                  borderColor: selectedBank === b ? ACCENT : borderCol,
-                  backgroundColor: selectedBank === b ? ACCENT : cardBg,
+                  borderColor: selectedBank === b ? colors.primary : borderCol,
+                  backgroundColor: selectedBank === b ? colors.primary : cardBg,
                 }]}
                 onPress={() => setSelectedBank(b)}
               >
@@ -563,7 +557,7 @@ export default function EmployeeSmartEmiScreen() {
         {/* Schemes */}
         {loading ? (
           <View style={[styles.stateCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <ActivityIndicator size="large" color={ACCENT} />
+            <ActivityIndicator size="large" color={colors.primary} />
           </View>
         ) : filteredSchemes.length === 0 ? (
           <View style={[styles.stateCard, { backgroundColor: cardBg, borderColor: borderCol, alignItems: 'center' }]}>
@@ -596,11 +590,11 @@ export default function EmployeeSmartEmiScreen() {
             <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ padding: 18, gap: 16 }}>
               {benefitsScheme && (
                 <>
-                  <View style={[styles.benefitMetrics, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+                  <View style={[styles.benefitMetrics, { backgroundColor: isDark ? colors.bg : '#F8FAFC' }]}>
                     {renderMetric('Min Purchase Value', benefitsScheme.minTransaction)}
                     {renderMetric('Interest Rate', benefitsScheme.minRoi, '#10B981')}
                     {renderMetric('Tenure', benefitsScheme.tenure)}
-                    {renderMetric('Processing Fee', benefitsScheme.processingFee, benefitsScheme.accent)}
+                    {renderMetric('Processing Fee', benefitsScheme.processingFee, colors.primary)}
                   </View>
                   <View>
                     <Text style={[styles.benefitHeading, { color: colors.text }]}>{i18n.t('employee_smart_emi.key_product_features','Key Product Features:')} </Text>
@@ -616,12 +610,12 @@ export default function EmployeeSmartEmiScreen() {
                 </>
               )}
             </ScrollView>
-            <View style={[styles.modalFoot, { borderTopColor: borderCol, backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+            <View style={[styles.modalFoot, { borderTopColor: borderCol, backgroundColor: isDark ? colors.bg : '#F8FAFC' }]}>
               <TouchableOpacity style={[styles.modalBtn, { borderColor: borderCol, backgroundColor: cardBg }]} onPress={() => setBenefitsScheme(null)}>
                 <Text style={[styles.modalBtnText, { color: colors.text }]}>{i18n.t('employee_smart_emi.close','Close')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: ACCENT, borderColor: 'transparent' }]}
+                style={[styles.modalBtn, { backgroundColor: colors.primary, borderColor: 'transparent' }]}
                 onPress={() => { const s = benefitsScheme; setBenefitsScheme(null); if (s) setApplyScheme(s); }}
               >
                 <Text style={[styles.modalBtnText, { color: '#fff' }]}>{i18n.t('employee_smart_emi.apply_for_customer_now','Apply for Customer Now →')} </Text>
@@ -662,7 +656,7 @@ export default function EmployeeSmartEmiScreen() {
                 <View>
                   <Text style={[styles.inputLabel, { color: colors.textMid }]}>{i18n.t('employee_smart_emi.name','Name')} </Text>
                   <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+                    style={[styles.textInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
                     placeholder={i18n.t('employee_smart_emi.enter_customer_name','Enter customer name...')}
                     placeholderTextColor={colors.textLight}
                     value={custName}
@@ -672,7 +666,7 @@ export default function EmployeeSmartEmiScreen() {
                 <View>
                   <Text style={[styles.inputLabel, { color: colors.textMid }]}>{i18n.t('employee_smart_emi.number','Number')} </Text>
                   <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+                    style={[styles.textInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
                     placeholder={i18n.t('employee_smart_emi.10_digit_mobile_number','10-digit mobile number...')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
@@ -684,7 +678,7 @@ export default function EmployeeSmartEmiScreen() {
                 <View>
                   <Text style={[styles.inputLabel, { color: colors.textMid }]}>{i18n.t('employee_smart_emi.smart_emi_amount','Smart EMI Amount')} </Text>
                   <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+                    style={[styles.textInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
                     placeholder={i18n.t('employee_smart_emi.enter_smart_emi_amount','Enter Smart EMI Amount...')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
@@ -699,8 +693,8 @@ export default function EmployeeSmartEmiScreen() {
                       <TouchableOpacity
                         key={t}
                         style={[styles.tenureChip, {
-                          borderColor: smartEmiTenure === t ? ACCENT : borderCol,
-                          backgroundColor: smartEmiTenure === t ? ACCENT : (isDark ? '#0F172A' : '#F8FAFC'),
+                          borderColor: smartEmiTenure === t ? colors.primary : borderCol,
+                          backgroundColor: smartEmiTenure === t ? colors.primary : (isDark ? colors.bg : '#F8FAFC'),
                         }]}
                         onPress={() => setSmartEmiTenure(t)}
                       >
@@ -719,13 +713,13 @@ export default function EmployeeSmartEmiScreen() {
                         <TouchableOpacity
                           key={opt.id}
                           style={[styles.processOption, {
-                            borderColor: active ? ACCENT : borderCol,
-                            backgroundColor: active ? `${ACCENT}0D` : cardBg,
+                            borderColor: active ? colors.primary : borderCol,
+                            backgroundColor: active ? `${colors.primary}0D` : cardBg,
                           }]}
                           onPress={() => setProcessBy(opt.id)}
                         >
-                          <View style={[styles.radioOuter, { borderColor: active ? ACCENT : colors.textLight }]}>
-                            {active && <View style={[styles.radioInner, { backgroundColor: ACCENT }]} />}
+                          <View style={[styles.radioOuter, { borderColor: active ? colors.primary : colors.textLight }]}>
+                            {active && <View style={[styles.radioInner, { backgroundColor: colors.primary }]} />}
                           </View>
                           <View style={{ flex: 1 }}>
                             <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{opt.title}</Text>
@@ -738,11 +732,11 @@ export default function EmployeeSmartEmiScreen() {
                 </View>
 
                 <View style={styles.actionRow}>
-                  <TouchableOpacity style={[styles.modalBtn, { flex: 1, borderColor: borderCol, backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]} onPress={resetApplyModal}>
+                  <TouchableOpacity style={[styles.modalBtn, { flex: 1, borderColor: borderCol, backgroundColor: isDark ? colors.bg : '#F8FAFC' }]} onPress={resetApplyModal}>
                     <Text style={[styles.modalBtnText, { color: colors.text }]}>{i18n.t('employee_smart_emi.cancel','Cancel')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.modalBtn, { flex: 1, backgroundColor: ACCENT, borderColor: 'transparent' }]}
+                    style={[styles.modalBtn, { flex: 1, backgroundColor: colors.primary, borderColor: 'transparent' }]}
                     onPress={handleSubmitLead}
                     disabled={isSubmitting}
                   >

@@ -21,7 +21,6 @@ import { resolveMediaUrl } from '../../services/messenger.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const ACCENT = '#0F766E';
 
 type TabId = 'overview' | 'personal' | 'joining' | 'kyc' | 'hierarchy' | 'performance' | 'applications' | 'incentives' | 'activity';
 
@@ -39,10 +38,10 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
 
 const kycBadge = (state: string) => {
   switch (state) {
-    case 'VERIFIED': return { bg: 'rgba(16,185,129,0.25)', border: '#10B981', color: '#34D399', label: 'KYC Verified' };
+    case 'VERIFIED': return { bg: 'rgba(16,185,129,0.25)', border: '#6EE7B7', color: '#D1FAE5', label: 'KYC Verified' };
     case 'REJECTED': return { bg: 'rgba(239,68,68,0.25)', border: '#EF4444', color: '#FCA5A5', label: 'KYC Rejected (Action Required)' };
     case 'SUBMITTED':
-    case 'PENDING': return { bg: 'rgba(59,130,246,0.25)', border: '#047857', color: '#047857', label: 'KYC Submitted (Under Review)' };
+    case 'PENDING': return { bg: 'rgba(59,130,246,0.25)', border: '#93C5FD', color: '#DBEAFE', label: 'KYC Submitted (Under Review)' };
     default: return { bg: 'rgba(245,158,11,0.25)', border: '#F59E0B', color: '#FBBF24', label: 'KYC Pending Submission' };
   }
 };
@@ -117,8 +116,8 @@ export default function EmployeeProfileScreen() {
   const leadsGenerated = emp.leads_count ?? 0;
   const activeMembers = hierarchy.active_members ?? (teamSize > 0 ? teamSize : 0);
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = colors.card;
+  const bgSecondary = isDark ? colors.bg : '#F8FAFC';
   const borderCol = colors.border;
 
   const pickPhoto = async () => {
@@ -168,8 +167,8 @@ export default function EmployeeProfileScreen() {
         return (
           <View style={{ gap: 14 }}>
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: ACCENT }]}>
-                <Icon name="person-circle" size={15} color={ACCENT} />  About Employee & Skills
+              <Text style={[styles.cardTitle, { color: colors.primary }]}>
+                <Icon name="person-circle" size={15} color={colors.primary} />  About Employee & Skills
               </Text>
               <Text style={{ fontSize: 13, color: colors.textMid, lineHeight: 20, marginBottom: 14 }}>
                 Dedicated {designation} specializing in financial lead generation, customer outreach, and credit product conversions under the Yohesa network.
@@ -188,8 +187,8 @@ export default function EmployeeProfileScreen() {
             </View>
 
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: ACCENT }]}>
-                <Icon name="id-card" size={15} color={ACCENT} />  KYC Verification Summary
+              <Text style={[styles.cardTitle, { color: colors.primary }]}>
+                <Icon name="id-card" size={15} color={colors.primary} />  KYC Verification Summary
               </Text>
               {[
                 ['PAN Card Verification', kyc.pan_status],
@@ -208,16 +207,16 @@ export default function EmployeeProfileScreen() {
             </View>
 
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: ACCENT }]}>
-                <Icon name="git-branch" size={15} color={ACCENT} />  Organizational Hierarchy
+              <Text style={[styles.cardTitle, { color: colors.primary }]}>
+                <Icon name="git-branch" size={15} color={colors.primary} />  Organizational Hierarchy
               </Text>
               <View style={{ alignItems: 'center', gap: 8 }}>
                 <View style={[styles.hierBox, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
                   <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.text }}>👨‍💼 Manager: {hierarchy.manager_name || jDetails.reporting_manager || 'Super Admin'}</Text>
                 </View>
                 <Text style={{ color: colors.textLight, fontWeight: '900' }}>↓</Text>
-                <View style={[styles.hierBox, { backgroundColor: `${ACCENT}15`, borderColor: `${ACCENT}40` }]}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: ACCENT }}>👔 {designation}: {fullName} ({empCode})</Text>
+                <View style={[styles.hierBox, { backgroundColor: `${colors.primary}15`, borderColor: `${colors.primary}40` }]}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.primary }}>👔 {designation}: {fullName} ({empCode})</Text>
                 </View>
                 <Text style={{ color: colors.textLight, fontWeight: '900' }}>↓</Text>
                 <View style={[styles.hierBox, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
@@ -231,7 +230,7 @@ export default function EmployeeProfileScreen() {
       case 'personal':
         return (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.cardTitle, { color: ACCENT }]}>{i18n.t('employee_profile.personal_information_address_details','Personal Information & Address Details')} </Text>
+            <Text style={[styles.cardTitle, { color: colors.primary }]}>{i18n.t('employee_profile.personal_information_address_details','Personal Information & Address Details')} </Text>
             <InfoRow label={i18n.t('employee_profile.full_legal_name','FULL LEGAL NAME')} value={fullName} />
             <InfoRow label={i18n.t('employee_profile.date_of_birth','DATE OF BIRTH')} value={jDetails.date_of_birth || emp.date_of_birth || 'N/A'} />
             <InfoRow label={i18n.t('employee_profile.gender','GENDER')} value={jDetails.gender || emp.gender || 'N/A'} />
@@ -245,7 +244,7 @@ export default function EmployeeProfileScreen() {
       case 'joining':
         return (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.cardTitle, { color: ACCENT }]}>{i18n.t('employee_profile.joining_details_employment_documentation','Joining Details & Employment Documentation')} </Text>
+            <Text style={[styles.cardTitle, { color: colors.primary }]}>{i18n.t('employee_profile.joining_details_employment_documentation','Joining Details & Employment Documentation')} </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 }}>
               {[
                 ['Registration Status', `✓ ${jDetails.form_status || 'SUBMITTED'}`, '#10B981'],
@@ -273,7 +272,7 @@ export default function EmployeeProfileScreen() {
                     <Text style={{ fontSize: 11.5, color: colors.textMid, marginTop: 2 }}>{d.document_file_name || 'Attachment.pdf'}</Text>
                   </View>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#10B981' }}>{d.verification_status || 'VERIFIED'}</Text>
-                  <Icon name="document-text" size={16} color={ACCENT} />
+                  <Icon name="document-text" size={16} color={colors.primary} />
                 </TouchableOpacity>
               ))
             )}
@@ -289,7 +288,7 @@ export default function EmployeeProfileScreen() {
         return (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-              <Text style={[styles.cardTitle, { color: ACCENT, marginBottom: 0, flex: 1 }]}>{i18n.t('employee_profile.individual_kyc_document_verification','Individual KYC & Document Verification')} </Text>
+              <Text style={[styles.cardTitle, { color: colors.primary, marginBottom: 0, flex: 1 }]}>{i18n.t('employee_profile.individual_kyc_document_verification','Individual KYC & Document Verification')} </Text>
               <View style={{ backgroundColor: overall.bg, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10 }}>
                 <Text style={{ fontSize: 11.5, fontWeight: '800', color: overall.color }}>OVERALL: {overall.label}</Text>
               </View>
@@ -310,7 +309,7 @@ export default function EmployeeProfileScreen() {
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text, marginBottom: 8 }}>Number: {doc.number || 'N/A'}</Text>
                   {doc.url ? (
                     <TouchableOpacity onPress={() => Linking.openURL(resolveMediaUrl(doc.url) || '').catch(() => {})}>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_profile.view_document','View Document ↗')} </Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_profile.view_document','View Document ↗')} </Text>
                     </TouchableOpacity>
                   ) : null}
                   <Text style={{ fontSize: 11, fontWeight: '800', color: st.color, marginTop: 8 }}>{st.text}</Text>
@@ -324,14 +323,14 @@ export default function EmployeeProfileScreen() {
       case 'hierarchy':
         return (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.cardTitle, { color: ACCENT }]}>{i18n.t('employee_profile.employee_hierarchy_architecture','Employee Hierarchy Architecture')} </Text>
+            <Text style={[styles.cardTitle, { color: colors.primary }]}>{i18n.t('employee_profile.employee_hierarchy_architecture','Employee Hierarchy Architecture')} </Text>
             <View style={{ gap: 10 }}>
               {[
                 ['BRANCH HEAD', hierarchy.branch_head_name || 'Direct / None'],
                 ['SENIOR MANAGER', hierarchy.senior_manager_name || 'Direct / None'],
                 ['ASSIGNED MANAGER', hierarchy.manager_name || jDetails.reporting_manager || 'Super Admin'],
                 ['ASSIGNED TEAM LEADER', hierarchy.team_leader_name || 'Direct TL'],
-                ['DIRECT SUBORDINATES', `${teamSize} Members`, ACCENT],
+                ['DIRECT SUBORDINATES', `${teamSize} Members`, colors.primary],
               ].map(([label, value, color]) => (
                 <View key={label as string} style={[styles.hierLevel, { backgroundColor: bgSecondary, borderColor: borderCol }]}>
                   <Text style={[styles.infoLabel, { color: colors.textMid }]}>{label}</Text>
@@ -345,14 +344,14 @@ export default function EmployeeProfileScreen() {
       case 'performance':
         return (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.cardTitle, { color: ACCENT }]}>
-              <Icon name="trophy" size={15} color={ACCENT} />  Performance Metrics & Conversion Analytics
+            <Text style={[styles.cardTitle, { color: colors.primary }]}>
+              <Icon name="trophy" size={15} color={colors.primary} />  Performance Metrics & Conversion Analytics
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_applications','TOTAL APPLICATIONS')} value={String(totalApps)} /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approved_conversions','APPROVED CONVERSIONS')} value={String(approvedApps)} color="#10B981" /></View>
-              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color={'#047857'} /></View>
-              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_incentives','TOTAL INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={'#047857'} /></View>
+              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color={colors.primary} /></View>
+              <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_incentives','TOTAL INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={colors.primary} /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.leads_generated','LEADS GENERATED')} value={String(leadsGenerated)} color="#8B5CF6" /></View>
               <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.team_subordinates','TEAM SUBORDINATES')} value={String(teamSize)} color="#F59E0B" /></View>
             </View>
@@ -362,14 +361,14 @@ export default function EmployeeProfileScreen() {
       case 'applications':
         return (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.cardTitle, { color: ACCENT }]}>{i18n.t('employee_profile.punched_tracked_applications','Punched & Tracked Applications')} </Text>
+            <Text style={[styles.cardTitle, { color: colors.primary }]}>{i18n.t('employee_profile.punched_tracked_applications','Punched & Tracked Applications')} </Text>
             <Text style={{ fontSize: 13, color: colors.textMid, marginBottom: 14 }}>{i18n.t('employee_profile.list_of_customer_financial_product_applications_','List of customer financial product applications processed by this employee.')} </Text>
             {applications.length === 0 ? (
               <View style={{ alignItems: 'center', paddingVertical: 30 }}>
                 <Icon name="inbox" size={36} color={colors.textLight} />
                 <Text style={{ fontSize: 13, color: colors.textMid, marginTop: 8 }}>{i18n.t('employee_profile.no_applications_found','No applications found.')} </Text>
-                <TouchableOpacity style={[styles.linkBtn, { borderColor: ACCENT }]} onPress={() => router.push('/(app)/applications' as any)}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_profile.view_all_applications','View All Applications →')} </Text>
+                <TouchableOpacity style={[styles.linkBtn, { borderColor: colors.primary }]} onPress={() => router.push('/(app)/applications' as any)}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_profile.view_all_applications','View All Applications →')} </Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -396,15 +395,15 @@ export default function EmployeeProfileScreen() {
         return (
           <View style={{ gap: 14 }}>
             <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-              <Text style={[styles.cardTitle, { color: ACCENT }]}>{i18n.t('employee_profile.incentive_summary','Incentive Summary')} </Text>
+              <Text style={[styles.cardTitle, { color: colors.primary }]}>{i18n.t('employee_profile.incentive_summary','Incentive Summary')} </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_earned','TOTAL EARNED')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={'#047857'} /></View>
+                <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.total_earned','TOTAL EARNED')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={colors.primary} /></View>
                 <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.paid_out','PAID OUT')} value={`₹${Number(incSummary.total_paid ?? emp.total_paid_incentives ?? 0).toLocaleString('en-IN')}`} color="#10B981" /></View>
                 <View style={{ flexBasis: '47%', flexGrow: 1 }}><StatCard label={i18n.t('employee_profile.pending','PENDING')} value={`₹${Number(incSummary.total_pending ?? emp.pending_incentives ?? 0).toLocaleString('en-IN')}`} color="#F59E0B" /></View>
               </View>
             </View>
-            <TouchableOpacity style={[styles.linkBtn, { borderColor: ACCENT, alignSelf: 'flex-start' }]} onPress={() => router.push('/(app)/employee-incentives' as any)}>
-              <Text style={{ fontSize: 12.5, fontWeight: '800', color: ACCENT }}>{i18n.t('employee_profile.open_my_incentives_report','Open My Incentives Report →')} </Text>
+            <TouchableOpacity style={[styles.linkBtn, { borderColor: colors.primary, alignSelf: 'flex-start' }]} onPress={() => router.push('/(app)/employee-incentives' as any)}>
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.primary }}>{i18n.t('employee_profile.open_my_incentives_report','Open My Incentives Report →')} </Text>
             </TouchableOpacity>
           </View>
         );
@@ -412,17 +411,17 @@ export default function EmployeeProfileScreen() {
       case 'activity':
         return (
           <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <Text style={[styles.cardTitle, { color: ACCENT }]}>{i18n.t('employee_profile.audit_action_activity_timeline','Audit & Action Activity Timeline')} </Text>
+            <Text style={[styles.cardTitle, { color: colors.primary }]}>{i18n.t('employee_profile.audit_action_activity_timeline','Audit & Action Activity Timeline')} </Text>
             {profileData?.activity_log?.length ? (
               profileData.activity_log.slice(0, 20).map((e: any, i: number) => (
-                <View key={i} style={[styles.activityItem, { backgroundColor: bgSecondary, borderLeftColor: ACCENT }]}>
+                <View key={i} style={[styles.activityItem, { backgroundColor: bgSecondary, borderLeftColor: colors.primary }]}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{e.action || e.title || 'Activity'}</Text>
                   <Text style={{ fontSize: 11, color: colors.textMid, marginTop: 3 }}>{e.created_at ? new Date(e.created_at).toLocaleString('en-IN') : ''}</Text>
                 </View>
               ))
             ) : (
               <View style={{ gap: 10 }}>
-                <View style={[styles.activityItem, { backgroundColor: bgSecondary, borderLeftColor: ACCENT }]}>
+                <View style={[styles.activityItem, { backgroundColor: bgSecondary, borderLeftColor: colors.primary }]}>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: colors.text }}>{i18n.t('employee_profile.kyc_documents_uploaded','KYC Documents Uploaded')} </Text>
                   <Text style={{ fontSize: 11, color: colors.textMid, marginTop: 3 }}>{i18n.t('employee_profile.employee_uploaded_pan_and_aadhaar_files_recent','Employee uploaded PAN and Aadhaar files. (Recent)')} </Text>
                 </View>
@@ -440,7 +439,7 @@ export default function EmployeeProfileScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.bg }]}>
-        <View style={styles.center}><ActivityIndicator size="large" color={ACCENT} /><Text style={{ marginTop: 10, fontSize: 13, color: colors.textMid }}>{i18n.t('employee_profile.loading_360_employee_profile','Loading 360° Employee Profile...')} </Text></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /><Text style={{ marginTop: 10, fontSize: 13, color: colors.textMid }}>{i18n.t('employee_profile.loading_360_employee_profile','Loading 360° Employee Profile...')} </Text></View>
       </View>
     );
   }
@@ -449,7 +448,7 @@ export default function EmployeeProfileScreen() {
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProfile(true)} tintColor={ACCENT} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchProfile(true)} tintColor={colors.primary} />}
       >
         {/* Header banner — website teal→navy gradient */}
         <View style={styles.banner}>
@@ -482,7 +481,7 @@ export default function EmployeeProfileScreen() {
                 <Text style={{ fontSize: 10.5, fontWeight: '800', color: badge.color }}>{badge.label}</Text>
               </View>
               <View style={[styles.badgeRow, { borderColor: accountStatus === 'ACTIVE' ? '#34D399' : '#EF4444', backgroundColor: accountStatus === 'ACTIVE' ? 'rgba(52,211,153,0.2)' : 'rgba(239,68,68,0.2)', marginTop: 6 }]}>
-                <Text style={{ fontSize: 10.5, fontWeight: '900', color: accountStatus === 'ACTIVE' ? '#34D399' : '#FCA5A5' }}>● {accountStatus}</Text>
+                <Text style={{ fontSize: 10.5, fontWeight: '900', color: accountStatus === 'ACTIVE' ? '#D1FAE5' : '#FCA5A5' }}>● {accountStatus}</Text>
               </View>
               <Text style={styles.bannerMeta} numberOfLines={2}>
                 <Text style={{ fontWeight: '800' }}>{i18n.t('employee_profile.id','ID:')} </Text> {empCode}   •   <Text style={{ fontWeight: '800' }}>{i18n.t('employee_profile.mobile','Mobile:')} </Text> {jDetails.mobile_number || emp.mobile_number || emp.mobile || 'N/A'}
@@ -505,7 +504,7 @@ export default function EmployeeProfileScreen() {
             </View>
             <View style={styles.hierItem}>
               <Text style={styles.hierLabel}>{i18n.t('employee_profile.role_designation','ROLE & DESIGNATION')} </Text>
-              <Text style={[styles.hierValue, { color: '#2DD4BF' }]}>{designation}</Text>
+              <Text style={[styles.hierValue, { color: '#A7F3D0' }]}>{designation}</Text>
             </View>
             <View style={styles.hierItem}>
               <Text style={styles.hierLabel}>{i18n.t('employee_profile.dob_gender','DOB / GENDER')} </Text>
@@ -516,11 +515,11 @@ export default function EmployeeProfileScreen() {
 
         {/* 7 stat cards */}
         <View style={styles.statsGrid}>
-          <StatCard label={i18n.t('employee_profile.team_size','TEAM SIZE')} value={String(teamSize)} color={ACCENT} />
+          <StatCard label={i18n.t('employee_profile.team_size','TEAM SIZE')} value={String(teamSize)} color={colors.primary} />
           <StatCard label={i18n.t('employee_profile.total_apps','TOTAL APPS')} value={String(totalApps)} />
           <StatCard label={i18n.t('employee_profile.approved','APPROVED')} value={String(approvedApps)} color="#10B981" />
-          <StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color={'#047857'} />
-          <StatCard label={i18n.t('employee_profile.incentives','INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={'#047857'} />
+          <StatCard label={i18n.t('employee_profile.approval_rate','APPROVAL RATE')} value={`${approvalRate}%`} color={colors.primary} />
+          <StatCard label={i18n.t('employee_profile.incentives','INCENTIVES')} value={`₹${Number(totalIncentives).toLocaleString('en-IN')}`} color={colors.primary} />
           <StatCard label={i18n.t('employee_profile.leads','LEADS')} value={String(leadsGenerated)} color="#8B5CF6" />
           <StatCard label={i18n.t('employee_profile.active_members','ACTIVE MEMBERS')} value={String(activeMembers)} color="#F59E0B" />
         </View>
@@ -532,7 +531,7 @@ export default function EmployeeProfileScreen() {
             return (
               <TouchableOpacity
                 key={t.id}
-                style={[styles.tabBtn, { backgroundColor: isActive ? ACCENT : 'transparent' }]}
+                style={[styles.tabBtn, { backgroundColor: isActive ? colors.primary : 'transparent' }]}
                 onPress={() => setActiveTab(t.id)}
               >
                 <Icon name={t.icon} size={13} color={isActive ? '#fff' : colors.textMid} />
@@ -564,7 +563,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   // Banner
   banner: {
     borderRadius: 24, padding: 20,
-    backgroundColor: ACCENT,
+    backgroundColor: colors.navyMid,
     shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.18, shadowRadius: 20, elevation: 6,
   },
   bannerTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
@@ -574,10 +573,10 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderWidth: 3, borderColor: '#fff',
   },
   avatarImg: { width: '100%', height: '100%' },
-  avatarLetter: { fontSize: 32, fontWeight: '900', color: ACCENT },
+  avatarLetter: { fontSize: 32, fontWeight: '900', color: colors.navyMid },
   cameraBadge: {
     position: 'absolute', bottom: 0, right: 0,
-    width: 26, height: 26, borderRadius: 13, backgroundColor: '#38BDF8',
+    width: 26, height: 26, borderRadius: 13, backgroundColor: colors.navy,
     alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff',
   },
   bannerName: { fontSize: 21, fontWeight: '900', color: '#fff', flexShrink: 1 },

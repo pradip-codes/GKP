@@ -138,6 +138,13 @@ const isEmployeeOrStaffUser = (req) => {
   return false;
 };
 
+// Roles and designations that work on other people's applications and leads (as in listApplications)
+const OPERATIONS_STAFF = /ADMIN|(^|[^A-Z])HR([^A-Z]|$)|OPERATOR|OPERATION(S|AL)[ _]HEAD|BACKEND|(PAN|QD)[ _]CHECKER|CARD[ _]ACTIVATION|(PHYSICAL|DIGITAL|EMAIL)[ _]CURABLE/;
+
+/** Admin, HR and operator accounts, by role or designation. Everyone else sees only their own records. */
+const isOperationsStaff = (user) =>
+  [user?.role, user?.designation].some(value => OPERATIONS_STAFF.test(String(value || '').toUpperCase()));
+
 module.exports = {
   generateAppNumber,
   generatePartnerCode,
@@ -152,5 +159,6 @@ module.exports = {
   maskMobileLast6,
   normalizeAssignmentCategory,
   isEmployeeOrStaffUser,
+  isOperationsStaff,
 };
 

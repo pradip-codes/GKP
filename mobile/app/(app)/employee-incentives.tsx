@@ -13,15 +13,15 @@ import { buildCsvString, exportCsvFile, maskMobileLast4 } from '../../utils/csvE
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-const ACCENT = '#0F766E';
 const inr = (v: any) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 
 function StatusBadge({ status }: { status?: string }) {
+  const { colors } = useTheme();
   const s = String(status || 'PENDING').toUpperCase();
   let bg = '#EF444420', color = '#EF4444', label = 'REJECTED';
   if (['PAID', 'COMPLETED', 'RELEASE', 'RELEASED'].includes(s)) { bg = '#10B98120'; color = '#10B981'; label = 'RELEASED'; }
   else if (['PENDING', 'HOLD', 'ON_HOLD', 'HELD', 'HELD_APPFILE_PENDING', 'HELD_TARGET_PENDING'].includes(s)) { bg = '#F59E0B20'; color = '#F59E0B'; label = 'PENDING'; }
-  else if (s === 'IN_REVIEW') { bg = '#04785720'; color = '#047857'; label = 'IN REVIEW'; }
+  else if (s === 'IN_REVIEW') { bg = `${colors.primary}20`; color = colors.primary; label = 'IN REVIEW'; }
   return (
     <View style={{ backgroundColor: bg, borderWidth: 1, borderColor: `${color}40`, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'center' }}>
       <Text style={{ fontSize: 10.5, fontWeight: '800', color }}>{label}</Text>
@@ -109,18 +109,18 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
       {/* Selector bar */}
       <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-          <Icon name="calendar" size={16} color={ACCENT} />
+          <Icon name="calendar" size={16} color={colors.primary} />
           <Text style={{ fontSize: 15.5, fontWeight: '900', color: colors.text }}>{i18n.t('employee_incentives.monthly_incentive_structure_performance_audit','Monthly Incentive Structure & Performance Audit')} </Text>
         </View>
         <Text style={{ fontSize: 12, color: colors.textMid, lineHeight: 17, marginBottom: 12 }}>
-          Inspect historical bank incentive structures, department targets, and card approval performance for <Text style={{ color: ACCENT, fontWeight: '800' }}>{period.month_name} {period.year}</Text>.
+          Inspect historical bank incentive structures, department targets, and card approval performance for <Text style={{ color: colors.primary, fontWeight: '800' }}>{period.month_name} {period.year}</Text>.
         </Text>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <TouchableOpacity style={[styles.monthPicker, { borderColor: ACCENT, backgroundColor: bgSecondary, flex: 1 }]} onPress={() => setPickerOpen(true)}>
+          <TouchableOpacity style={[styles.monthPicker, { borderColor: colors.primary, backgroundColor: bgSecondary, flex: 1 }]} onPress={() => setPickerOpen(true)}>
             <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{currentLabel || 'Select Month'}{availableMonths.find((m: any) => m.is_current) ? ' (Current Month)' : ''}</Text>
-            <Icon name="chevron-down" size={14} color={ACCENT} />
+            <Icon name="chevron-down" size={14} color={colors.primary} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={exportMonthlyCsv} style={{ backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <TouchableOpacity onPress={exportMonthlyCsv} style={{ backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Icon name="download" size={14} color="#fff" />
             <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff' }}>CSV</Text>
           </TouchableOpacity>
@@ -136,9 +136,9 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                 const [yy, mm] = val.split('-');
                 const sel = val === `${year}-${month}`;
                 return (
-                  <TouchableOpacity key={val} style={[styles.monthOption, sel && { backgroundColor: `${ACCENT}15` }]} onPress={() => { setYear(yy); setMonth(mm); setPickerOpen(false); load(mm, yy); }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: sel ? '800' : '600', color: sel ? ACCENT : colors.text }}>{m.label}{m.is_current ? ' (Current Month)' : ''}</Text>
-                    {sel && <Icon name="check" size={14} color={ACCENT} />}
+                  <TouchableOpacity key={val} style={[styles.monthOption, sel && { backgroundColor: `${colors.primary}15` }]} onPress={() => { setYear(yy); setMonth(mm); setPickerOpen(false); load(mm, yy); }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: sel ? '800' : '600', color: sel ? colors.primary : colors.text }}>{m.label}{m.is_current ? ' (Current Month)' : ''}</Text>
+                    {sel && <Icon name="check" size={14} color={colors.primary} />}
                   </TouchableOpacity>
                 );
               })}
@@ -149,14 +149,14 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
 
       {loading ? (
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: borderCol, paddingVertical: 50, alignItems: 'center' }]}>
-          <ActivityIndicator size="large" color={ACCENT} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={{ fontSize: 13, color: colors.textMid, marginTop: 10 }}>Loading historical incentive audit data for {period.month_name || 'selected month'}...</Text>
         </View>
       ) : error ? (
         <View style={[styles.card, { backgroundColor: cardBg, borderColor: '#EF444440', paddingVertical: 40, alignItems: 'center', gap: 10 }]}>
           <Icon name="alert-circle" size={30} color="#EF4444" />
           <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text, textAlign: 'center', paddingHorizontal: 20 }}>{error}</Text>
-          <TouchableOpacity onPress={() => load(month, year)} style={{ backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10, marginTop: 6 }}>
+          <TouchableOpacity onPress={() => load(month, year)} style={{ backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10, marginTop: 6 }}>
             <Text style={{ fontSize: 13, fontWeight: '800', color: '#fff' }}>{i18n.t('employee_incentives.retry','Retry')} </Text>
           </TouchableOpacity>
         </View>
@@ -166,7 +166,7 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
           <View style={styles.kpiGrid}>
             {kpi('credit-card', 'APPROVED CARDS', String(summary.total_approved_cards || 0), colors.text)}
             {kpi('cash', 'INCENTIVE EARNED', inr(summary.total_incentive_earned), '#10B981')}
-            {kpi('check', 'RELEASED INCENTIVE', inr(summary.total_incentive_released), '#047857')}
+            {kpi('check', 'RELEASED INCENTIVE', inr(summary.total_incentive_released), colors.primary)}
             {kpi('clock', 'HELD / PENDING', inr(summary.total_incentive_held), '#F59E0B')}
           </View>
 
@@ -184,8 +184,8 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                   {bm.bank_logo_url ? (
                     <Image source={{ uri: bm.bank_logo_url }} style={{ width: 28, height: 28, borderRadius: 6 }} resizeMode="contain" />
                   ) : (
-                    <View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: `${ACCENT}20`, alignItems: 'center', justifyContent: 'center' }}>
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: ACCENT }}>{String(bm.bank_name || '?').slice(0, 3).toUpperCase()}</Text>
+                    <View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: `${colors.primary}20`, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: colors.primary }}>{String(bm.bank_name || '?').slice(0, 3).toUpperCase()}</Text>
                     </View>
                   )}
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text, flex: 1 }}>{bm.bank_name}</Text>
@@ -207,7 +207,7 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
                     return <Text style={{ fontSize: 12, fontWeight: '800', color: tone }}>{label}</Text>;
                   })()}</View>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.approved_cards','APPROVED CARDS')} </Text><Text style={{ fontSize: 13, fontWeight: '900', color: bm.app_file_yes_cards_count > 0 ? '#10B981' : colors.textMid }}>{bm.app_file_yes_cards_count} Approved{bm.approved_cards_count > bm.app_file_yes_cards_count ? ` (+${bm.approved_cards_count - bm.app_file_yes_cards_count} pending)` : ''}</Text></View>
-                  <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.incentive_rate','INCENTIVE RATE')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{bm.is_department ? (bm.bonus_per_card > 0 ? `${inr(bm.bonus_per_card)} / Card` : 'Rate Not Configured') : 'Standard Product Rate'}</Text></View>
+                  <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.incentive_rate','INCENTIVE RATE')} </Text><Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>{bm.is_department ? (bm.bonus_per_card > 0 ? `${inr(bm.bonus_per_card)} / Card` : 'Rate Not Configured') : 'Standard Product Rate'}</Text></View>
                   <View><Text style={[styles.miniLabel, { color: colors.textMid }]}>{i18n.t('employee_incentives.earned','EARNED')} </Text><Text style={{ fontSize: 14, fontWeight: '900', color: '#10B981' }}>{inr(bm.earned_incentive)}{bm.held_incentive > 0 ? `  (Held: ${inr(bm.held_incentive)})` : ''}</Text></View>
                 </View>
               </View>
@@ -228,7 +228,7 @@ function MonthlyReport({ isDark, cardBg, bgSecondary, borderCol, colors, isTable
               return (
                 <View key={app.id || i} style={{ padding: 12, borderBottomWidth: i < applications.length - 1 ? 1 : 0, borderBottomColor: borderCol, gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: ACCENT }}>{app.app_number || 'N/A'}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>{app.app_number || 'N/A'}</Text>
                     <Text style={{ fontSize: 13.5, fontWeight: '900', color: Number(app.tx_amount) > 0 ? '#10B981' : (app.approval_sequence && app.approval_sequence <= (app.bank_target || 0) ? '#3B82F6' : colors.textMid) }}>{inr(app.tx_amount || 0)}</Text>
                   </View>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: colors.text }}>{app.customer_name || 'Customer'} <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMid }}>{app.customer_mobile || ''}</Text></Text>
@@ -294,8 +294,8 @@ export default function EmployeeIncentivesScreen() {
 
   useEffect(() => { loadIncentives(); }, [loadIncentives]);
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const bgSecondary = isDark ? '#0F172A' : '#F8FAFC';
+  const cardBg = colors.card;
+  const bgSecondary = isDark ? colors.bg : '#F8FAFC';
   const borderCol = colors.border;
   const styles2 = { cardBg, bgSecondary, borderCol, colors, isTablet };
 
@@ -329,16 +329,16 @@ export default function EmployeeIncentivesScreen() {
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadIncentives(); }} tintColor={ACCENT} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadIncentives(); }} tintColor={colors.primary} />}
     >
       {/* Header — website: eyebrow + title */}
       <View style={{ marginBottom: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 180 }}>
-          <Text style={{ fontSize: 11, fontWeight: '800', color: ACCENT, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_incentives.financial_ledger','Financial Ledger')} </Text>
+          <Text style={{ fontSize: 11, fontWeight: '800', color: colors.primary, textTransform: 'uppercase', letterSpacing: 0.5 }}>{i18n.t('employee_incentives.financial_ledger','Financial Ledger')} </Text>
           <Text style={{ fontSize: 24, fontWeight: '900', color: colors.text }}>{i18n.t('employee_incentives.my_incentives_earnings','My Incentives & Earnings')} </Text>
         </View>
         {activeView === 'ledger' && (
-          <TouchableOpacity onPress={exportLedgerCsv} style={{ backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <TouchableOpacity onPress={exportLedgerCsv} style={{ backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             <Icon name="download" size={14} color="#fff" />
             <Text style={{ fontSize: 12, fontWeight: '800', color: '#fff' }}>Export CSV</Text>
           </TouchableOpacity>
@@ -347,7 +347,7 @@ export default function EmployeeIncentivesScreen() {
 
       <TouchableOpacity
         onPress={() => router.push('/(app)/wallet' as any)}
-        style={{ backgroundColor: ACCENT, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}
+        style={{ backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 14 }}
       >
         <Icon name="wallet" size={16} color="#fff" />
         <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#fff' }}>My Wallet & Withdraw</Text>
@@ -356,7 +356,7 @@ export default function EmployeeIncentivesScreen() {
       {/* View switcher */}
       <View style={[styles.switcher, { backgroundColor: cardBg, borderColor: borderCol }]}>
         {([['monthly', '🗓️ Monthly Audit'], ['ledger', '📜 Ledger']] as const).map(([v, label]) => (
-          <TouchableOpacity key={v} style={[styles.switchTab, activeView === v && { backgroundColor: ACCENT }]} onPress={() => setActiveView(v)}>
+          <TouchableOpacity key={v} style={[styles.switchTab, activeView === v && { backgroundColor: colors.primary }]} onPress={() => setActiveView(v)}>
             <Text style={{ fontSize: 12.5, fontWeight: '800', color: activeView === v ? '#fff' : colors.textMid }}>{label}</Text>
           </TouchableOpacity>
         ))}
@@ -390,12 +390,12 @@ export default function EmployeeIncentivesScreen() {
               <Text style={{ fontSize: 12, color: colors.textMid, fontWeight: '600' }}>{transactions.length} Total Entries</Text>
             </View>
             {loading ? (
-              <ActivityIndicator size="small" color={ACCENT} style={{ marginVertical: 40 }} />
+              <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 40 }} />
             ) : ledgerError ? (
               <View style={{ paddingVertical: 40, alignItems: 'center', gap: 10 }}>
                 <Icon name="alert-circle" size={28} color="#EF4444" />
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMid, textAlign: 'center', paddingHorizontal: 20 }}>{ledgerError}</Text>
-                <TouchableOpacity onPress={loadIncentives} style={{ backgroundColor: ACCENT, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 9, marginTop: 4 }}>
+                <TouchableOpacity onPress={loadIncentives} style={{ backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 20, paddingVertical: 9, marginTop: 4 }}>
                   <Text style={{ fontSize: 13, fontWeight: '800', color: '#fff' }}>{i18n.t('employee_incentives.retry','Retry')} </Text>
                 </TouchableOpacity>
               </View>
@@ -413,13 +413,13 @@ export default function EmployeeIncentivesScreen() {
                     <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.text, marginTop: 4 }}>{tx.product_name || 'Financial Product'}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ fontSize: 15, fontWeight: '900', color: ACCENT }}>{inr(tx.amount)}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '900', color: colors.primary }}>{inr(tx.amount)}</Text>
                     <StatusBadge status={tx.status} />
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
                   <Text style={{ fontSize: 11.5, color: colors.textMid }}>{tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-IN') : 'N/A'}</Text>
-                  {tx.payment_reference ? <Text style={{ fontSize: 11, color: ACCENT, fontWeight: '600' }}>Ref: {tx.payment_reference}</Text> : null}
+                  {tx.payment_reference ? <Text style={{ fontSize: 11, color: colors.primary, fontWeight: '600' }}>Ref: {tx.payment_reference}</Text> : null}
                 </View>
               </View>
             ))}

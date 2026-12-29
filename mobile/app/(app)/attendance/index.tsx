@@ -527,7 +527,7 @@ export default function AttendanceScreen() {
       ? (shouldRemind ? 'Shift hours ended' : 'Work in progress')
       : 'Work completed';
   const statusStyle = !isCheckedIn
-    ? { bg: '#EFF6FF', border: '#DBEAFE', text: '#0B74F6' }
+    ? { bg: colors.primarySoft, border: `${colors.primary}40`, text: colors.primary }
     : !isCheckedOut
       ? (shouldRemind
           ? { bg: '#FEF2F2', border: '#FECACA', text: '#DC2626' }
@@ -660,7 +660,7 @@ export default function AttendanceScreen() {
           {(isCheckedIn || isCheckedOut) && activeView === 'DASHBOARD' && isFaceEnrolled !== false && (
             <Card style={styles.sessionCard}>
               <View style={styles.sessionTitleRow}>
-                <Icon name="time" size={15} color="#0B74F6" />
+                <Icon name="time" size={15} color={colors.primary} />
                 <Text style={styles.sessionTitle}>{i18n.t('attendance.today_s_session','Today\'s Session')} </Text>
               </View>
               <View style={styles.sessionGrid}>
@@ -961,7 +961,7 @@ export default function AttendanceScreen() {
 
             <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
               {/* Daily Target Commitments (Structured morning targets) */}
-              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, marginBottom: 12, backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }}>
+              <View style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, marginBottom: 12, backgroundColor: isDark ? colors.bg : '#F8FAFC' }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>Daily Target Commitments</Text>
                   <TouchableOpacity onPress={addStructuredTarget} style={{ backgroundColor: colors.primary, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
@@ -1735,7 +1735,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     width: '100%',
     height: 50,
     borderRadius: 12,
-    backgroundColor: '#0B74F6',
+    backgroundColor: colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1771,7 +1771,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   linkCol: {
     width: '100%',
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: colors.border,
     paddingTop: 14,
     gap: 4,
   },
@@ -1812,7 +1812,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
+    borderTopColor: colors.border,
   },
   sessionFooterLabel: { fontSize: 12.5, color: colors.textMid },
   sessionFooterRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },

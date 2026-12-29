@@ -189,9 +189,15 @@ export default function AddLeadScreen() {
 
       if (processType === 'lead_punching') {
         const res = await createLead(payload);
-        if (res.success || res.id || res.lead_id) {
-          setPendingLeadId(res.id || res.lead_id);
+        const lead = res.data || res;
+        if (lead.lead_id && lead.otp_required) {
+          setPendingLeadId(lead.lead_id);
           setShowOtpModal(true);
+        } else if (res.success || res.id || res.lead_id) {
+          // The server has saved the lead and its application, and sent no OTP
+          Alert.alert('Success', 'Lead submitted successfully!', [
+            { text: 'View Applications', onPress: () => router.replace('/(app)/applications' as any) },
+          ]);
         } else {
           setErrorMessage(res.message || 'Failed to create lead');
         }

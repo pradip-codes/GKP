@@ -13,8 +13,6 @@ import { resolveMediaUrl } from '../../services/messenger.service';
 import i18n from '../../i18n';
 import { useTranslation } from 'react-i18next';
 
-// Employee accent — website uses C.employeePrimary || '#0F766E'
-const ACCENT = '#0F766E';
 
 const CANONICAL_HDFC_APPLY_URL = 'https://applyonline.hdfc.bank.in/loan-against-assets/insta-jumbo-loan/insta-jumbo-form.html?&XSELLINSHI=Y&XSELLINSLP=Y&Channel=DSA&DSACode=XYOH&LGCode=XYOH&LC1=YOH5&LC2=YOH5&SMCode=S54558#nbb';
 
@@ -31,7 +29,6 @@ interface CardLoanOffer {
   bank: string;
   title: string;
   logo?: string | null;
-  accent: string;
   maxLoan: string;
   minRoi: string;
   tenure: string;
@@ -134,7 +131,6 @@ export default function EmployeeLoanOnCreditCardScreen() {
             bank: 'HDFC Bank',
             title: targetProd.name || 'HDFC Bank Instant & Jumbo Loan',
             logo: resolveMediaUrl(targetProd.bank_logo || targetProd.logo || targetProd.image_url),
-            accent: ACCENT,
             maxLoan: targetProd.joining_fee && targetProd.joining_fee !== 'Nil' ? String(targetProd.joining_fee) : '₹10,00,000',
             minRoi: targetProd.interest_rate || '11.49% - 15.50% p.a.',
             tenure: targetProd.time_period || targetProd.tenure || '12 - 60 Months',
@@ -282,7 +278,7 @@ export default function EmployeeLoanOnCreditCardScreen() {
     }
   };
 
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
+  const cardBg = colors.card;
   const borderCol = colors.border;
 
   const renderMetric = (label: string, value: string, valueColor?: string) => (
@@ -302,29 +298,29 @@ export default function EmployeeLoanOnCreditCardScreen() {
           {offer.logo ? (
             <Image source={{ uri: offer.logo }} style={{ height: 30 }} resizeMode="contain" />
           ) : (
-            <View style={[styles.logoFallback, { backgroundColor: `${offer.accent}15` }]}>
-              <Text style={{ color: offer.accent, fontWeight: '900', fontSize: 13 }}>{offer.bank.charAt(0)}</Text>
+            <View style={[styles.logoFallback, { backgroundColor: `${colors.primary}15` }]}>
+              <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 13 }}>{offer.bank.charAt(0)}</Text>
             </View>
           )}
         </View>
         <Text style={[styles.offerBank, { color: colors.text }]} numberOfLines={1}>{offer.bank}</Text>
-        <View style={[styles.badgeChip, { backgroundColor: `${offer.accent}15` }]}>
-          <Text style={{ color: offer.accent, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>{offer.badge}</Text>
+        <View style={[styles.badgeChip, { backgroundColor: `${colors.primary}15` }]}>
+          <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }} numberOfLines={1}>{offer.badge}</Text>
         </View>
       </View>
 
       {/* Row 2: centered title */}
       <View style={[styles.titleWrap, { borderBottomColor: borderCol }]}>
-        <Text style={[styles.offerTitle, { color: offer.accent }]} numberOfLines={2}>{offer.title}</Text>
+        <Text style={[styles.offerTitle, { color: colors.primary }]} numberOfLines={2}>{offer.title}</Text>
       </View>
 
       {/* Metrics grid */}
-      <View style={[styles.metricsBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+      <View style={[styles.metricsBox, { backgroundColor: isDark ? colors.bg : '#F8FAFC' }]}>
         <View style={styles.metricsGrid}>
           {renderMetric('Max Loan Limit', offer.maxLoan)}
           {renderMetric('Interest Rate', offer.minRoi, '#10B981')}
           {renderMetric('Tenure', offer.tenure)}
-          {renderMetric('Disbursal Time', offer.disbursalTime, offer.accent)}
+          {renderMetric('Disbursal Time', offer.disbursalTime, colors.primary)}
         </View>
       </View>
 
@@ -341,29 +337,29 @@ export default function EmployeeLoanOnCreditCardScreen() {
       {/* Actions: Share | Compare / Benefits | Apply */}
       <View style={[styles.actionsBox, { borderTopColor: borderCol }]}>
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol }]} onPress={() => handleWhatsAppShare(offer)}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol }]} onPress={() => handleWhatsAppShare(offer)}>
             <Icon name="share-2" size={13} color={colors.text} />
             <Text style={[styles.actionBtnText, { color: colors.text }]}>{i18n.t('employee_loan_on_card.share','Share')} </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionBtn, {
-              backgroundColor: compareList.includes(offer.id) ? `${ACCENT}15` : (isDark ? '#0F172A' : '#F8FAFC'),
-              borderColor: compareList.includes(offer.id) ? ACCENT : borderCol,
+              backgroundColor: compareList.includes(offer.id) ? `${colors.primary}15` : (isDark ? colors.bg : '#F8FAFC'),
+              borderColor: compareList.includes(offer.id) ? colors.primary : borderCol,
             }]}
             onPress={() => handleToggleCompare(offer)}
           >
-            <Icon name="git-compare" size={13} color={compareList.includes(offer.id) ? ACCENT : colors.text} />
-            <Text style={[styles.actionBtnText, { color: compareList.includes(offer.id) ? ACCENT : colors.text }]}>
+            <Icon name="git-compare" size={13} color={compareList.includes(offer.id) ? colors.primary : colors.text} />
+            <Text style={[styles.actionBtnText, { color: compareList.includes(offer.id) ? colors.primary : colors.text }]}>
               {compareList.includes(offer.id) ? '✓ Compared' : 'Compare'}
             </Text>
           </TouchableOpacity>
         </View>
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol }]} onPress={() => setBenefitsOffer(offer)}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol }]} onPress={() => setBenefitsOffer(offer)}>
             <Icon name="information-circle" size={13} color={colors.text} />
             <Text style={[styles.actionBtnText, { color: colors.text }]}>{i18n.t('employee_loan_on_card.benefits','Benefits')} </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.applyBtn, { backgroundColor: ACCENT }]} onPress={() => setApplyOffer(offer)}>
+          <TouchableOpacity style={[styles.applyBtn, { backgroundColor: colors.primary }]} onPress={() => setApplyOffer(offer)}>
             <Icon name="person-circle" size={13} color="#fff" />
             <Text style={styles.applyBtnText}>{i18n.t('employee_loan_on_card.apply','Apply')} </Text>
           </TouchableOpacity>
@@ -392,14 +388,14 @@ export default function EmployeeLoanOnCreditCardScreen() {
           </View>
           <TouchableOpacity
             style={[styles.calcToggle, {
-              borderColor: showCalculator ? ACCENT : borderCol,
-              backgroundColor: showCalculator ? `${ACCENT}15` : cardBg,
+              borderColor: showCalculator ? colors.primary : borderCol,
+              backgroundColor: showCalculator ? `${colors.primary}15` : cardBg,
             }]}
             onPress={() => setShowCalculator(!showCalculator)}
           >
-            <Icon name="calculator" size={14} color={showCalculator ? ACCENT : colors.text} />
-            <Text style={[styles.calcToggleText, { color: showCalculator ? ACCENT : colors.text }]}>{i18n.t('employee_loan_on_card.loan_calculator','Loan Calculator')} </Text>
-            <Text style={{ fontSize: 10, color: showCalculator ? ACCENT : colors.textMid }}>{showCalculator ? '▲' : '▼'}</Text>
+            <Icon name="calculator" size={14} color={showCalculator ? colors.primary : colors.text} />
+            <Text style={[styles.calcToggleText, { color: showCalculator ? colors.primary : colors.text }]}>{i18n.t('employee_loan_on_card.loan_calculator','Loan Calculator')} </Text>
+            <Text style={{ fontSize: 10, color: showCalculator ? colors.primary : colors.textMid }}>{showCalculator ? '▲' : '▼'}</Text>
           </TouchableOpacity>
         </View>
 
@@ -407,8 +403,8 @@ export default function EmployeeLoanOnCreditCardScreen() {
         {showCalculator && (
           <View style={[styles.calcCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
             <View style={styles.calcHead}>
-              <View style={[styles.calcIcon, { backgroundColor: `${ACCENT}15` }]}>
-                <Icon name="calculator" size={16} color={ACCENT} />
+              <View style={[styles.calcIcon, { backgroundColor: `${colors.primary}15` }]}>
+                <Icon name="calculator" size={16} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.calcTitle, { color: colors.text }]}>{i18n.t('employee_loan_on_card.card_loan_eligibility_loan_calculator','Card Loan Eligibility & Loan Calculator')} </Text>
@@ -419,10 +415,10 @@ export default function EmployeeLoanOnCreditCardScreen() {
             {/* Amount */}
             <Text style={[styles.fieldLabel, { color: colors.textMid }]}>{i18n.t('employee_loan_on_card.loan_amount_required','Loan Amount Required:')} </Text>
             <View style={styles.amountRow}>
-              <Text style={[styles.amountValue, { color: ACCENT }]}>₹{(parseFloat(loanAmount) || 0).toLocaleString('en-IN')}</Text>
+              <Text style={[styles.amountValue, { color: colors.primary }]}>₹{(parseFloat(loanAmount) || 0).toLocaleString('en-IN')}</Text>
             </View>
             <TextInput
-              style={[styles.calcInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+              style={[styles.calcInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
               value={loanAmount}
               onChangeText={setLoanAmount}
               keyboardType="numeric"
@@ -437,10 +433,10 @@ export default function EmployeeLoanOnCreditCardScreen() {
             {/* Rate */}
             <Text style={[styles.fieldLabel, { color: colors.textMid, marginTop: 14 }]}>{i18n.t('employee_loan_on_card.interest_rate_p_a','Interest Rate (% p.a.):')} </Text>
             <View style={styles.amountRow}>
-              <Text style={[styles.amountValue, { color: ACCENT }]}>{interestRate}%</Text>
+              <Text style={[styles.amountValue, { color: colors.primary }]}>{interestRate}%</Text>
             </View>
             <TextInput
-              style={[styles.calcInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+              style={[styles.calcInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
               value={interestRate}
               onChangeText={setInterestRate}
               keyboardType="numeric"
@@ -459,8 +455,8 @@ export default function EmployeeLoanOnCreditCardScreen() {
                 <TouchableOpacity
                   key={m}
                   style={[styles.tenureChip, {
-                    borderColor: tenureMonths === m ? ACCENT : borderCol,
-                    backgroundColor: tenureMonths === m ? ACCENT : (isDark ? '#0F172A' : '#F8FAFC'),
+                    borderColor: tenureMonths === m ? colors.primary : borderCol,
+                    backgroundColor: tenureMonths === m ? colors.primary : (isDark ? colors.bg : '#F8FAFC'),
                   }]}
                   onPress={() => setTenureMonths(m)}
                 >
@@ -470,10 +466,10 @@ export default function EmployeeLoanOnCreditCardScreen() {
             </View>
 
             {/* Results */}
-            <View style={[styles.resultBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol }]}>
+            <View style={[styles.resultBox, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol }]}>
               <Text style={[styles.resultCap, { color: colors.textLight }]}>{i18n.t('employee_loan_on_card.estimated_monthly_installment','ESTIMATED MONTHLY INSTALLMENT')} </Text>
               <View style={styles.emiRow}>
-                <Text style={[styles.emiVal, { color: ACCENT }]}>₹{emiDetails.emi.toLocaleString('en-IN')}</Text>
+                <Text style={[styles.emiVal, { color: colors.primary }]}>₹{emiDetails.emi.toLocaleString('en-IN')}</Text>
                 <Text style={{ fontSize: 13, color: colors.textMid }}>/ month</Text>
               </View>
               <View style={[styles.resultDivider, { backgroundColor: borderCol }]} />
@@ -489,9 +485,9 @@ export default function EmployeeLoanOnCreditCardScreen() {
                 <Text style={{ color: colors.text, fontWeight: '800' }}>{i18n.t('employee_loan_on_card.total_amount_payable','Total Amount Payable:')} </Text>
                 <Text style={{ color: colors.text, fontWeight: '900' }}>₹{emiDetails.totalPayable.toLocaleString('en-IN')}</Text>
               </View>
-              <View style={[styles.noteBox, { backgroundColor: `${ACCENT}10` }]}>
-                <Icon name="information-circle" size={13} color={ACCENT} />
-                <Text style={[styles.noteText, { color: ACCENT }]}>{i18n.t('employee_loan_on_card.note_actual_loan_limit_and_interest_rate_depend_','Note: Actual loan limit and interest rate depend on customer bank credit card history.')} </Text>
+              <View style={[styles.noteBox, { backgroundColor: `${colors.primary}10` }]}>
+                <Icon name="information-circle" size={13} color={colors.primary} />
+                <Text style={[styles.noteText, { color: colors.primary }]}>{i18n.t('employee_loan_on_card.note_actual_loan_limit_and_interest_rate_depend_','Note: Actual loan limit and interest rate depend on customer bank credit card history.')} </Text>
               </View>
             </View>
           </View>
@@ -512,8 +508,8 @@ export default function EmployeeLoanOnCreditCardScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             <TouchableOpacity
               style={[styles.bankChip, {
-                borderColor: selectedBank === 'ALL' ? ACCENT : borderCol,
-                backgroundColor: selectedBank === 'ALL' ? ACCENT : cardBg,
+                borderColor: selectedBank === 'ALL' ? colors.primary : borderCol,
+                backgroundColor: selectedBank === 'ALL' ? colors.primary : cardBg,
               }]}
               onPress={() => setSelectedBank('ALL')}
             >
@@ -525,8 +521,8 @@ export default function EmployeeLoanOnCreditCardScreen() {
               <TouchableOpacity
                 key={b}
                 style={[styles.bankChip, {
-                  borderColor: selectedBank === b ? ACCENT : borderCol,
-                  backgroundColor: selectedBank === b ? ACCENT : cardBg,
+                  borderColor: selectedBank === b ? colors.primary : borderCol,
+                  backgroundColor: selectedBank === b ? colors.primary : cardBg,
                 }]}
                 onPress={() => setSelectedBank(b)}
               >
@@ -539,14 +535,14 @@ export default function EmployeeLoanOnCreditCardScreen() {
         {/* Offers */}
         {loading ? (
           <View style={[styles.stateCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            <ActivityIndicator size="large" color={ACCENT} />
+            <ActivityIndicator size="large" color={colors.primary} />
           </View>
         ) : apiError ? (
           <View style={[styles.stateCard, { backgroundColor: cardBg, borderColor: borderCol, alignItems: 'center' }]}>
             <Icon name="information-circle" size={34} color="#EF4444" />
             <Text style={[styles.stateTitle, { color: colors.text }]}>{i18n.t('employee_loan_on_card.failed_to_load_offers','Failed to Load Offers')} </Text>
             <Text style={[styles.stateSub, { color: colors.textMid }]}>{apiError}</Text>
-            <TouchableOpacity style={[styles.retryBtn, { backgroundColor: ACCENT }]} onPress={() => fetchDynamicOffers()}>
+            <TouchableOpacity style={[styles.retryBtn, { backgroundColor: colors.primary }]} onPress={() => fetchDynamicOffers()}>
               <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{i18n.t('employee_loan_on_card.retry','Retry')} </Text>
             </TouchableOpacity>
           </View>
@@ -581,11 +577,11 @@ export default function EmployeeLoanOnCreditCardScreen() {
             <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ padding: 18, gap: 16 }}>
               {benefitsOffer && (
                 <>
-                  <View style={[styles.benefitMetrics, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+                  <View style={[styles.benefitMetrics, { backgroundColor: isDark ? colors.bg : '#F8FAFC' }]}>
                     {renderMetric('Max Loan Limit', benefitsOffer.maxLoan)}
                     {renderMetric('Interest Rate', benefitsOffer.minRoi, '#10B981')}
                     {renderMetric('Tenure', benefitsOffer.tenure)}
-                    {renderMetric('Disbursal Time', benefitsOffer.disbursalTime, benefitsOffer.accent)}
+                    {renderMetric('Disbursal Time', benefitsOffer.disbursalTime, colors.primary)}
                   </View>
                   <View>
                     <Text style={[styles.benefitHeading, { color: colors.text }]}>{i18n.t('employee_loan_on_card.key_product_features','Key Product Features:')} </Text>
@@ -601,12 +597,12 @@ export default function EmployeeLoanOnCreditCardScreen() {
                 </>
               )}
             </ScrollView>
-            <View style={[styles.modalFoot, { borderTopColor: borderCol, backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+            <View style={[styles.modalFoot, { borderTopColor: borderCol, backgroundColor: isDark ? colors.bg : '#F8FAFC' }]}>
               <TouchableOpacity style={[styles.modalBtn, { borderColor: borderCol, backgroundColor: cardBg }]} onPress={() => setBenefitsOffer(null)}>
                 <Text style={[styles.modalBtnText, { color: colors.text }]}>{i18n.t('employee_loan_on_card.close','Close')} </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalBtn, styles.modalBtnPrimary, { backgroundColor: ACCENT }]}
+                style={[styles.modalBtn, styles.modalBtnPrimary, { backgroundColor: colors.primary }]}
                 onPress={() => { const o = benefitsOffer; setBenefitsOffer(null); if (o) setApplyOffer(o); }}
               >
                 <Text style={[styles.modalBtnText, { color: '#fff' }]}>{i18n.t('employee_loan_on_card.apply_for_customer_now','Apply for Customer Now →')} </Text>
@@ -647,7 +643,7 @@ export default function EmployeeLoanOnCreditCardScreen() {
                 <View>
                   <Text style={[styles.inputLabel, { color: colors.textMid }]}>{i18n.t('employee_loan_on_card.name','Name')} </Text>
                   <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+                    style={[styles.textInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
                     placeholder={i18n.t('employee_loan_on_card.enter_customer_name','Enter customer name...')}
                     placeholderTextColor={colors.textLight}
                     value={custName}
@@ -657,7 +653,7 @@ export default function EmployeeLoanOnCreditCardScreen() {
                 <View>
                   <Text style={[styles.inputLabel, { color: colors.textMid }]}>{i18n.t('employee_loan_on_card.number','Number')} </Text>
                   <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+                    style={[styles.textInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
                     placeholder={i18n.t('employee_loan_on_card.10_digit_mobile_number','10-digit mobile number...')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
@@ -669,7 +665,7 @@ export default function EmployeeLoanOnCreditCardScreen() {
                 <View>
                   <Text style={[styles.inputLabel, { color: colors.textMid }]}>{i18n.t('employee_loan_on_card.loan_required_amount','Loan Required Amount')} </Text>
                   <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
+                    style={[styles.textInput, { backgroundColor: isDark ? colors.bg : '#F8FAFC', borderColor: borderCol, color: colors.text }]}
                     placeholder={i18n.t('employee_loan_on_card.enter_loan_required_amount','Enter Loan Required Amount...')}
                     placeholderTextColor={colors.textLight}
                     keyboardType="numeric"
@@ -684,8 +680,8 @@ export default function EmployeeLoanOnCreditCardScreen() {
                       <TouchableOpacity
                         key={t}
                         style={[styles.tenureChip, {
-                          borderColor: loanTenure === t ? ACCENT : borderCol,
-                          backgroundColor: loanTenure === t ? ACCENT : (isDark ? '#0F172A' : '#F8FAFC'),
+                          borderColor: loanTenure === t ? colors.primary : borderCol,
+                          backgroundColor: loanTenure === t ? colors.primary : (isDark ? colors.bg : '#F8FAFC'),
                         }]}
                         onPress={() => setLoanTenure(t)}
                       >
@@ -704,13 +700,13 @@ export default function EmployeeLoanOnCreditCardScreen() {
                         <TouchableOpacity
                           key={opt.id}
                           style={[styles.processOption, {
-                            borderColor: active ? ACCENT : borderCol,
-                            backgroundColor: active ? `${ACCENT}0D` : cardBg,
+                            borderColor: active ? colors.primary : borderCol,
+                            backgroundColor: active ? `${colors.primary}0D` : cardBg,
                           }]}
                           onPress={() => setProcessBy(opt.id)}
                         >
-                          <View style={[styles.radioOuter, { borderColor: active ? ACCENT : colors.textLight }]}>
-                            {active && <View style={[styles.radioInner, { backgroundColor: ACCENT }]} />}
+                          <View style={[styles.radioOuter, { borderColor: active ? colors.primary : colors.textLight }]}>
+                            {active && <View style={[styles.radioInner, { backgroundColor: colors.primary }]} />}
                           </View>
                           <View style={{ flex: 1 }}>
                             <Text style={{ fontSize: 13.5, fontWeight: '800', color: colors.text }}>{opt.title}</Text>
@@ -723,11 +719,11 @@ export default function EmployeeLoanOnCreditCardScreen() {
                 </View>
 
                 <View style={styles.actionRow}>
-                  <TouchableOpacity style={[styles.modalBtn, { flex: 1, borderColor: borderCol, backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]} onPress={resetApplyModal}>
+                  <TouchableOpacity style={[styles.modalBtn, { flex: 1, borderColor: borderCol, backgroundColor: isDark ? colors.bg : '#F8FAFC' }]} onPress={resetApplyModal}>
                     <Text style={[styles.modalBtnText, { color: colors.text }]}>{i18n.t('employee_loan_on_card.cancel','Cancel')} </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.modalBtn, styles.modalBtnPrimary, { flex: 1, backgroundColor: ACCENT }]}
+                    style={[styles.modalBtn, styles.modalBtnPrimary, { flex: 1, backgroundColor: colors.primary }]}
                     onPress={handleSubmitLead}
                     disabled={isSubmitting}
                   >
@@ -795,7 +791,7 @@ const createStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 8, borderWidth: 1, padding: 40, alignItems: 'center', gap: 8,
   },
   stateTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center' },
-  stateSub: { fontSize: 13, color: '#64748B', textAlign: 'center', lineHeight: 19 },
+  stateSub: { fontSize: 13, color: colors.textLight, textAlign: 'center', lineHeight: 19 },
   retryBtn: { marginTop: 10, paddingHorizontal: 22, paddingVertical: 10, borderRadius: 8 },
   // Offer card
   offerCard: {
