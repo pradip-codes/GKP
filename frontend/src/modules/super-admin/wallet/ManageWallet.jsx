@@ -31,6 +31,7 @@ const SECTIONS = {
 
 const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD on the local calendar
 const rupees = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+const batchReference = () => `BATCH-${Date.now().toString(36).toUpperCase()}`;
 const statusOf = (w) => String(w.status || '').toLowerCase();
 const isPaidOut = (w) => /processed|transferred|completed|success|paid/.test(statusOf(w));
 const isApprovedOrPaid = (w) => isPaidOut(w) || /approved|processing/.test(statusOf(w));
@@ -238,7 +239,7 @@ export default function ManageWallet() {
             role: filters.role !== 'all' ? filters.role : undefined
           }
         }), (res) => {
-          const all = applyClientFilters(res?.data?.table?.data, 'created_at', 'incentive');
+          const all = applyClientFilters(res?.data?.table?.data, null, 'incentive') /* the API filters by salary month */;
           const statusIn = (list) => all.filter(r => list.includes((r.status || '').toUpperCase()));
           setEmployeeIncentives({
             kpi: res?.data?.kpi || {}, all,
@@ -309,23 +310,34 @@ export default function ManageWallet() {
     }
   };
 
-  const handleBulkReleaseIncentives = async () => {
-    if (selectedIncentives.length === 0) {
+  // The rows on screen: sub-tab + search. Only Pending ones can be selected; On Hold needs its own Release.
+  const incentiveQuery = incentiveSearch.toLowerCase().trim();
+  const visibleIncentives = (employeeIncentives[incentiveSubTab] || []).filter(r => !incentiveQuery || [
+    r.employee_name, r.emp_code, r.app_number, r.customer_name, r.product_name,
+    r.product_id, r.incentive_id, r.wallet_transaction_id, r.payment_reference
+  ].some(v => String(v || '').toLowerCase().includes(incentiveQuery)));
+  const canSelectIncentive = (row) => String(row.status || '').toUpperCase() === 'PENDING';
+  const selectableIncentiveIds = visibleIncentives.filter(canSelectIncentive).map(r => r.incentive_id || r.id);
+  // A ticked row that is no longer on screen, or no longer Pending, is never released
+  const chosenIncentiveIds = selectableIncentiveIds.filter(id => selectedIncentives.includes(id));
+
+  const handleBulkReleaseIncentives = async (ids) => {
+    if (ids.length === 0) {
       showToast('Please select at least one incentive transaction to release.', 'error');
       return;
     }
-    if (!window.confirm(`Release ${selectedIncentives.length} incentive(s)? The money goes to each employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.`)) return;
+    if (!window.confirm(`Release ${ids.length} incentive(s)? The money goes to each employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.`)) return;
     setActionLoading(true);
     try {
-      const refNo = `BATCH-${Date.now().toString(36).toUpperCase()}`;
+      const refNo = batchReference();
       const res = await api.post('/employees/incentives/bulk-update-status', {
-        incentive_ids: selectedIncentives,
+        incentive_ids: ids,
         status: 'RELEASE',
         payment_reference: refNo,
         payment_method: 'WALLET'
       });
       if (res.data?.success) {
-        showToast(`Bulk Release Success: ${res.data.message || `${selectedIncentives.length} payouts released`}`, 'success');
+        showToast(`Bulk Release Success: ${res.data.message || `${ids.length} payouts released`}`, 'success');
         setSelectedIncentives([]);
         fetchAllDashboardData();
       }
@@ -854,7 +866,7 @@ export default function ManageWallet() {
         </div>
 
         {/* Card 4: Employee Incentives */}
-        <div onClick={() => { setActiveTab('incentives'); setIncentiveSubTab('pending'); }} style={{ ...S.card, padding: '18px', borderRadius: '16px', background: isDark ? '#18181B' : '#FFF', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: '10px', cursor: 'pointer', transition: 'transform 0.15s ease' }}>
+        <div onClick={() => { setActiveTab('incentives'); setIncentiveSubTab('pending'); setSelectedIncentives([]); }} style={{ ...S.card, padding: '18px', borderRadius: '16px', background: isDark ? '#18181B' : '#FFF', border: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: '10px', cursor: 'pointer', transition: 'transform 0.15s ease' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, textTransform: 'uppercase', letterSpacing: '0.3px' }}>Employee Incentives</span>
             <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#FDF2F8', color: '#DB2777', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><MdAttachMoney size={22} /></div>
@@ -1289,9 +1301,9 @@ export default function ManageWallet() {
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {selectedIncentives.length > 0 && (
+                {chosenIncentiveIds.length > 0 && (
                   <button
-                    onClick={handleBulkReleaseIncentives}
+                    onClick={() => handleBulkReleaseIncentives(chosenIncentiveIds)}
                     disabled={actionLoading}
                     style={{
                       background: '#3b82f6',
@@ -1308,7 +1320,7 @@ export default function ManageWallet() {
                       boxShadow: '0 2px 8px rgba(59, 130, 246, 0.3)'
                     }}
                   >
-                    <MdCheckCircle size={16} /> Release Selected ({selectedIncentives.length})
+                    <MdCheckCircle size={16} /> Release Selected ({chosenIncentiveIds.length})
                   </button>
                 )}
                 {canExport && (
@@ -1450,26 +1462,11 @@ export default function ManageWallet() {
                     <th style={{ padding: '10px 8px', width: '36px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
-                        checked={
-                          selectedIncentives.length > 0 &&
-                          selectedIncentives.length === (
-                            incentiveSubTab === 'pending' ? (employeeIncentives.pending || []).length :
-                            incentiveSubTab === 'paid' ? (employeeIncentives.paid || []).length :
-                            (employeeIncentives.all || []).length
-                          )
-                        }
-                        onChange={e => {
-                          const currentList = (
-                            incentiveSubTab === 'pending' ? (employeeIncentives.pending || []) :
-                            incentiveSubTab === 'paid' ? (employeeIncentives.paid || []) :
-                            (employeeIncentives.all || [])
-                          );
-                          if (e.target.checked) {
-                            setSelectedIncentives(currentList.map(r => r.incentive_id || r.id));
-                          } else {
-                            setSelectedIncentives([]);
-                          }
-                        }}
+                        aria-label="Select all pending incentives shown"
+                        title="Selects the pending incentives shown here. On Hold ones are not included."
+                        disabled={selectableIncentiveIds.length === 0}
+                        checked={chosenIncentiveIds.length > 0 && chosenIncentiveIds.length === selectableIncentiveIds.length}
+                        onChange={e => setSelectedIncentives(e.target.checked ? selectableIncentiveIds : [])}
                       />
                     </th>
                     <th style={{ padding: '10px 8px' }}>Incentive ID</th>
@@ -1484,21 +1481,7 @@ export default function ManageWallet() {
                 </thead>
                 <tbody>
                   {(() => {
-                    let list = (
-                      incentiveSubTab === 'pending' ? (employeeIncentives.pending || []) :
-                      incentiveSubTab === 'paid' ? (employeeIncentives.paid || []) :
-                      (employeeIncentives.all || [])
-                    );
-
-                    if (incentiveSearch.trim()) {
-                      const q = incentiveSearch.toLowerCase().trim();
-                      list = list.filter(r => [
-                        r.employee_name, r.emp_code, r.app_number, r.customer_name, r.product_name,
-                        r.product_id, r.incentive_id, r.wallet_transaction_id, r.payment_reference
-                      ].some(v => String(v || '').toLowerCase().includes(q)));
-                    }
-
-                    if (list.length === 0) {
+                    if (visibleIncentives.length === 0) {
                       return (
                         <tr>
                           <td colSpan={9} style={{ textAlign: 'center', padding: '30px', color: C.textLight, fontWeight: 600 }}>
@@ -1508,9 +1491,9 @@ export default function ManageWallet() {
                       );
                     }
 
-                    return list.map(row => {
+                    return visibleIncentives.map(row => {
                       const id = row.incentive_id || row.id;
-                      const isSelected = selectedIncentives.includes(id);
+                      const isSelected = chosenIncentiveIds.includes(id);
                       const statusUpper = (row.status || 'PENDING').toUpperCase();
                       const isReleased = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'].includes(statusUpper);
                       const isHold = ['HOLD', 'ON_HOLD', 'HELD'].some(h => statusUpper.includes(h));
@@ -1521,6 +1504,7 @@ export default function ManageWallet() {
                             <input
                               type="checkbox"
                               checked={isSelected}
+                              disabled={!canSelectIncentive(row)}
                               onChange={() => {
                                 setSelectedIncentives(prev =>
                                   prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
@@ -1532,6 +1516,7 @@ export default function ManageWallet() {
                             <div>{id ? String(id).slice(0, 8) : 'N/A'}</div>
                             <span style={{ fontSize: '10.5px', color: C.textLight }}>
                               {row.created_at ? new Date(row.created_at).toLocaleDateString('en-IN') : ''}
+                              {row.salary_month && <span style={{ display: 'block', fontFamily: 'inherit' }}>Salary {row.salary_month}</span>}
                             </span>
                           </td>
                           <td style={{ padding: '12px 8px', fontWeight: 700 }}>

@@ -134,6 +134,10 @@ function mockQuery(sql, params = []) {
       rows: store.payroll_records.filter((pr) => pr.employee_id === params[0] && pr.year === params[1] && pr.month === params[2])
     });
   }
+  // Shared payroll approval: the saved payroll with its employee
+  if (/SELECT pr\.\*, e\.full_name/i.test(s)) {
+    return Promise.resolve({ rows: store.payroll_records.filter((pr) => pr.id === params[0]).map((pr) => ({ ...pr })) });
+  }
   if (/INSERT INTO payroll_records/i.test(s)) {
     const existing = store.payroll_records.find((pr) => pr.employee_id === params[0] && pr.year === params[2] && pr.month === params[1]);
     if (existing && ['APPROVED', 'PAID'].includes(existing.status)) return Promise.resolve({ rows: [existing] });

@@ -92,6 +92,13 @@ const triggerAutomaticCommissionPayout = async (leadId, approvedAmount = null, c
 
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
+    // A lead of an employee earns an incentive, never a partner commission as well
+    const { isEmployeeApplication } = require('../../utils/helpers/employeeApplication');
+    if (await isEmployeeApplication({ submitted_by: lead.created_by }, (q, p) => client.query(q, p))) {
+      await client.query('COMMIT');
+      return null;
+    }
+
     // Idempotency Check: Don't create duplicate commission if one already exists for this lead
     const { rows: [existingLedger] } = await client.query(`
       SELECT id FROM commission_ledger WHERE lead_id = $1

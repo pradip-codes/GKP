@@ -1,5 +1,6 @@
 const { query } = require('../config/database');
 const { releaseHold } = require('../modules/wallet/service');
+const { employeeApplicationSql } = require('../utils/helpers/employeeApplication');
 const logger = require('../config/logger');
 
 // Schema is permanently provisioned via database migrations (migrate_runtime_ddl_cleanup.js).
@@ -28,7 +29,8 @@ const processCommissionHoldReleases = async () => {
       LEFT JOIN products p ON p.id = a.product_id
       WHERE l.status = 'Pending Approval'
         AND l.credit > 0
-        AND (a.id IS NULL OR a.status::text NOT IN ('rejected', 'cancelled'))
+        AND (a.id IS NULL OR (a.status::text NOT IN ('rejected', 'cancelled')
+          AND NOT ${employeeApplicationSql('a')})) -- employees earn an incentive instead
         AND (
           ((to_jsonb(p)->>'commission_release_days')::int IS NOT NULL AND l.created_at <= NOW() - ((to_jsonb(p)->>'commission_release_days')::int || ' days')::interval)
           OR ((to_jsonb(p)->>'commission_release_days')::int IS NULL AND COALESCE(p.category::text, 'credit_card') IN ('credit_card', 'insurance', 'health_insurance', 'life_insurance', 'general_insurance') AND l.created_at <= NOW() - INTERVAL '7 days')

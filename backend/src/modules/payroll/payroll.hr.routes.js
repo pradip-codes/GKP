@@ -144,15 +144,8 @@ router.get('/records', async (req, res, next) => {
 // POST /api/v1/hr/payroll/records/:id/approve
 router.post('/records/:id/approve', async (req, res, next) => {
   try {
-    const { rows } = await query(
-      `UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(),
-              rejection_reason = NULL, updated_at = NOW()
-       WHERE id = $1 AND status IN ('PENDING_APPROVAL','DRAFT','REJECTED')
-       RETURNING *`,
-      [req.params.id, req.user.id]
-    );
-    if (rows.length === 0) return res.status(404).json({ success: false, message: 'Record not found or already finalized' });
-    res.json({ success: true, message: 'Payroll approved', data: rows[0] });
+    const record = await payrollService.approvePayroll(req.params.id, req.user.id);
+    res.json({ success: true, message: 'Payroll approved', data: record });
   } catch (err) { next(err); }
 });
 
@@ -178,12 +171,19 @@ router.post('/records/bulk-approve', async (req, res, next) => {
     const year = parseInt(req.body.year, 10);
     const month = parseInt(req.body.month, 10);
     const { rows } = await query(
-      `UPDATE payroll_records SET status = 'APPROVED', approved_by = $3, approved_at = NOW(), updated_at = NOW()
-       WHERE year = $1 AND month = $2 AND status = 'PENDING_APPROVAL'
-       RETURNING id`,
-      [year, month, req.user.id]
+      `SELECT pr.id, e.full_name FROM payroll_records pr JOIN employees e ON e.id = pr.employee_id
+       WHERE pr.year = $1 AND pr.month = $2 AND pr.status = 'PENDING_APPROVAL' ORDER BY e.full_name, pr.id`,
+      [year, month]
     );
-    res.json({ success: true, message: `${rows.length} payroll records approved`, data: { count: rows.length } });
+    const { approved, failed } = await payrollService.approvePayrolls(rows.map((r) => r.id), req.user.id);
+    const nameOf = new Map(rows.map((r) => [r.id, r.full_name]));
+    const notApproved = failed.map((f) => ({ ...f, full_name: nameOf.get(f.id) }));
+    const examples = notApproved.slice(0, 3).map((f) => `${f.full_name}: ${f.reason}`).join(' | ');
+    res.json({
+      success: true,
+      message: `${approved} payroll records approved${notApproved.length ? `, ${notApproved.length} not approved. ${examples}${notApproved.length > 3 ? ' | ...' : ''}` : ''}`,
+      data: { count: approved, failed: notApproved }
+    });
   } catch (err) { next(err); }
 });
 
@@ -209,12 +209,12 @@ router.post('/records/:id/mark-paid', async (req, res, next) => {
     try {
       await client.query('SAVEPOINT inc_paid_sp');
       await client.query(
-        `UPDATE employee_incentive_transactions
+        `UPDATE employee_incentive_transactions t
          SET status = 'PAID', paid_at = NOW(), updated_at = NOW()
          WHERE employee_id = $1
            AND UPPER(status::text) IN ('RELEASE','RELEASED')
            AND wallet_ledger_id IS NULL -- wallet-credited incentives are not part of salary
-           AND (incentive_month = $2::date OR (incentive_month IS NULL AND created_at::date BETWEEN $2::date AND $3::date))`,
+           AND (COALESCE((to_jsonb(t)->>'payout_month')::date, incentive_month) = $2::date OR (incentive_month IS NULL AND created_at::date BETWEEN $2::date AND $3::date))`,
         [rec.employee_id, monthStart, monthEnd]
       );
       await client.query('RELEASE SAVEPOINT inc_paid_sp');
@@ -379,30 +379,20 @@ router.post('/payslip-requests/:id/review', async (req, res, next) => {
     }
 
     let resolvedPayrollRecordId = existing.payroll_record_id || null;
-    if (action === 'APPROVE' && !resolvedPayrollRecordId) {
+    if (action === 'APPROVE') {
       const monthText = existing.salary_month || `${existing.year}-${String(existing.month).padStart(2, '0')}`;
       const [yStr, mStr] = monthText.split('-');
       const pYear = existing.year || parseInt(yStr, 10);
       const pMonth = existing.month || parseInt(mStr, 10);
       const companyOverride = String(req.body?.company_name || '').trim();
-      const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth, {
-        companyName: companyOverride || undefined,
-      });
+      const payroll = await payrollService.ensureApprovedPayroll(existing.employee_id, pYear, pMonth, req.user.id, { companyName: companyOverride || undefined });
+      resolvedPayrollRecordId = payroll.id;
       if (companyOverride) {
         await client.query(
           `UPDATE employees SET company_name = $2, updated_at = NOW()
            WHERE id = $1 AND company_name IS DISTINCT FROM $2`,
           [existing.employee_id, companyOverride]
         ).catch((e) => logger.warn('[HR PAYSLIP] company_name sync warning:', e.message));
-      }
-      const saved = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED', client);
-      resolvedPayrollRecordId = saved?.id || null;
-      if (resolvedPayrollRecordId) {
-        await client.query(
-          `UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), updated_at = NOW()
-           WHERE id = $1 AND status IN ('DRAFT','PENDING_APPROVAL','REJECTED')`,
-          [resolvedPayrollRecordId, req.user.id]
-        ).catch((e) => logger.warn('[HR PAYSLIP] payroll approve sync warning:', e.message));
       }
     }
 

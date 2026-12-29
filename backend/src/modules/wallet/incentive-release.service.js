@@ -3,7 +3,7 @@ const logger = require('../../config/logger');
 const { syncWalletBalance, syncTransactionTable } = require('./service.js');
 const { INCENTIVE_MONTH_TS_SQL, IST } = require('../../utils/helpers/employeeIncentiveRules');
 const { isGoLiveMonth } = require('../../utils/helpers/designationIncentiveCalc');
-const { isReady, refreshPendingPayrolls } = require('../incentives/designation-incentive.service.js');
+const { requireReady, openSalaryMonth, lockSalary, refreshPendingPayrolls } = require('../incentives/designation-incentive.service.js');
 const { notifyLedgerEntry } = require('../whatsapp/whatsapp.payment.service');
 
 const RELEASED_STATUSES = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'];
@@ -44,28 +44,26 @@ const lockEmployeeWallet = async (client, employee) => {
 };
 
 /**
- * Incentive of a go-live month: released for the salary of that month, never credited to a wallet.
+ * Incentive of a go-live month: released for the salary of that month, never credited to a wallet. When that salary is
+ * already approved or paid, the next open salary pays it (payout_month); incentive_month stays the month it was earned in.
  * wallet_ledger_id stays empty, which is what makes payroll include it.
  */
 const releaseToSalary = async (client, row, paymentReference, processedBy) => {
   const month = `${row.salary_month}-01`;
-  const { rows: [payroll] } = await client.query(
-    `SELECT status FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 AND UPPER(status::text) IN ('APPROVED', 'PAID') LIMIT 1`,
-    [row.employee_id, ...row.salary_month.split('-').map(Number)]
+  const { rows: [{ open_month: payoutMonth }] } = await client.query(
+    `SELECT TO_CHAR(${openSalaryMonth('$1::uuid', '$2::date')}, 'YYYY-MM-DD') AS open_month`, [row.employee_id, month]
   );
-  if (payroll) {
-    throw fail(`The ${row.salary_month} salary of ${row.full_name} is already ${payroll.status.toLowerCase()}, so this incentive cannot be added to it.`, 409);
-  }
+  if (!payoutMonth) throw fail(`${row.full_name} has no open salary month for this incentive.`, 409);
   const { rows: [updated] } = await client.query(
     `UPDATE employee_incentive_transactions
-     SET status = 'RELEASE', hold_reason = NULL, released_at = NOW(), incentive_month = $1::date,
+     SET status = 'RELEASE', hold_reason = NULL, released_at = NOW(), incentive_month = $1::date, payout_month = $5::date,
          payment_method = 'SALARY', payment_reference = COALESCE($2, payment_reference),
          processed_by = $3, updated_at = NOW()
      WHERE id = $4
      RETURNING *`,
-    [month, paymentReference, processedBy, row.id]
+    [month, paymentReference, processedBy, row.id, payoutMonth > month ? payoutMonth : null]
   );
-  return { ...updated, user_id: row.user_id, salary_month: row.salary_month };
+  return { ...updated, user_id: row.user_id, salary_month: payoutMonth.slice(0, 7) };
 };
 
 /**
@@ -80,6 +78,10 @@ const releaseIncentivesToWallet = async ({ incentiveIds, processedBy = null, pay
   const client = await getClient();
   try {
     await client.query('BEGIN');
+
+    // A salary that is being approved right now is finished first: it either contains the release or the next one does
+    const { rows: people } = await client.query(`SELECT DISTINCT employee_id FROM employee_incentive_transactions WHERE id = ANY($1::uuid[])`, [ids]);
+    for (const { employee_id: employeeId } of people) await lockSalary(client.query.bind(client), employeeId);
 
     // Always locked in the same order, so two bulk releases cannot deadlock
     const { rows } = await client.query(
@@ -108,7 +110,8 @@ const releaseIncentivesToWallet = async ({ incentiveIds, processedBy = null, pay
       }
       if (!(Number(row.amount) > 0)) throw fail(`The incentive for ${row.full_name} has no amount to release.`);
 
-      if (isGoLiveMonth(row.salary_month) && await isReady()) {
+      if (isGoLiveMonth(row.salary_month)) {
+        await requireReady(); // never into a wallet instead
         released.push(await releaseToSalary(client, row, paymentReference, processedBy));
         continue;
       }

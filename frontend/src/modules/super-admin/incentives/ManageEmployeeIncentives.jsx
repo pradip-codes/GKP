@@ -20,6 +20,8 @@ function generateReleaseRef(id) {
   return `REL-${id || 'AUTO'}-${Date.now().toString(36).toUpperCase()}`;
 }
 
+const batchReference = () => `BATCH-${Date.now().toString(36).toUpperCase()}`;
+
 export default function ManageEmployeeIncentives() {
   const { C } = useTheme();
   const user = useAuthStore((s) => s.user);
@@ -305,16 +307,16 @@ export default function ManageEmployeeIncentives() {
 
 
 
-  const handleBulkRelease = async () => {
-    if (selectedIncentiveIds.length === 0) {
+  const handleBulkRelease = async (ids) => {
+    if (ids.length === 0) {
       alert('Please select at least one incentive transaction to release.');
       return;
     }
-    if (!window.confirm(`Release ${selectedIncentiveIds.length} incentive(s)? The money goes to each employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.`)) return;
+    if (!window.confirm(`Release ${ids.length} incentive(s)? The money goes to each employee's wallet, or to the salary for salary-paid months, and cannot be taken back here.`)) return;
     try {
-      const refNo = `BATCH-${Date.now().toString(36).toUpperCase()}`;
+      const refNo = batchReference();
       const res = await api.post('/employees/incentives/bulk-update-status', {
-        incentive_ids: selectedIncentiveIds,
+        incentive_ids: ids,
         status: 'RELEASE',
         payment_reference: refNo,
         payment_method: 'WALLET'
@@ -343,6 +345,11 @@ export default function ManageEmployeeIncentives() {
 
   const isIncentiveEligible = (row) =>
     !row.application_id || isApprovedApplication(row);
+
+  // Only Pending rows on this page can be released together. On Hold needs its own Release.
+  const selectableIncentiveIds = (Array.isArray(data?.table?.data) ? data.table.data : [])
+    .filter(r => String(r.status || '').toUpperCase() === 'PENDING' && isIncentiveEligible(r)).map(r => r.incentive_id);
+  const chosenIncentiveIds = selectableIncentiveIds.filter(id => selectedIncentiveIds.includes(id));
 
   const renderStatusBadge = (statusStr) => {
     const s = (statusStr || '').toUpperCase().trim();
@@ -527,6 +534,9 @@ export default function ManageEmployeeIncentives() {
               <option value="LAST_30">Last 30 Days</option>
               <option value="ALL">All Time</option>
             </select>
+            <span title="An incentive paid through salary has a month, not a day. It is included when its salary month is inside, or partly inside, the chosen dates." style={{ fontSize: '11px', color: C.textMid }}>
+              Salary-paid incentives: by salary month
+            </span>
 
             {/* Filter Toggle Button */}
             <button
@@ -1386,12 +1396,12 @@ export default function ManageEmployeeIncentives() {
                     {formatINR(pendingHeldList.reduce((s, r) => s + parseFloat(r.incentive_earned || 0), 0))} Pending / Held Release
                   </span>
                 </div>
-                {selectedIncentiveIds.length > 0 && (
+                {chosenIncentiveIds.length > 0 && (
                   <button
-                    onClick={handleBulkRelease}
+                    onClick={() => handleBulkRelease(chosenIncentiveIds)}
                     style={{ padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#3b82f6', color: '#fff', fontSize: '12.5px', fontWeight: 900, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <FaCheckCircle size={13} /> Release Selected ({selectedIncentiveIds.length})
+                    <FaCheckCircle size={13} /> Release Selected ({chosenIncentiveIds.length})
                   </button>
                 )}
               </div>
@@ -1402,14 +1412,11 @@ export default function ManageEmployeeIncentives() {
                       <th style={{ padding: '10px 12px', width: '40px' }}>
                         <input
                           type="checkbox"
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedIncentiveIds(pendingHeldList.map(r => r.incentive_id));
-                            } else {
-                              setSelectedIncentiveIds([]);
-                            }
-                          }}
-                          checked={selectedIncentiveIds.length > 0 && selectedIncentiveIds.length === pendingHeldList.length}
+                          aria-label="Select all pending incentives shown"
+                          title="Selects the pending incentives shown here. On Hold ones are not included."
+                          disabled={selectableIncentiveIds.length === 0}
+                          onChange={(e) => setSelectedIncentiveIds(e.target.checked ? selectableIncentiveIds : [])}
+                          checked={chosenIncentiveIds.length > 0 && chosenIncentiveIds.length === selectableIncentiveIds.length}
                         />
                       </th>
                       <th style={{ padding: '10px 12px' }}>Application</th>
@@ -1442,7 +1449,8 @@ export default function ManageEmployeeIncentives() {
                           <td style={{ padding: '10px 12px' }}>
                             <input
                               type="checkbox"
-                              checked={selectedIncentiveIds.includes(row.incentive_id)}
+                              checked={chosenIncentiveIds.includes(row.incentive_id)}
+                              disabled={!selectableIncentiveIds.includes(row.incentive_id)}
                               onChange={() => {
                                 setSelectedIncentiveIds(prev => 
                                   prev.includes(row.incentive_id) ? (Array.isArray(prev) ? prev : []).filter(id => id !== row.incentive_id) : [...prev, row.incentive_id]
@@ -1485,6 +1493,7 @@ export default function ManageEmployeeIncentives() {
                           {/* 5. Incentive */}
                           <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 900, color: '#3b82f6', fontSize: '13.5px' }}>
                             {formatINR(row.incentive_earned)}
+                            {row.salary_month && <div style={{ fontSize: '10.5px', fontWeight: 600, color: C.textMid }}>Salary {row.salary_month}</div>}
                           </td>
 
                           {/* 6. Status */}
@@ -1924,6 +1933,13 @@ export default function ManageEmployeeIncentives() {
                 </div>
               </div>
 
+              {selectedTransaction.incentive_month && (
+                <div>
+                  <span style={{ color: C.textMid, fontWeight: 700, fontSize: '11px', textTransform: 'uppercase' }}>Earned in / Paid with salary</span>
+                  <div style={{ color: C.text, fontWeight: 800, marginTop: '2px' }}>{selectedTransaction.incentive_month} / {selectedTransaction.salary_month}</div>
+                </div>
+              )}
+
               <div>
                 <span style={{ color: C.textMid, fontWeight: 700, fontSize: '11px', textTransform: 'uppercase' }}>Released At</span>
                 <div style={{ color: C.text, fontWeight: 800, marginTop: '2px', overflowWrap: 'anywhere' }}>
@@ -2333,6 +2349,7 @@ export default function ManageEmployeeIncentives() {
                               {item.created_at
                                 ? new Date(item.created_at).toLocaleDateString('en-IN')
                                 : '—'}
+                              {item.salary_month && <div style={{ fontSize: '11px' }}>Salary {item.salary_month}</div>}
                             </td>
                           </tr>
                         ))}

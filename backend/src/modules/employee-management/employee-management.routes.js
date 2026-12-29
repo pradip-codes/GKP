@@ -2400,6 +2400,8 @@ router.get('/incentives/employee/:employeeId/breakdown', async (req, res, next) 
         it.amount,
         it.status,
         it.created_at,
+        LEFT(to_jsonb(it)->>'incentive_month', 7) AS incentive_month,
+        TO_CHAR(${SALARY_MONTH_SQL}, 'YYYY-MM') AS salary_month,
         a.status AS application_status,
         a.app_file_generated
       FROM employee_incentive_transactions it
@@ -2468,7 +2470,15 @@ router.get('/incentives/at-target', async (req, res, next) => {
   }
 });
 
+// The month an incentive of `it` is paid in: the salary that contains it, so the totals match payroll. NULL = from before
+// go-live, those go by the day the row was created. (to_jsonb: also works before the columns exist.)
+const SALARY_MONTH_SQL = `COALESCE((to_jsonb(it)->>'payout_month')::date, (to_jsonb(it)->>'incentive_month')::date)`;
+// Day for the trend chart: the creation day, moved inside the salary month
+const TREND_DATE_SQL = `(CASE WHEN ${SALARY_MONTH_SQL} IS NULL THEN it.created_at::timestamp
+  ELSE LEAST(GREATEST(it.created_at::timestamp, ${SALARY_MONTH_SQL}::timestamp), ${SALARY_MONTH_SQL} + INTERVAL '1 month' - INTERVAL '1 second') END)`;
+
 // ── GET /api/v1/employees/incentives/overview — Super Admin Employee Incentives Dashboard Data ──
+// startDate / endDate: a salary-paid incentive has a month, not a day, so it is included when its month overlaps the dates.
 router.get('/incentives/overview', async (req, res, next) => {
   try {
     const {
@@ -2503,11 +2513,13 @@ router.get('/incentives/overview', async (req, res, next) => {
 
     if (startDate) {
       params.push(startDate);
-      whereConditions.push(`it.created_at >= $${params.length}`);
+      whereConditions.push(`(CASE WHEN ${SALARY_MONTH_SQL} IS NULL THEN it.created_at >= $${params.length}::date
+        ELSE ${SALARY_MONTH_SQL} >= DATE_TRUNC('month', $${params.length}::date)::date END)`);
     }
     if (endDate) {
-      params.push(endDate + ' 23:59:59');
-      whereConditions.push(`it.created_at <= $${params.length}`);
+      params.push(endDate);
+      whereConditions.push(`(CASE WHEN ${SALARY_MONTH_SQL} IS NULL THEN it.created_at < $${params.length}::date + 1
+        ELSE ${SALARY_MONTH_SQL} <= $${params.length}::date END)`);
     }
     if (employee_id) {
       params.push(employee_id);
@@ -2594,14 +2606,14 @@ router.get('/incentives/overview', async (req, res, next) => {
 
     // 2. Incentive Trend Overview (Grouped by Daily / Weekly / Monthly)
     const freq = (trend_freq || trendFreq || 'daily').toLowerCase();
-    let dateGroupExpr = "TO_CHAR(it.created_at, 'YYYY-MM-DD')";
-    let displayDateExpr = "TO_CHAR(it.created_at, 'DD-MM')";
+    let dateGroupExpr = `TO_CHAR(${TREND_DATE_SQL}, 'YYYY-MM-DD')`;
+    let displayDateExpr = `TO_CHAR(${TREND_DATE_SQL}, 'DD-MM')`;
     if (freq === 'weekly') {
-      dateGroupExpr = "TO_CHAR(DATE_TRUNC('week', it.created_at), 'YYYY-MM-DD')";
-      displayDateExpr = "'Wk ' || TO_CHAR(DATE_TRUNC('week', it.created_at), 'DD Mon')";
+      dateGroupExpr = `TO_CHAR(DATE_TRUNC('week', ${TREND_DATE_SQL}), 'YYYY-MM-DD')`;
+      displayDateExpr = `'Wk ' || TO_CHAR(DATE_TRUNC('week', ${TREND_DATE_SQL}), 'DD Mon')`;
     } else if (freq === 'monthly') {
-      dateGroupExpr = "TO_CHAR(it.created_at, 'YYYY-MM')";
-      displayDateExpr = "TO_CHAR(it.created_at, 'Mon YYYY')";
+      dateGroupExpr = `TO_CHAR(${TREND_DATE_SQL}, 'YYYY-MM')`;
+      displayDateExpr = `TO_CHAR(${TREND_DATE_SQL}, 'Mon YYYY')`;
     }
 
     const trendQuery = `
@@ -2875,6 +2887,8 @@ router.get('/incentives/overview', async (req, res, next) => {
         it.wallet_ledger_id::text as wallet_transaction_id,
         it.created_at,
         it.updated_at,
+        LEFT(to_jsonb(it)->>'incentive_month', 7) as incentive_month,
+        TO_CHAR(${SALARY_MONTH_SQL}, 'YYYY-MM') as salary_month,
         mgr.full_name as manager_name,
         tl.full_name as team_leader_name
       FROM employee_incentive_transactions it
@@ -2887,7 +2901,7 @@ router.get('/incentives/overview', async (req, res, next) => {
       LEFT JOIN applications a ON a.id = it.application_id
       LEFT JOIN customers c ON c.id = a.customer_id
       ${whereClause}
-      ORDER BY it.created_at DESC
+      ORDER BY COALESCE(${SALARY_MONTH_SQL}::timestamp, DATE_TRUNC('month', it.created_at)::timestamp) DESC, it.created_at DESC, it.id
       LIMIT $${mainTableParams.length - 1} OFFSET $${mainTableParams.length}
     `;
 
@@ -3168,16 +3182,17 @@ router.get('/incentive-history', async (req, res, next) => {
       const cLast = new Date(cYear, cMonth, 0).getDate();
       const cEnd = `${cYear}-${String(cMonth).padStart(2, '0')}-${String(cLast).padStart(2, '0')}`;
 
+      // Cards by approval month. Incentives by the month they were earned in, team incentives included.
       const aggRes = await query(`
-        SELECT 
-          COUNT(DISTINCT app.id) as approved_cards,
-          COALESCE(SUM(it.amount), 0) as total_incentive
-        FROM applications app
-        LEFT JOIN employee_incentive_transactions it ON it.application_id = app.id
-        WHERE UPPER(app.status::text) = 'APPROVED'
-          AND LOWER(COALESCE(app.app_file_generated::text, '')) = 'yes'
-          AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) >= $1::date
-          AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) <= $2::date
+        SELECT
+          (SELECT COUNT(*) FROM applications app
+            WHERE UPPER(app.status::text) = 'APPROVED'
+              AND LOWER(COALESCE(app.app_file_generated::text, '')) = 'yes'
+              AND DATE(COALESCE(app.approved_at, app.updated_at, app.created_at)) BETWEEN $1::date AND $2::date) AS approved_cards,
+          (SELECT COALESCE(SUM(it.amount), 0) FROM employee_incentive_transactions it
+            LEFT JOIN applications app ON app.id = it.application_id
+            WHERE (app.id IS NULL OR (UPPER(app.status::text) = 'APPROVED' AND LOWER(COALESCE(app.app_file_generated::text, '')) = 'yes'))
+              AND COALESCE((to_jsonb(it)->>'incentive_month')::date, DATE(COALESCE(app.approved_at, app.updated_at, it.created_at))) BETWEEN $1::date AND $2::date) AS total_incentive
       `, [cStart, cEnd]);
 
       monthlyComparison.push({
@@ -3255,7 +3270,8 @@ const changeIncentiveStatus = async (incentiveIds, body, userId) => {
       throw Object.assign(new Error('Already released. Nothing was credited again.'), { statusCode: 409 });
     }
     // From go-live incentives are paid with the salary, earlier ones through the wallet
-    const destination = toSalary === 0 ? 'wallet' : (toSalary === released.length ? 'salary' : 'salary or wallet, by incentive month');
+    const salaryMonths = [...new Set(released.map(r => r.salary_month).filter(Boolean))].sort().join(', ');
+    const destination = toSalary === 0 ? 'wallet' : (toSalary === released.length ? `salary of ${salaryMonths}` : `salary of ${salaryMonths} or wallet, by incentive month`);
     return { status, rows: released, skipped: skipped.length, destination };
   }
 

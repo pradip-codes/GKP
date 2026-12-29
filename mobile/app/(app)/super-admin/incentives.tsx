@@ -220,7 +220,7 @@ export default function SuperAdminIncentivesScreen() {
         payload.hold_reason = customReason;
       }
       const res = await apiClient.post(`/employees/incentives/${id}/update-status`, payload);
-      if (status === 'RELEASE') Alert.alert('Released', res.data?.message || "Added to the employee's wallet.");
+      if (status === 'RELEASE') Alert.alert('Released', res.data?.message || 'Incentive released.');
       fetchData(true);
     } catch (e: any) {
       Alert.alert('Error', e?.response?.data?.message || 'Status update failed');
@@ -235,7 +235,7 @@ export default function SuperAdminIncentivesScreen() {
       setHoldReason(row.hold_reason || 'App file generated pending / Target audit');
       return;
     }
-    Alert.alert(status === 'RELEASE' ? 'Release Incentive' : 'Update Status', status === 'RELEASE' ? `Add ${inr(row.incentive_earned)} to ${row.employee_name || 'this employee'}'s wallet? This cannot be taken back here.` : `Mark incentive as ${status}?`, [
+    Alert.alert(status === 'RELEASE' ? 'Release Incentive' : 'Update Status', status === 'RELEASE' ? `Release ${inr(row.incentive_earned)} for ${row.employee_name || 'this employee'}? It goes to ${row.salary_month ? 'the salary' : 'the wallet'} and cannot be taken back here.` : `Mark incentive as ${status}?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Confirm', onPress: () => updateStatus(row, status) },
     ]);
@@ -243,7 +243,7 @@ export default function SuperAdminIncentivesScreen() {
 
   const handleBulkRelease = () => {
     if (selectedIds.length === 0) return;
-    Alert.alert('Bulk Release', `Release ${selectedIds.length} selected incentive(s)? The money is added to each employee's wallet.`, [
+    Alert.alert('Bulk Release', `Release ${selectedIds.length} selected incentive(s)? The money goes to each employee's wallet, or to the salary for salary-paid months.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Release All',
@@ -361,7 +361,7 @@ export default function SuperAdminIncentivesScreen() {
             </Text>
           </View>
           {r.created_at ? (
-            <Text style={styles.rowDate}>{new Date(r.created_at).toLocaleDateString('en-IN')}</Text>
+            <Text style={styles.rowDate}>{new Date(r.created_at).toLocaleDateString('en-IN')}{r.salary_month ? ` · Salary ${r.salary_month}` : ''}</Text>
           ) : (
             <View style={{ flex: 1 }} />
           )}

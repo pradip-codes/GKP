@@ -222,7 +222,8 @@ export default function MyIncentives() {
                       <td style={{ padding: '14px 20px', textAlign: 'center' }}>{renderStatusBadge(tx.status)}</td>
                       <td style={{ padding: '14px 20px', color: C.textMid, fontSize: '12px' }}>
                         <span style={{ display: 'block', fontWeight: 600, color: C.text }}>{tx.created_at ? new Date(tx.created_at).toLocaleDateString() : 'N/A'}</span>
-                        {tx.incentive_month_key && <span style={{ display: 'block', fontSize: '11px' }}>With salary: {monthLabel(tx.incentive_month_key)}</span>}
+                        {tx.incentive_month_key && <span style={{ display: 'block', fontSize: '11px' }}>With salary: {monthLabel(tx.payout_month_key || tx.incentive_month_key)}</span>}
+                        {tx.payout_month_key && tx.payout_month_key !== tx.incentive_month_key && <span style={{ display: 'block', fontSize: '11px' }}>Earned in: {monthLabel(tx.incentive_month_key)}</span>}
                         {tx.payment_reference && <span style={{ fontSize: '11px', color: C.teal }}>Ref: {tx.payment_reference}</span>}
                       </td>
                     </tr>

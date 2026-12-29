@@ -169,33 +169,11 @@ const recalculate = async (actor, id) => {
   return { message: `Payroll of ${record.full_name} was calculated again` };
 };
 
-const sameAmount = (a, b) => Math.abs(Number(a) - Number(b)) < 0.01;
-
 const approveRecord = async (actor, id, { stopOnWarning = false } = {}) => {
   const record = await loadRecord(id);
-  const person = await requireSomeoneElse(actor, record.employee_id, 'You cannot approve your own payroll. Ask another Senior HR or the Super Admin.');
+  await requireSomeoneElse(actor, record.employee_id, 'You cannot approve your own payroll. Ask another Senior HR or the Super Admin.');
   await requireEnded(record.year, record.month);
-  if (record.status === 'REJECTED') throw fail('This payroll was rejected. Calculate it again first.', 409);
-  if (!['PENDING_APPROVAL', 'DRAFT'].includes(record.status)) throw fail('This payroll is already approved', 409);
-
-  const { rows: [other] } = await query(`
-    SELECT e.employee_id AS code FROM payroll_records pr JOIN employees e ON e.id = pr.employee_id
-    WHERE pr.employee_id = ANY($1::uuid[]) AND pr.id <> $2 AND pr.year = $3 AND pr.month = $4 AND pr.status IN ('APPROVED', 'PAID') LIMIT 1
-  `, [person.employee_ids, id, record.year, record.month]);
-  if (other) throw fail(`This person already has an approved payroll for the month under the code ${other.code}`, 409);
-
-  // The saved amounts may be from before the month ended, or from before a correction of attendance or salary
-  const now = await payroll.computePayroll(record.employee_id, record.year, record.month, { companyName: record.company_name });
-  if (!sameAmount(now.grossEarnings, record.gross_earnings) || !sameAmount(now.totalDeductions, record.total_deductions) || !sameAmount(now.netPay, record.net_pay)) {
-    throw fail('Attendance or salary changed after this payroll was calculated. Calculate it again first.', 409);
-  }
-  if (stopOnWarning && now.attendanceSummary.warnings.length) throw fail(now.attendanceSummary.warnings[0], 409);
-
-  const { rowCount } = await query(`
-    UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), rejection_reason = NULL, updated_at = NOW()
-    WHERE id = $1 AND status IN ('PENDING_APPROVAL', 'DRAFT') AND gross_earnings = $3 AND total_deductions = $4 AND net_pay = $5
-  `, [id, actor.id, record.gross_earnings, record.total_deductions, record.net_pay]);
-  if (!rowCount) throw fail('This payroll was changed by someone else. Please check it again.', 409);
+  await payroll.approvePayroll(id, actor.id, { stopOnWarning }); // all other checks, shared with /hr/payroll
   await logAction(actor, 'PAYROLL_APPROVED', id, { employee_id: record.employee_id, month: monthKey(record.year, record.month), net_pay: record.net_pay, panel: 'SENIOR_HR' });
   return record;
 };

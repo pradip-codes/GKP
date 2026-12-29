@@ -1,6 +1,7 @@
 const { query, getClient } = require('../../config/database');
 const { notify } = require('../notifications/service.js');
 const logger = require('../../config/logger');
+const { employeeApplicationSql, isEmployeeApplication, NO_COMMISSION_MESSAGE } = require('../../utils/helpers/employeeApplication');
 const { notifyLedgerEntry, notifyWithdrawal } = require('../whatsapp/whatsapp.payment.service');
 
 // users only has full_name; partner_profiles needs a first and a last name (both NOT NULL)
@@ -1206,6 +1207,7 @@ const releaseMaturedCommissions = async () => {
       WHERE LOWER(l.status) IN ('pending approval', 'pending') 
         AND (l.transaction_type = 'PERSONAL_COMMISSION' OR l.transaction_type = 'TEAM_COMMISSION' OR l.transaction_type = 'OVERRIDE_COMMISSION') 
         AND l.created_at <= NOW() - (COALESCE((to_jsonb(p)->>'commission_release_days')::int, 7) || ' days')::interval
+        AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.id = l.application_id AND ${employeeApplicationSql('a')}) -- employees earn an incentive instead
     `);
     if (rows.length > 0) {
       logger.info(`Releasing ${rows.length} matured commission transaction(s)...`);
@@ -1568,6 +1570,11 @@ const manualReleaseCommission = async (transactionId, processedBy, remarks = nul
     if (ledgerTxn.status === 'Rejected') {
       await client.query('COMMIT');
       return { alreadyProcessed: true, status: ledgerTxn.status, message: 'Commission already rejected' };
+    }
+
+    if (ledgerTxn.application_id) {
+      const { rows: [app] } = await client.query(`SELECT employee_id, submitted_by FROM applications WHERE id = $1`, [ledgerTxn.application_id]);
+      if (await isEmployeeApplication(app, (q, p) => client.query(q, p))) throw Object.assign(new Error(NO_COMMISSION_MESSAGE), { statusCode: 400 });
     }
 
     amount = ledgerTxn.credit || 0;

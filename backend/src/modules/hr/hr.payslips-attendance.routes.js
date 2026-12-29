@@ -536,14 +536,15 @@ router.post(
         if (req.file) {
           storedFile = await storeOfficialPayslipPdf(req.file);
         } else {
-          // Auto-generate payroll record & approve it so employee can download the 2-part PDF
+          // Calculate & approve the payroll if that was not done yet, so employee can download the 2-part PDF
           const payrollService = require('../payroll/payroll.service');
           const monthText = existing.salary_month || `${existing.year}-${String(existing.month).padStart(2, '0')}`;
           const [yStr, mStr] = monthText.split('-');
           const pYear = existing.year || parseInt(yStr, 10);
           const pMonth = existing.month || parseInt(mStr, 10);
           const companyOverride = String(req.body?.company_name || '').trim();
-          const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth, { companyName: companyOverride || undefined });
+          const payroll = await payrollService.ensureApprovedPayroll(existing.employee_id, pYear, pMonth, req.user.id, { companyName: companyOverride || undefined });
+          resolvedPayrollRecordId = payroll.id;
           // Persist the explicitly selected company on the employee profile so
           // future payslip generations default to the same company.
           if (companyOverride) {
@@ -553,27 +554,11 @@ router.post(
               [existing.employee_id, companyOverride]
             ).catch((e) => logger.warn('[HR PAYSLIP] company_name sync warning:', e.message));
           }
-          const savedPr = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'APPROVED', client);
-          resolvedPayrollRecordId = savedPr?.id || resolvedPayrollRecordId;
-          if (resolvedPayrollRecordId) {
-            try {
-              await client.query('SAVEPOINT appr_pr_sp');
-              await client.query(
-                `UPDATE payroll_records SET status = 'APPROVED', approved_by = $2, approved_at = NOW(), updated_at = NOW()
-                 WHERE id = $1 AND status IN ('DRAFT','PENDING_APPROVAL','REJECTED')`,
-                [resolvedPayrollRecordId, req.user.id]
-              );
-              await client.query('RELEASE SAVEPOINT appr_pr_sp');
-            } catch (apprErr) {
-              await client.query('ROLLBACK TO SAVEPOINT appr_pr_sp').catch(() => {});
-              logger.warn('[HR PAYSLIP] Approve payroll_records update warning:', apprErr.message);
-            }
-            storedFile = {
-              key: null,
-              url: `/api/v1/employee/payroll/payslips/${resolvedPayrollRecordId}/download`,
-              originalFilename: `payslip-${monthText}.pdf`
-            };
-          }
+          storedFile = {
+            key: null,
+            url: `/api/v1/employee/payroll/payslips/${resolvedPayrollRecordId}/download`,
+            originalFilename: `payslip-${monthText}.pdf`
+          };
         }
       }
 

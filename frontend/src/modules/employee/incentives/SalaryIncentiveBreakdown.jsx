@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { getImageUrl } from '../../../config/api';
 import api from '../../../services/api';
-import { formatINR, plural, isSupervisor, ROLE_NAMES } from './salaryIncentive';
+import { formatINR, plural, isSupervisor, monthLabel, ROLE_NAMES } from './salaryIncentive';
 
 const GREEN = '#059669';
 const AMBER = '#D97706';
@@ -36,6 +36,13 @@ function BreakdownTable({ headers, rows, C }) {
   );
 }
 
+/** "₹25,500 monthly salary ÷ 1,000 = 25.5, so 25 cards" (a target is rounded down) */
+const targetMath = ({ monthly_gross: salary, divisor }, target) => {
+  const exact = Number(salary) / Number(divisor);
+  const working = `Target: ${formatINR(salary)} monthly salary ÷ ${Number(divisor).toLocaleString('en-IN')} = `;
+  return Number.isInteger(exact) ? `${working}${plural(target, 'card')}` : `${working}${exact.toLocaleString('en-IN', { maximumFractionDigits: 2 })}, so ${plural(target, 'card')}`;
+};
+
 function BankCard({ bank, C }) {
   const isDesignation = bank.mode === 'DESIGNATION';
   const isCrossSale = bank.mode === 'CROSS_SALE';
@@ -47,6 +54,11 @@ function BankCard({ bank, C }) {
   const assumed = categories.reduce((total, c) => total + c.assumed_cards, 0);
   const hasTarget = !isCrossSale && hasRule && !bank.incentive_ineligible && target > 0;
   const salary = bank.salary_working;
+  let payoutStart = null;
+  if (hasRule && !isCrossSale && !bank.incentive_ineligible) {
+    if (slabs.length) payoutStart = target > 0 ? `Pays from card 1 per slab, once the target of ${plural(target, 'card')} is reached.` : 'Pays from card 1 per slab.';
+    else payoutStart = target > 0 ? `Incentive starts after target (from card ${target + 1}).` : 'Incentive starts from card 1.';
+  }
 
   const fact = (label, value) => (
     <div style={{ minWidth: 0 }}>
@@ -91,10 +103,10 @@ function BankCard({ bank, C }) {
         {fact('Gross incentive', <span style={{ color: GREEN }}>{formatINR(bank.earned_incentive)}</span>)}
       </div>
 
-      {salary && note(`Target: ${formatINR(salary.monthly_gross)} monthly salary ÷ ${Number(salary.divisor).toLocaleString('en-IN')} = ${plural(target, 'card')}`)}
+      {salary && note(targetMath(salary, target))}
+      {payoutStart && <p style={{ margin: '8px 0 0', fontSize: '12px', lineHeight: 1.5, fontWeight: 700, color: C.text }}>{payoutStart}</p>}
       {bank.incentive_ineligible && note(`${bank.ineligible_reason || 'Not eligible'}. Please contact HR.`)}
       {!hasRule && note(bank.in_plan ? 'This bank is not in your incentive plan, so its cards pay ₹0.' : 'No designation rule is set for this bank this month, so its cards pay ₹0.')}
-      {!isDesignation && !isCrossSale && hasRule && target > 0 && note('Every card above the target pays this rate.')}
 
       {slabs.length > 0 && (
         <section style={{ marginTop: '14px' }}>
@@ -102,7 +114,6 @@ function BankCard({ bank, C }) {
           <BreakdownTable C={C} headers={['Cards', 'Rate', 'Your cards', 'Amount']} rows={slabs.map((s) => ({
             key: s.from, cells: [s.to === null ? `${s.from} and above` : `${s.from} to ${s.to}`, formatINR(s.rate), s.cards, formatINR(s.amount)]
           }))} />
-          {!bank.target_achieved && !bank.incentive_ineligible && note('Slab rates pay from card 1 once the target is reached.')}
         </section>
       )}
 
@@ -119,7 +130,7 @@ function BankCard({ bank, C }) {
           />
           {isCrossSale ? note('Every card earns its category rate, from the first card.') : slabs.length > 0
             ? note('This bank pays by slab. Category rates are not added.')
-            : note(categories.length > 1 ? 'Priority cards fill the target first. Cards above the target pay their category rate.' : 'Cards above the target pay this rate.')}
+            : (categories.length > 1 && note('Priority cards fill the target first. Cards above the target pay their category rate.'))}
           {assumed > 0 && (
             <p style={{ margin: '8px 0 0', fontSize: '11.5px', color: C.textMid, lineHeight: 1.5 }}>
               <Pill color={AMBER}>Category assumed</Pill> {plural(assumed, 'card')} had no known category and {assumed === 1 ? 'counts' : 'count'} as {bank.priority_category || categories[0].category}.
@@ -159,7 +170,7 @@ function RecoveryRows({ items, C }) {
 /** Incentives of a month paid through salary (December 2026 onward). `report` = the monthly incentive report. */
 export default function SalaryIncentiveBreakdown({ report, ownReport = true }) {
   const { C } = useTheme();
-  const { summary = {}, period = {}, bank_breakdown: banks = [], recoveries = [], role, month_status: monthStatus, payroll_status: payrollStatus, plan_dates: planDates, plan_description: planDescription } = report;
+  const { salary_month: salaryMonth, carried_out: carriedOut = [], carried_in: carriedIn = [], summary = {}, period = {}, bank_breakdown: banks = [], recoveries = [], role, month_status: monthStatus, payroll_status: payrollStatus, plan_dates: planDates, plan_description: planDescription } = report;
   const supervisor = isSupervisor(role);
   const wantsEstimate = ownReport && supervisor && monthStatus !== 'FINAL';
 
@@ -177,6 +188,8 @@ export default function SalaryIncentiveBreakdown({ report, ownReport = true }) {
   const estimate = loaded.key === periodKey ? loaded : null;
 
   const paid = String(payrollStatus || '').toUpperCase() === 'PAID';
+  const monthKey = `${period.year}-${String(period.month).padStart(2, '0')}`;
+  const paidLater = salaryMonth && salaryMonth > monthKey;
   const box = { background: C.card, border: `1px solid ${C.border}`, borderRadius: '16px', padding: '18px' };
   const amount = (label, value, color) => (
     <div style={{ minWidth: 0 }}>
@@ -202,11 +215,18 @@ export default function SalaryIncentiveBreakdown({ report, ownReport = true }) {
           {amount(paid ? 'Paid in salary' : 'Released for salary', formatINR(summary.total_incentive_released), GREEN)}
           {amount('Waiting for release', formatINR(summary.total_incentive_held), Number(summary.total_incentive_held) > 0 ? AMBER : C.text)}
         </div>
+        {(paidLater || carriedOut.length > 0 || carriedIn.length > 0) && (
+          <div style={{ marginTop: '12px', padding: '10px 12px', borderRadius: '10px', background: C.bgSecondary, fontSize: '12.5px', lineHeight: 1.6, color: C.text }}>
+            {paidLater && Number(summary.total_incentive_held) > 0 && <div>The {monthLabel(monthKey)} salary is already approved. The amount waiting for release will be paid with the {monthLabel(salaryMonth)} salary.</div>}
+            {carriedOut.map((c) => <div key={`out-${c.salary_month}`}>{formatINR(c.amount)} of this month is paid with the {monthLabel(c.salary_month)} salary.</div>)}
+            {carriedIn.map((c) => <div key={`in-${c.incentive_month}`}>This salary also pays {formatINR(c.amount)} from {monthLabel(c.incentive_month)}.</div>)}
+          </div>
+        )}
         <p style={{ ...text, marginTop: '12px' }}>
           {ROLE_NAMES[role] ? `${ROLE_NAMES[role]} · ` : ''}
           {monthStatus === 'RUNNING' ? 'The month is still running, so these amounts can change. ' : ''}
           {monthStatus === 'CALCULATING' ? 'The month-end calculation is not complete yet. ' : ''}
-          Only released incentives are added to your salary. A card counts when it is Approved with App File Generated = Yes.
+          Only released incentives are added to your salary. A card counts in the month it is approved, with App File Generated = Yes.
           {planDates ? ` Your incentive plan counts only cards dated ${planDates.from.split('-').reverse().join('/')} to ${planDates.to.split('-').reverse().join('/')}.` : ''}
         </p>
       </section>

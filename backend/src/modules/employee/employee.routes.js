@@ -3391,6 +3391,7 @@ router.get('/incentives', resolveEmployee, async (req, res, next) => {
       SELECT 
         it.*,
         TO_CHAR((to_jsonb(it)->>'incentive_month')::date, 'YYYY-MM') as incentive_month_key,
+        LEFT(to_jsonb(it)->>'payout_month', 7) as payout_month_key,
         p.name as product_name,
         b.name as bank_name,
         a.app_number

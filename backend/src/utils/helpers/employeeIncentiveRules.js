@@ -18,7 +18,7 @@
  *  - Assigned bank with an active rule: cards 1..target earn ₹0, every card above the target
  *    earns the rule's per-card rate, i.e. max(0, eligible - target) × rate.
  *    Rule = active shared bank rule (bank_incentive_rules; SALARY_BASED target =
- *    floor(monthly gross / divisor); with no active salary structure the employee is not
+ *    floor(monthly gross / divisor); with no salary (offered salary or salary structure) the employee is not
  *    eligible and earns ₹0 for that bank), else the employee's own legacy rule (employee_bonus_rules).
  *  - Assigned bank without any rule: each eligible card earns the product incentive
  *    (employee product link amount, else the product commission).
@@ -178,15 +178,20 @@ async function loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr, 
   const departmentBankIds = new Set(await matchBankIdsByDepartment(deptRow?.department, db));
   departmentBankIds.forEach((id) => assignedBankIds.add(id));
 
-  // Active salary structure: same gross components as payroll (read only).
-  // The employee's own row first, else a linked row's.
-  const salaryRes = !tables?.has_salary ? await empty() : await db(`
-    SELECT
-      COALESCE(basic, 0) + COALESCE(da, 0) + COALESCE(hra, 0) + COALESCE(conveyance, 0) +
-      COALESCE(medical_allowance, 0) + COALESCE(special_allowance, 0) + COALESCE(other_fixed_allowance, 0) AS monthly_gross
-    FROM employee_salary_structures
-    WHERE employee_id = ANY($2::uuid[]) AND is_active = true
-    ORDER BY (employee_id = $1) DESC, effective_from DESC
+  // Monthly salary, same source as payroll (resolveSalaryStructure): the offered salary, else the active salary structure.
+  // The employee's own row first, else a linked row's. Read only.
+  const structureGross = !tables?.has_salary ? '0' : `COALESCE((
+      SELECT COALESCE(s.basic, 0) + COALESCE(s.da, 0) + COALESCE(s.hra, 0) + COALESCE(s.conveyance, 0) +
+        COALESCE(s.medical_allowance, 0) + COALESCE(s.special_allowance, 0) + COALESCE(s.other_fixed_allowance, 0)
+      FROM employee_salary_structures s WHERE s.employee_id = e.id AND s.is_active = true
+      ORDER BY s.effective_from DESC LIMIT 1), 0)`;
+  const salaryRes = await db(`
+    SELECT monthly_gross FROM (
+      SELECT e.id, CASE WHEN COALESCE(e.offered_salary, 0) > 0 THEN e.offered_salary ELSE ${structureGross} END AS monthly_gross
+      FROM employees e WHERE e.id = ANY($2::uuid[])
+    ) x
+    WHERE monthly_gross > 0
+    ORDER BY (id = $1) DESC, id
     LIMIT 1
   `, [employeeId, linkedEmployeeIds]);
   const monthlyGross = Number(salaryRes.rows[0]?.monthly_gross || 0);
@@ -205,11 +210,11 @@ async function loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr, 
     const bankId = String(rule.bank_id).toLowerCase();
     if (!assignedBankIds.has(bankId) || ruleByBank[bankId]) return;
     const isSalaryBased = String(rule.target_type || '').toUpperCase() === 'SALARY_BASED';
-    // Salary-based rule without an active salary structure: not eligible (₹0), never target 0.
+    // Salary-based rule without a salary: not eligible (₹0), never target 0.
     const salaryMissing = isSalaryBased && !(monthlyGross > 0);
     ruleByBank[bankId] = {
       ineligible: salaryMissing,
-      ineligible_reason: salaryMissing ? 'No active salary structure' : null,
+      ineligible_reason: salaryMissing ? 'No salary set' : null,
       source: 'BANK_RULE',
       rule_id: rule.id,
       target_type: isSalaryBased ? 'SALARY_BASED' : 'FIXED',

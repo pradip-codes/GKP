@@ -81,6 +81,8 @@ const releaseCommission = async (applicationId, adminUserId) => {
     `, [applicationId]);
     
     if (!app) throw new Error('Application not found');
+    const { isEmployeeApplication, NO_COMMISSION_MESSAGE } = require('../../utils/helpers/employeeApplication');
+    if (await isEmployeeApplication(app, (q, p) => client.query(q, p))) throw Object.assign(new Error(NO_COMMISSION_MESSAGE), { statusCode: 400 });
     if (app.commission_status === 'processed') throw new Error('Commission already processed');
     if (!app.commission_amount || app.commission_amount <= 0) throw new Error('No commission to release');
     
