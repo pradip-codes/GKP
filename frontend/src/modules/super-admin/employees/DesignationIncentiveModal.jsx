@@ -138,13 +138,13 @@ function Slabs({ id, slabs, onChange, styles }) {
   return (
     <div style={{ marginTop: '14px' }}>
       {slabs.map((slab, index) => (
-        <div key={index} style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', alignItems: 'end', marginBottom: '10px' }}>
+        <div key={index} style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', alignItems: 'end', marginBottom: '10px' }}>
           <div>
-            <span style={styles.label}>From card</span>
+            <span style={styles.label}>From card (above target)</span>
             <div style={{ ...styles.field, border: '1px solid transparent', paddingLeft: 0 }}>{slabStart(slabs, index) + 1}</div>
           </div>
           <div>
-            <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card</label>
+            <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card (above target)</label>
             <input id={`${id}-to-${index}`} style={styles.field} type="number" step="1" min={slabStart(slabs, index) + 1} placeholder="No limit" required={index < slabs.length - 1} value={slab.max_target} onChange={(e) => change(index, { max_target: e.target.value })} />
           </div>
           <div>
@@ -339,7 +339,7 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                       </span>
                     </div>
                     <BankRates id={id} item={item} banks={banks} used={used} withPriority C={C} styles={{ ...styles, extra: target }} onChange={(patch) => changeItem('products', item.key, patch)}
-                      hint={item.target_slabs.length ? 'Slabs pay from card 1 once the target is met. The rates above are not added.' : 'Each card above the target earns its rate.'} />
+                      hint={item.target_slabs.length ? 'Slabs apply only to cards above the target: slab card 1 is the first card after it. Cards up to the target pay ₹0. The rates above are not added.' : 'Each card above the target earns its rate.'} />
                     {item.bank_id && <Slabs id={id} slabs={item.target_slabs} onChange={(target_slabs) => changeItem('products', item.key, { target_slabs })} styles={styles} />}
                   </section>
                 );

@@ -56,8 +56,8 @@ function BankCard({ bank, C }) {
   const salary = bank.salary_working;
   let payoutStart = null;
   if (hasRule && !isCrossSale && !bank.incentive_ineligible) {
-    if (slabs.length) payoutStart = target > 0 ? `Pays from card 1 per slab, once the target of ${plural(target, 'card')} is reached.` : 'Pays from card 1 per slab.';
-    else payoutStart = target > 0 ? `Incentive starts after target (from card ${target + 1}).` : 'Incentive starts from card 1.';
+    const perSlab = slabs.length ? ' per slab' : '';
+    payoutStart = target > 0 ? `Incentive starts after target (from card ${target + 1})${perSlab}.` : `Incentive starts from card 1${perSlab}.`;
   }
 
   const fact = (label, value) => (
@@ -110,8 +110,11 @@ function BankCard({ bank, C }) {
 
       {slabs.length > 0 && (
         <section style={{ marginTop: '14px' }}>
-          <h5 style={{ margin: '0 0 4px', fontSize: '12.5px', fontWeight: 800, color: C.text }}>Slab-wise</h5>
-          <BreakdownTable C={C} headers={['Cards', 'Rate', 'Your cards', 'Amount']} rows={slabs.map((s) => ({
+          <h5 style={{ margin: '0 0 4px', fontSize: '12.5px', fontWeight: 800, color: C.text }}>{target > 0 ? 'Slab-wise (cards above target)' : 'Slab-wise'}</h5>
+          <p style={{ margin: '0 0 6px', fontSize: '12px', lineHeight: 1.5, color: C.text }}>
+            Eligible cards: <strong>{count}</strong> · Target: <strong>{target}</strong> · Slab cards: <strong>{bank.incentive_ineligible ? 0 : Math.max(0, count - target)}</strong>
+          </p>
+          <BreakdownTable C={C} headers={[target > 0 ? 'Cards above target' : 'Cards', 'Rate', 'Your cards', 'Amount']} rows={slabs.map((s) => ({
             key: s.from, cells: [s.to === null ? `${s.from} and above` : `${s.from} to ${s.to}`, formatINR(s.rate), s.cards, formatINR(s.amount)]
           }))} />
         </section>
@@ -129,7 +132,7 @@ function BankCard({ bank, C }) {
             })}
           />
           {isCrossSale ? note('Every card earns its category rate, from the first card.') : slabs.length > 0
-            ? note('This bank pays by slab. Category rates are not added.')
+            ? note(`${categories.length > 1 && target > 0 ? 'Priority cards fill the target first. ' : ''}This bank pays by slab. Category rates are not added.`)
             : (categories.length > 1 && note('Priority cards fill the target first. Cards above the target pay their category rate.'))}
           {assumed > 0 && (
             <p style={{ margin: '8px 0 0', fontSize: '11.5px', color: C.textMid, lineHeight: 1.5 }}>

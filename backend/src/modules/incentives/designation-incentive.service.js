@@ -630,7 +630,7 @@ const getSalaryIncentive = async (employeeId, year, month) => {
   return { ...r, settled: r.settled === true };
 };
 
-/** Cards and amount per slab and per card category of one bank. `amountOf` = what a card really pays. */
+/** Cards and amount per slab (its card numbers start above the target) and per card category of one bank. `amountOf` = what a card really pays. */
 const describeRates = (bank, amountOf) => {
   const { rule, mode, lines } = bank;
   if (mode === 'NO_RULE' || !rule) return { slab_breakdown: [], category_breakdown: [] };
@@ -640,7 +640,7 @@ const describeRates = (bank, amountOf) => {
     slab_breakdown: calc.slabsOf(rule).map((slab) => {
       const from = Number(slab.min_target || 0) + 1;
       const to = slab.max_target === null || slab.max_target === undefined ? null : Number(slab.max_target);
-      return { from, to, rate: Number(slab.incentive || 0), ...total(lines.filter((l) => l.sequence >= from && (to === null || l.sequence <= to))) };
+      return { from, to, rate: Number(slab.incentive || 0), ...total(lines.filter((l) => l.sequence - bank.target >= from && (to === null || l.sequence - bank.target <= to))) };
     }),
     category_breakdown: (rule.card_categories || []).map(({ category }) => {
       const own = lines.filter((l) => l.category === category);
@@ -789,7 +789,7 @@ const getMonthlyReport = async (employeeId, year, month) => {
     }
     const perCard = mode === 'CROSS_SALE' ? (rule ? Math.max(...ratesOf(rule).map((r) => r.rate)) : bank.rate)
       : mode === 'NO_RULE' ? 0
-        : calc.slabsOf(rule).length ? calc.slabRate(rule, Math.max(1, bank.count)) : calc.categoryRate(rule, calc.priorityCategory(rule));
+        : calc.slabsOf(rule).length ? calc.slabRate(rule, Math.max(1, bank.count - bank.target)) : calc.categoryRate(rule, calc.priorityCategory(rule));
     const amountOf = (line) => paidByApp.get(String(line.card.id)) ?? line.amount;
     const salaryBased = rule?.target_type === 'SALARY_BASED';
     return {
@@ -857,7 +857,7 @@ const lineReason = (result, bank, line, applicationId) => {
   if (result.absconded) return 'Not eligible';
   if (bank.ineligible) return 'No salary set';
   if (!bank.achieved) return bank.mode === 'CROSS_SALE' ? 'Cross-sale locked' : `Target not reached: ${bank.count} of ${bank.target}`;
-  return line && bank.mode === 'DESIGNATION' && !calc.slabsOf(bank.rule).length && line.sequence <= bank.target ? 'Counts towards target' : 'No rate for this card';
+  return line && bank.mode === 'DESIGNATION' && line.sequence <= bank.target ? 'Counts towards target' : 'No rate for this card';
 };
 const payState = (tx) => {
   const status = String(tx?.status || '').toUpperCase();

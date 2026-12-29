@@ -344,6 +344,37 @@ const one = async (sql, params) => (await run(sql, params)).rows[0];
     assert.strictEqual(incentiveLine(await payroll.computePayroll(TC, 2026, 9)).amount, 70, 'an older one still is');
   });
 
+  await test('plan with slabs: only cards above the target are paid, in the report, the transactions and the salary', async () => {
+    const [user, person, plan] = [id(50), id(51), id(52)];
+    await run(`INSERT INTO users (id, full_name, role) VALUES ($1, 'Slab TC', 'EMPLOYEE')`, [user]);
+    await run(`INSERT INTO employees (id, user_id, employee_id, full_name, designation, offered_salary, joining_date) VALUES ($1, $2, 'E3', 'Slab TC', 'Telecaller', 20000, '2025-01-01')`, [person, user]);
+    await run(`INSERT INTO incentive_plans (id, designation, effective_from, effective_to) VALUES ($1, 'TC', '2026-10-01', '2026-10-31')`, [plan]);
+    await run(`INSERT INTO incentive_plan_employees VALUES ($1, $2)`, [plan, person]);
+    await run(`INSERT INTO incentive_plan_products (plan_id, bank_id, priority_order, target_type, salary_divisor, card_categories, priority_category, target_slabs)
+      VALUES ($1, $2, 1, 'SALARY_BASED', 10000, $3, 'All Cards', $4)`,
+    [plan, BANK, JSON.stringify([{ category: 'All Cards', incentive_rate: 999 }]), JSON.stringify([{ min_target: 0, max_target: 1, incentive: 100 }, { min_target: 1, max_target: null, incentive: 150 }])]);
+    const mine = [];
+    const add = async (day) => mine.push(await approveCard(`2026-10-${day}T06:00:00Z`, { employee_id: person, submitted_by: user }));
+    const reportBank = async () => (await incentives.getMonthlyReport(person, 2026, 10)).bank_breakdown[0];
+    await add('11');
+    await add('12');
+    assert.deepStrictEqual([(await reportBank()).target_count, (await reportBank()).target_achieved, (await reportBank()).earned_incentive], [2, true, 0]);
+    assert.strictEqual(await tx(mine[1]), undefined, 'a target card has no transaction');
+    await add('13');
+    await add('14');
+    const bank = await reportBank();
+    assert.deepStrictEqual(bank.slab_breakdown.map((s) => [s.from, s.to, s.cards, s.amount]), [[1, 1, 1, 100], [2, null, 1, 150]]);
+    assert.strictEqual(bank.earned_incentive, 250);
+    const info = await incentives.getApplicationIncentives(mine);
+    // Cards are numbered by creation date, not by approval date
+    assert.deepStrictEqual(mine.map((a) => [info.get(a).employee_incentive, info.get(a).employee_incentive_reason]).sort((a, b) => a[0] - b[0]),
+      [[0, 'Counts towards target'], [0, 'Counts towards target'], [100, null], [150, null]]);
+    const stored = (await run(`SELECT id, amount::float AS amount FROM employee_incentive_transactions WHERE employee_id = $1 ORDER BY amount`, [person])).rows;
+    assert.deepStrictEqual(stored.map((r) => r.amount), [100, 150]);
+    await release(...stored.map((r) => r.id));
+    assert.strictEqual(incentiveLine(await generate(person, 10)).amount, 250);
+  });
+
   await test('an employee application never gets a commission, by employee_id or by who submitted it', async () => {
     const before = JSON.stringify((await run(`SELECT id, status, commission_status, commission_amount FROM applications ORDER BY id`)).rows);
     for (const appId of [cards[0], late]) {

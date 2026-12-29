@@ -4,9 +4,10 @@
  * Applies to incentive months from go-live; earlier months keep the rules of employeeIncentiveRules.js.
  *  - A card counts only with status APPROVED and App File Generated = Yes.
  *  - Target missed: that bank pays ₹0. Other banks are not affected.
- *  - With slabs: every card earns the rate of the slab its number falls in, from card 1.
- *    8 cards with 1-5 at ₹100 and 6+ at ₹150 = (5 × 100) + (3 × 150) = ₹950. Category rates are not added.
- *  - Without slabs: priority category cards fill the target first, every card above it earns its category rate.
+ *  - Priority category cards fill the target first. Cards up to the target pay ₹0, only the cards above it earn.
+ *  - With slabs: the slabs count the cards above the target. Target 25 with 1-5 at ₹100 and 6+ at ₹150:
+ *    25 cards = ₹0, 28 cards = 3 × 100 = ₹300, 33 cards = (5 × 100) + (3 × 150) = ₹950. Category rates are not added.
+ *  - Without slabs: every card above the target earns its category rate.
  */
 const DEFAULT_GO_LIVE_MONTH = '2026-12';
 const DESIGNATIONS = ['TC', 'TL', 'MANAGER', 'SENIOR_MANAGER'];
@@ -80,7 +81,7 @@ const classifyCard = (rule, sources = []) => {
   return { category: priorityCategory(rule), matched: false };
 };
 
-/** Rate of the n-th card (1-based). A slab covers the cards after min_target up to and including max_target. */
+/** Slab rate of the n-th card above the target (1-based). A slab covers the cards after min_target up to and including max_target. */
 const slabRate = (rule, sequence) => {
   const slab = slabsOf(rule).find((s) => sequence > Number(s.min_target || 0)
     && (s.max_target === null || s.max_target === undefined || s.max_target === '' || sequence <= Number(s.max_target)));
@@ -112,7 +113,7 @@ const calculateBank = (rule, cards, monthlyGross) => {
   const lines = ranked.map((line, index) => {
     const sequence = index + 1;
     let amount = 0;
-    if (achieved) amount = hasSlabs ? slabRate(rule, sequence) : (sequence > target ? categoryRate(rule, line.category) : 0);
+    if (achieved && sequence > target) amount = hasSlabs ? slabRate(rule, sequence - target) : categoryRate(rule, line.category);
     return { ...line, sequence, amount: money(amount) };
   });
   return {
