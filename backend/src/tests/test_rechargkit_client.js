@@ -46,6 +46,14 @@ server.listen(0, '127.0.0.1', async () => {
     reply = { status: 200, body: { error: 0, planData: { plan: [{ Cricket: [{ amount: 699, validity: '56 Days', description: 'x', is_valid: 1 }, { amount: 1, is_valid: 0 }] }] } } };
     assert.deepEqual(await client.fetchPrepaidPlans(4, 1), [{ category: 'Cricket', plans: [{ amount: 699, validity: '56 Days', description: 'x' }] }]);
     assert.equal(received.at(-1).url, '/recharge/prepaidPlanFetch?operator_code=4&circle=1');
+    // Live replies come with HTTP 202 and "order success"
+    const plan = { planData: { plan: [{ Data: [{ amount: 19, validity: '1 Day', description: 'y', is_valid: 1 }] }] } };
+    for (const error of [0, 1]) {
+      reply = { status: 202, body: { error, msg: 'order success', ...plan } };
+      assert.equal((await client.fetchPrepaidPlans(1, 13))[0].plans[0].amount, 19);
+    }
+    reply = { status: 202, body: { error: 1, msg: 'Invalid circle' } };
+    await assert.rejects(client.fetchPrepaidPlans(1, 13), { statusCode: 502 });
     reply = { status: 200, body: { error: 0, recharge_plan: [{ amount: '999', duration: 365, description: 'year', plan_id: '999' }] } };
     assert.deepEqual(await client.fetchOttPlans(17), [{ plan_id: '999', amount: 999, validity: '365 days', description: 'year' }]);
     reply = { status: 403, body: {} };
@@ -71,6 +79,9 @@ server.listen(0, '127.0.0.1', async () => {
     assert.equal(await status({ body: { error: 0, status: 1 } }), 'SUCCESS');
     assert.equal(received.at(-1).url, '/recharge/statusCheck?partner_request_id=GKP1');
     assert.equal(await status({ body: { error: 0, status: 3 } }), 'FAILED');
+    assert.equal(await status({ status: 202, body: { error: 0, status: 1 } }), 'SUCCESS');
+    assert.equal(await status({ status: 202, body: { error: 0, status: 2 } }), 'PENDING');
+    assert.equal(await status({ status: 202, body: {} }), 'PENDING');
     // "Not found", hold and rejected calls say nothing about the order: no refund
     assert.equal(await status({ body: { error: 1, msg: 'Order not found' } }), 'PENDING');
     assert.equal(await status({ body: { error: 0, status: 7 } }), 'PENDING');

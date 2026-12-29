@@ -129,6 +129,7 @@
   "moneyTransfer": {
     "tomobile": "To Mobile",
     "recharge": "Recharge",
+    "bill": "Bill",
     "electricity": "Electricity",
     "fastag": "FASTag",
     "loanrepay": "Loan Repay"

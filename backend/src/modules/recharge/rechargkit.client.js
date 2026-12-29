@@ -15,6 +15,9 @@ const baseUrl = () => (process.env.RECHARGKIT_BASE_URL || 'https://v2a.rechargki
 const billBaseUrl = () => (process.env.RECHARGKIT_BILL_BASE_URL || 'https://verify.rechargkit.biz').replace(/\/+$/, '');
 const isConfigured = () => Boolean(process.env.RECHARGKIT_API_TOKEN);
 
+// RechargKit also answers successful requests with HTTP 202
+const isOk = (httpStatus) => httpStatus >= 200 && httpStatus < 300;
+
 const send = async (method, path, { params, body, timeout, base = baseUrl() }) => {
   const url = new URL(`${base}${path}`);
   Object.entries(params || {}).forEach(([key, value]) => url.searchParams.set(key, String(value)));
@@ -35,7 +38,8 @@ const send = async (method, path, { params, body, timeout, base = baseUrl() }) =
   return { httpStatus: res.status, data };
 };
 
-const read = async (path, params, failure = 'Plans are unavailable right now. Please try again.') => {
+/** `field` holds the answer. A reply that has it is usable, whatever its error code says. */
+const read = async (path, params, field, failure = 'Plans are unavailable right now. Please try again.') => {
   let reply;
   try {
     reply = await send('GET', path, { params, timeout: READ_TIMEOUT_MS });
@@ -43,11 +47,12 @@ const read = async (path, params, failure = 'Plans are unavailable right now. Pl
     logger.error(`RechargKit GET ${path} failed: ${err.cause?.code || err.name}`);
     throw Object.assign(new Error(failure), { statusCode: 502 });
   }
-  if (reply.httpStatus !== 200 || !reply.data || Number(reply.data.error) !== 0) {
-    logger.error(`RechargKit GET ${path}: HTTP ${reply.httpStatus}, ${reply.data?.msg || 'no message'}`);
+  const { httpStatus, data } = reply;
+  if (!isOk(httpStatus) || !data || (Number(data.error) !== 0 && !data[field])) {
+    logger.error(`RechargKit GET ${path}: HTTP ${httpStatus}, error ${data?.error}, ${data?.msg || 'no message'}, fields: ${Object.keys(data || {}).join(' ')}`);
     throw Object.assign(new Error(failure), { statusCode: 502 });
   }
-  return reply.data;
+  return data;
 };
 
 /**
@@ -94,7 +99,7 @@ const checkStatus = async (requestId) => {
   const pending = { outcome: OUTCOME.PENDING };
   try {
     const { httpStatus, data } = await send('GET', '/recharge/statusCheck', { params: { partner_request_id: requestId }, timeout: READ_TIMEOUT_MS });
-    if (httpStatus !== 200 || !data || String(data.error) !== '0') {
+    if (!isOk(httpStatus) || !data || String(data.error) !== '0') {
       logger.warn(`RechargKit status ${requestId}: HTTP ${httpStatus}, ${data?.msg || 'no message'}`);
       return pending;
     }
@@ -106,7 +111,7 @@ const checkStatus = async (requestId) => {
 };
 
 const fetchBalance = async () => {
-  const data = await read('/recharge/balanceCheck', {}, 'The RechargKit balance is unavailable right now');
+  const data = await read('/recharge/balanceCheck', {}, 'wallet_amount', 'The RechargKit balance is unavailable right now');
   return { wallet_amount: Number(data.wallet_amount), dmr_wallet_amount: Number(data.dmr_wallet_amount) || 0 };
 };
 
@@ -129,7 +134,7 @@ const fetchBill = async (service, operatorCode, customerNumber) => {
     throw unavailable();
   }
   const { httpStatus, data } = reply;
-  if (httpStatus !== 200 || !data || String(data.error) !== '0' || Number(data.status) !== 1) {
+  if (!isOk(httpStatus) || !data || String(data.error) !== '0' || Number(data.status) !== 1) {
     logger.error(`RechargKit GET ${path}: HTTP ${httpStatus}, ${data?.msg || 'no message'}`);
     throw unavailable();
   }
@@ -177,7 +182,7 @@ const subscribeOtt = ({ requestId, customerNumber, operatorCode, amount, custome
 
 /** [{ category, plans: [{ amount, validity, description }] }] */
 const fetchPrepaidPlans = async (operatorCode, circleCode) => {
-  const data = await read('/recharge/prepaidPlanFetch', { operator_code: operatorCode, circle: circleCode });
+  const data = await read('/recharge/prepaidPlanFetch', { operator_code: operatorCode, circle: circleCode }, 'planData');
   const groups = [].concat(data.planData?.plan || []);
   return groups.flatMap((group) => Object.entries(group || {})).filter(([, plans]) => Array.isArray(plans))
     .map(([category, plans]) => ({
@@ -189,7 +194,7 @@ const fetchPrepaidPlans = async (operatorCode, circleCode) => {
 };
 
 const fetchOttPlans = async (operatorCode) => {
-  const data = await read('/recharge/getottplan', { operator_code: operatorCode });
+  const data = await read('/recharge/getottplan', { operator_code: operatorCode }, 'recharge_plan');
   return [].concat(data.recharge_plan || []).filter((p) => Number(p?.amount) > 0).map((p) => ({
     plan_id: String(p.plan_id ?? ''), amount: Number(p.amount),
     validity: p.duration ? `${p.duration} days` : '', description: p.description || '',

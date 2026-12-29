@@ -1,5 +1,5 @@
 const MATCHES = {
-  recharge: [['electric', 'electricity'], ['loan', 'loan'], ['fastag', 'fastag'], ['dth', 'dth'], ['postpaid', 'postpaid'], ['ott', 'ott']],
+  recharge: [['electric', 'electricity'], ['loan', 'loan'], ['fastag', 'fastag'], ['dth', 'dth'], ['postpaid', 'postpaid'], ['ott', 'ott'], ['bill', 'dth']],
   travel: [['train', 'train'], ['bus', 'bus'], ['hotel', 'hotel']],
 };
 const FIRST = { recharge: 'prepaid', travel: 'flight' };

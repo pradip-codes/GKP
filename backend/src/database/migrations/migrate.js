@@ -1341,11 +1341,10 @@ const migrate = async () => {
         true,
         1,
         JSON.stringify([
-          { "id": "tomobile", "label": "To Mobile", "icon": "FaMobileAlt", "desc": "Send money instantly", "color": "#27ae60" },
-          { "id": "recharge", "label": "Recharge", "icon": "FaMobileAlt", "desc": "Mobile, DTH, FASTag", "color": "#2980b9" },
-          { "id": "electricity", "label": "Electricity", "icon": "FaBolt", "desc": "Pay electricity bills", "color": "#f39c12" },
-          { "id": "loanrepay", "label": "Loan Repay", "icon": "FaMoneyBillWave", "desc": "EMI & Loan Payments", "color": "#8e44ad" },
-          { "id": "fastag", "label": "FASTag", "icon": "FaTags", "desc": "Recharge FASTag tag", "color": "#3498db" }
+          { "id": "recharge", "label": "Recharge", "icon": "FaMobileAlt", "desc": "Prepaid & Postpaid", "color": "#2980b9" },
+          { "id": "bill", "label": "Bill", "icon": "FaFileInvoiceDollar", "desc": "DTH, OTT & Electricity", "color": "#f39c12" },
+          { "id": "fastag", "label": "FASTag", "icon": "FaTags", "desc": "Recharge FASTag tag", "color": "#3498db" },
+          { "id": "loanrepay", "label": "Loan Repay", "icon": "FaMoneyBillWave", "desc": "EMI & Loan Payments", "color": "#8e44ad" }
         ])
       ],
       [

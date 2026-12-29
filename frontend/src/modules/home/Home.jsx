@@ -37,7 +37,7 @@ import { resolveAndApply } from "../../services/applicationResolver";
 import { insuranceData } from "./components/Insurance/index";
 import { servicesData } from "./components/Services/index";
 import { banksList, trustBanks } from "./components/banks/banksData";
-import { moneyTransfer } from "./components/MoneyTransfer/index";
+import { moneyTransfer, isOldMoneyTransfer } from "./components/MoneyTransfer/index";
 import { attractiveCategories } from "./components/AttractiveSections/index";
 import { popularCards } from "./components/PopularCards/index";
 import { travelTransitData } from "./components/TravelTransit/index";
@@ -1738,7 +1738,8 @@ export default function Home({ onNavigate }) {
 
   const getSectionItems = (sectionKey, fallbackData) => {
     const cmsSection = cmsSections.find(s => s.key === sectionKey);
-    if (cmsSection && cmsSection.is_active && cmsSection.items?.length > 0) {
+    if (cmsSection && cmsSection.is_active && cmsSection.items?.length > 0
+      && !(sectionKey === "money_transfer" && isOldMoneyTransfer(cmsSection.items))) {
       return cmsSection.items.map(item => {
         if (typeof item.icon === 'string') {
           const IconComp = DYNAMIC_ICON_MAP[item.icon] || FaRegCreditCard;
@@ -2458,7 +2459,7 @@ export default function Home({ onNavigate }) {
         {/* ── SECTION 1: Money Transfer & Payments ── */}
         {settings.section_visibility_money_transfer !== "hide" && (
           <Section title={t('sections.moneyTransfer')} C={C}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: isMobile ? "6px" : "16px", marginTop: "12px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(getSectionItems("money_transfer", moneyTransfer).length, 5)}, minmax(0, 1fr))`, gap: isMobile ? "6px" : "16px", marginTop: "12px" }}>
               {getSectionItems("money_transfer", moneyTransfer).map((item, idx) => (
                 <div key={idx}
                   id={`money-transfer-card-${item.label.toLowerCase().replace(/[^a-z0-9]/g, '')}`}

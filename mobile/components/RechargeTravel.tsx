@@ -7,11 +7,10 @@ const SECTIONS = [
   {
     title: 'Recharge & Bills',
     items: [
-      { label: 'To Mobile', img: require('../assets/images/tomobile.webp') },
       { label: 'Recharge', img: require('../assets/images/recharge.webp') },
-      { label: 'Electricity', img: require('../assets/images/electricitybill.webp') },
-      { label: 'Loan Repay', img: require('../assets/images/loan.webp') },
+      { label: 'Bill', img: require('../assets/images/electricitybill.webp') },
       { label: 'FASTag', img: require('../assets/images/fastag.webp') },
+      { label: 'Loan Repay', img: require('../assets/images/loan.webp') },
     ],
   },
   {
@@ -26,7 +25,7 @@ const SECTIONS = [
 ];
 
 const TILES: Record<string, ['recharge' | 'travel', string]> = {
-  'To Mobile': ['recharge', 'prepaid'], Recharge: ['recharge', 'prepaid'], Electricity: ['recharge', 'electricity'], 'Loan Repay': ['recharge', 'loan'], FASTag: ['recharge', 'fastag'],
+  Recharge: ['recharge', 'prepaid'], Bill: ['recharge', 'dth'], 'Loan Repay': ['recharge', 'loan'], FASTag: ['recharge', 'fastag'],
   'Flight Booking': ['travel', 'flight'], 'Train Ticket': ['travel', 'train'], 'Bus Booking': ['travel', 'bus'], 'Hotel Stay': ['travel', 'hotel'],
 };
 

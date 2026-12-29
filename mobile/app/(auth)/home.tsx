@@ -73,7 +73,6 @@ const utilityImages: Record<string, any> = {
   electricity: require('../../assets/images/electricitybill.webp'),
   loanRepay: require('../../assets/images/loan.webp'),
   fastag: require('../../assets/images/fastag.webp'),
-  upiTransfer: require('../../assets/images/tomobile.webp'),
   flight: require('../../assets/images/flight.webp'),
   train: require('../../assets/images/train.webp'),
   bus: require('../../assets/images/bus.webp'),
@@ -277,8 +276,7 @@ export default function HomeScreen() {
 
   // Grid card widths matching the website's mobile columns
   const contentW = width - 32; // sectionContainer horizontal padding (16 * 2)
-  const cardW5 = (contentW - 4 * 6) / 5;        // Money Transfer: 5 cols, gap 6
-  const cardW4Gap6 = (contentW - 3 * 6) / 4;    // Travel: 4 cols, gap 6
+  const cardW4Gap6 = (contentW - 3 * 6) / 4;    // Recharge & Bills, Travel: 4 cols, gap 6
   const cardW4Gap10 = (contentW - 3 * 10) / 4;  // Loans & Business: 4 cols, gap 10
 
   useEffect(() => startMarquee(attractiveScrollX, attractiveCards.length * (160 + 12), 45, attractivePaused), []);
@@ -402,17 +400,16 @@ export default function HomeScreen() {
         {/* ── SECTION 1: Money Transfer & Payments ── */}
         <View style={styles.sectionContainer}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>{t('home.money_transfer_payments','Money Transfer & Payments')}</Text>
-          <View style={[styles.gridRow5, { gap: 6 }]}>
+          <View style={[styles.gridRow4, { gap: 6 }]}>
             {[
-              { id: 'tomobile', label: 'To Mobile', img: utilityImages.upiTransfer, page: 'recharge', service: 'prepaid' },
               { id: 'recharge', label: 'Recharge', img: utilityImages.recharge, page: 'recharge', service: 'prepaid' },
-              { id: 'electricity', label: 'Electricity', img: utilityImages.electricity, page: 'recharge', service: 'electricity' },
-              { id: 'loanRepay', label: 'Loan Repay', img: utilityImages.loanRepay, page: 'recharge', service: 'loan' },
+              { id: 'bill', label: 'Bill', img: utilityImages.electricity, page: 'recharge', service: 'dth' },
               { id: 'fastag', label: 'FASTag', img: utilityImages.fastag, page: 'recharge', service: 'fastag' },
+              { id: 'loanRepay', label: 'Loan Repay', img: utilityImages.loanRepay, page: 'recharge', service: 'loan' },
             ].map((item) => (
               <TouchableOpacity
                 key={item.id}
-                style={[styles.squareActionCard, { width: cardW5, backgroundColor: softBg, borderColor }]}
+                style={[styles.squareActionCard, { width: cardW4Gap6, backgroundColor: softBg, borderColor }]}
                 onPress={() => openService(item.page, item.service)}
                 activeOpacity={0.7}
               >
@@ -1119,11 +1116,6 @@ const styles = StyleSheet.create({
   viewAllText: {
     fontSize: 13,
     fontWeight: '800',
-  },
-  gridRow5: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
   },
   gridRow4: {
     flexDirection: 'row',

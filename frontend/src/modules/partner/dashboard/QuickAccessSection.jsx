@@ -8,7 +8,7 @@ import {
   FaWallet, FaUniversity, FaHandHoldingUsd, FaShieldAlt,
   FaChartPie, FaEllipsisH, FaPlane, FaBolt,
   FaMobileAlt, FaTint, FaFire, FaPhone, FaTag, FaTv,
-  FaQrcode, FaExchangeAlt, FaCreditCard, FaUser,
+  FaQrcode, FaCreditCard, FaUser,
   FaHome, FaBriefcase, FaBuilding, FaGraduationCap, FaCoins,
   FaCar, FaMotorcycle, FaHeartbeat, FaLifeRing, FaGlobe,
   FaExclamationTriangle, FaClock, FaPiggyBank, FaCalendarAlt,
@@ -32,7 +32,6 @@ const serviceCatalog = {
   services: [
     // Money Transfer & Payments
     { id: 'recharge', category: 'money', label: 'Recharge', icon: FaMobileAlt, color: '#7C3AED', route: '/open/recharge/prepaid' },
-    { id: 'money-transfer', category: 'money', label: 'To Mobile', icon: FaExchangeAlt, color: '#22C55E', route: '/open/recharge/prepaid' },
     { id: 'loan-repay', category: 'money', label: 'Loans Repay', icon: FaHandHoldingUsd, color: '#F97316', route: '/open/recharge/loan' },
     { id: 'electricity', category: 'money', label: 'Electricity Bills', icon: FaBolt, color: '#F59E0B', route: '/open/recharge/electricity' },
     { id: 'fastag', category: 'money', label: 'Fastag Recharge', icon: FaTag, color: '#16A34A', route: '/open/recharge/fastag' },

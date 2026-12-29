@@ -11,7 +11,7 @@ const SECTIONS = [
 ];
 
 const PAGES = {
-  'To Mobile': '/recharge?service=prepaid', Recharge: '/recharge', Electricity: '/recharge?service=electricity',
+  Recharge: '/recharge?service=prepaid', Bill: '/recharge?service=dth',
   'Loan Repay': '/recharge?service=loan', FASTag: '/recharge?service=fastag',
   'Flight Booking': '/travel?service=flight', 'Train Booking': '/travel?service=train',
   'Bus Booking': '/travel?service=bus', 'Hotel Booking': '/travel?service=hotel',
