@@ -116,6 +116,12 @@ export default function IncentivePlansTab({ canEdit }) {
                       {plan.cross_sales.map((c) => <div key={c.bank_id} style={small}><strong style={{ color: C.text }}>{c.bank_name}</strong>: {ratesText(c)}</div>)}
                     </div>
                   )}
+                  {plan.description && (
+                    <div style={{ borderTop: `1px dashed ${C.border}`, paddingTop: '10px' }}>
+                      <div style={{ fontSize: '11.5px', fontWeight: 800, color: C.textMid, marginBottom: '4px' }}>Description</div>
+                      <div style={{ ...small, color: C.text, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{plan.description}</div>
+                    </div>
+                  )}
                 </div>
                 {canEdit && (
                   <div style={{ padding: '12px 16px', borderTop: `1px solid ${C.border}`, display: 'flex', gap: '10px' }}>

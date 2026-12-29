@@ -123,8 +123,9 @@ const loadPlan = async (linkedIds, designation, start, end, db) => {
     plansReady = r?.ok === true;
     if (!plansReady) return null;
   }
+  // to_jsonb: works also while the description column has not been created yet
   const { rows: [plan] } = await db(`
-    SELECT p.id, p.applies_to, TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to, ${PLAN_ITEMS_SQL}
+    SELECT p.id, p.applies_to, to_jsonb(p)->>'description' AS description, TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to, ${PLAN_ITEMS_SQL}
     FROM incentive_plans p
     WHERE p.status = 'ACTIVE' AND p.designation = $2 AND p.effective_from <= $4::date AND p.effective_to >= $3::date
       AND (p.applies_to = 'ALL' OR EXISTS (SELECT 1 FROM incentive_plan_employees pe WHERE pe.plan_id = p.id AND pe.employee_id = ANY($1::uuid[])))
@@ -733,6 +734,7 @@ const getMonthlyReport = async (employeeId, year, month) => {
   return {
     role: result.role,
     plan_dates: planDates,
+    plan_description: result.plan?.description || null,
     payroll_status: payroll.status,
     // FINAL: recoveries are calculated. CALCULATING: the month is over, but not calculated yet.
     month_status: !ended ? 'RUNNING' : payroll.settled ? 'FINAL' : 'CALCULATING',

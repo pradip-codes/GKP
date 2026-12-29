@@ -4,6 +4,7 @@ export const OPTIONS_URL = '/employees/designation-incentive-rules/plan-options'
 export const OLDER_RULES_URL = '/employees/designation-incentive-rules';
 
 export const MAX_PRODUCTS = 3;
+export const MAX_DESCRIPTION = 1000;
 export const DESIGNATIONS = [['TC', 'TC'], ['TL', 'TL'], ['MANAGER', 'Manager'], ['SENIOR_MANAGER', 'Senior Manager']];
 export const designationLabel = (code) => DESIGNATIONS.find(([value]) => value === code)?.[1] || code;
 export const formatINR = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`;

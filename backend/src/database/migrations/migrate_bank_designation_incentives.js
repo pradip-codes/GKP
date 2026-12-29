@@ -105,6 +105,7 @@ async function migrateBankDesignationIncentives() {
     CREATE INDEX IF NOT EXISTS idx_incentive_plans_lookup
     ON incentive_plans (designation, status, effective_from, effective_to)
   `);
+  await query(`ALTER TABLE incentive_plans ADD COLUMN IF NOT EXISTS description TEXT`);
   await query(`
     CREATE TABLE IF NOT EXISTS incentive_plan_products (
       id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

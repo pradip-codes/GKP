@@ -232,6 +232,7 @@ const validateDesignationRule = (body = {}, { wholeMonths = true } = {}) => {
 
 const MAX_PLAN_PRODUCTS = 3;
 const MAX_CROSS_SALES = 20;
+const MAX_DESCRIPTION = 1000;
 
 /** Rates of one bank of a plan: exactly the categories of that bank. Returns { categories } or { message }. */
 const readPlanRates = (list, bank) => {
@@ -258,6 +259,11 @@ const validateIncentivePlan = (body = {}, banks = new Map()) => {
   if (products.length > MAX_PLAN_PRODUCTS) return { message: `A plan can have at most ${MAX_PLAN_PRODUCTS} products` };
   if (crossSales.length > MAX_CROSS_SALES) return { message: 'Too many cross-sale products' };
 
+  if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') return { message: 'Invalid description' };
+  // PostgreSQL text cannot hold a NUL character
+  const description = (body.description || '').replace(/\0/g, '').replace(/\r\n?/g, '\n').trim() || null;
+  if (description && description.length > MAX_DESCRIPTION) return { message: `The description can have at most ${MAX_DESCRIPTION} characters` };
+
   const bankOf = (item) => banks.get(String(item?.bank_id || '').toLowerCase());
   if (products.some((p) => !bankOf(p))) return { message: 'Please select an active bank for every product' };
   if (crossSales.some((c) => !bankOf(c))) return { message: 'Please select an active bank for every cross-sale product' };
@@ -268,7 +274,7 @@ const validateIncentivePlan = (body = {}, banks = new Map()) => {
     used.add(id);
   }
 
-  const plan = { id: body.id || null, applies_to: appliesTo, employee_ids: employeeIds, products: [], cross_sales: [] };
+  const plan = { id: body.id || null, applies_to: appliesTo, employee_ids: employeeIds, description, products: [], cross_sales: [] };
   for (const [index, product] of products.entries()) {
     const bank = bankOf(product);
     const rates = readPlanRates(product.card_categories, bank);
