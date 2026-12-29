@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { FaChevronDown, FaChevronLeft, FaChevronRight, FaChevronUp, FaUser } from 'react-icons/fa';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { FaChevronDown, FaChevronLeft, FaChevronRight, FaChevronUp, FaTimes, FaUser } from 'react-icons/fa';
 import api from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import './TopPerformers.css';
@@ -42,45 +43,139 @@ function Medal({ main, ribbon, edge }) {
   );
 }
 
-function PerformerCard({ person }) {
+const hasTarget = (person) => person.target_count > 0;
+/** The percentage as the server sends it, with one or two decimals: 90.0%, 33.33%. */
+const percentText = (person) => `${Number(person.achievement_percentage).toFixed(2).replace(/0$/, '')}%`;
+const jobText = (person) => [person.department, person.designation].filter(Boolean).join(' • ');
+
+function Rank({ rank }) {
+  const medal = MEDALS[rank];
+  return <>{medal && <Medal main={medal.main} ribbon={medal.ribbon} edge={medal.edge} />}<span>#{rank}</span></>;
+}
+
+function Photo({ person }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="tp-photo">
+      {person.rank === 1 && (
+        <span className="tp-crown" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="19" height="19" fill="#9A6B08">
+            <path d="M3 9L10 15L16 5L22 15L29 9L26 25H6L3 9Z" />
+            <path d="M7 27H25" stroke="#9A6B08" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </span>
+      )}
+      <div className="tp-avatar">
+        {person.profile_photo_url && !failed
+          ? <img src={person.profile_photo_url} alt="" onError={() => setFailed(true)} />
+          : <FaUser aria-hidden="true" />}
+      </div>
+    </div>
+  );
+}
+
+/** `copy`: a card of the second row that closes the loop. It opens with a click, but the keyboard skips it. */
+function PerformerCard({ person, onOpen, copy = false }) {
   const { C, isDark } = useTheme();
-  const [photoFailed, setPhotoFailed] = useState(false);
+  const pressedAt = useRef(null);
   const medal = MEDALS[person.rank];
-  const hasTarget = person.target_count > 0;
   const themed = medal ? undefined : { background: C.bg, '--tp-text': C.text, '--tp-muted': C.textMid, '--tp-strong': isDark ? '#93C5FD' : '#1D4ED8' };
+  const click = (event) => {
+    // A press that moved was a drag. The keyboard has no press (detail 0).
+    const start = pressedAt.current;
+    pressedAt.current = null;
+    if (event.detail && start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) return;
+    onOpen(person);
+  };
   return (
     <li className={`tp-card ${medal?.name || 'tp-normal'}`} style={themed}>
-      <div className="tp-rank">
-        {medal && <Medal main={medal.main} ribbon={medal.ribbon} edge={medal.edge} />}
-        <span>#{person.rank}</span>
-      </div>
-      <div className="tp-photo">
-        {person.rank === 1 && (
-          <span className="tp-crown" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="19" height="19" fill="#9A6B08">
-              <path d="M3 9L10 15L16 5L22 15L29 9L26 25H6L3 9Z" />
-              <path d="M7 27H25" stroke="#9A6B08" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </span>
-        )}
-        <div className="tp-avatar">
-          {person.profile_photo_url && !photoFailed
-            ? <img src={person.profile_photo_url} alt="" onError={() => setPhotoFailed(true)} />
-            : <FaUser aria-hidden="true" />}
-        </div>
-      </div>
+      <div className="tp-rank"><Rank rank={person.rank} /></div>
+      <Photo person={person} />
       <div className="tp-name">{person.full_name}</div>
       <div className="tp-code">{person.employee_code}</div>
-      <div className="tp-job">{[person.department, person.designation].filter(Boolean).join(' • ')}</div>
+      <div className="tp-job">{jobText(person)}</div>
       <div className="tp-percent">
-        <strong>{hasTarget ? `${Number(person.achievement_percentage).toFixed(1)}%` : '–'}</strong>{hasTarget ? 'Target Achieved' : 'No target set'}
+        <strong>{hasTarget(person) ? percentText(person) : '–'}</strong>{hasTarget(person) ? 'Target Achieved' : 'No target set'}
       </div>
-      <div className="tp-cards">{person.approved_cards}{hasTarget && ` / ${person.target_count}`} {!hasTarget && person.approved_cards === 1 ? 'card' : 'cards'}</div>
+      <div className="tp-cards">{person.approved_cards}{hasTarget(person) && ` / ${person.target_count}`} {!hasTarget(person) && person.approved_cards === 1 ? 'card' : 'cards'}</div>
+      <button
+        type="button" className="tp-open" aria-haspopup="dialog" aria-label={`Show details of ${person.full_name}, rank ${person.rank}`} tabIndex={copy ? -1 : undefined}
+        onPointerDown={(e) => { pressedAt.current = { x: e.clientX, y: e.clientY }; }} onMouseDown={copy ? (e) => e.preventDefault() : undefined} onClick={click}
+      />
     </li>
   );
 }
 
-function PerformerRow({ title, performers }) {
+/** The numbers of the clicked card. Nothing is loaded or calculated again, except what is left of the target. */
+function PerformerModal({ person, onClose }) {
+  const { C, isDark } = useTheme();
+  const titleId = useId();
+  const closeRef = useRef(null);
+  const medal = MEDALS[person.rank];
+  const target = hasTarget(person);
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    closeRef.current.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = overflow;
+      opener?.focus?.({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    const press = (event) => {
+      if (event.key === 'Escape') onClose();
+      // The close button is the only control, so Tab stays on it
+      if (event.key === 'Tab') { event.preventDefault(); closeRef.current.focus(); }
+    };
+    document.addEventListener('keydown', press);
+    return () => document.removeEventListener('keydown', press);
+  }, [onClose]);
+
+  const facts = [
+    ['Monthly Target', target ? person.target_count : '—'],
+    ['Approved Applications', person.approved_cards],
+    ['Remaining Target', target ? Math.max(0, person.target_count - person.approved_cards) : '—'],
+    ['Achievement', target ? percentText(person) : 'No target']
+  ];
+  const colours = { background: C.card, border: `1px solid ${C.border}`, '--tp-text': C.text, '--tp-muted': C.textMid };
+  const pill = medal ? undefined : { '--tp-strong': isDark ? '#93C5FD' : '#1D4ED8' };
+
+  return createPortal(
+    <div className="tp-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="tp-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} style={colours}>
+        <button ref={closeRef} type="button" className="tp-close" aria-label="Close" onClick={onClose} style={{ border: `1px solid ${C.border}`, background: C.bg, color: C.text }}>
+          <FaTimes aria-hidden="true" />
+        </button>
+        <div className={`tp-medal ${medal?.name || 'tp-normal'}`}>
+          <div className="tp-pill" style={pill}><Rank rank={person.rank} /></div>
+          <Photo person={person} />
+        </div>
+        <h3 id={titleId} className="tp-modal-name">{person.full_name}</h3>
+        <div className="tp-modal-code">{person.employee_code}</div>
+        <div className="tp-modal-job">{jobText(person)}</div>
+        <div className="tp-progress-head"><span>Monthly Target Achievement</span><strong>{target ? percentText(person) : 'No target'}</strong></div>
+        <div
+          className="tp-progress" role="progressbar" aria-label="Monthly Target Achievement" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={target ? Math.min(100, person.achievement_percentage) : 0} aria-valuetext={target ? percentText(person) : 'No target'}
+        >
+          <span style={{ width: `${target ? Math.min(100, person.achievement_percentage) : 0}%`, background: medal?.main || '#2563EB' }} />
+        </div>
+        <dl className="tp-facts">
+          {facts.map(([label, value]) => (
+            <div key={label} style={{ background: C.bg, border: `1px solid ${C.border}` }}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function PerformerRow({ title, performers, onOpen, still }) {
   const { C } = useTheme();
   const reducedMotion = useReducedMotion();
   const viewportRef = useRef(null);
@@ -101,7 +196,7 @@ function PerformerRow({ title, performers }) {
   }, [performers]);
 
   useEffect(() => {
-    if (!loops) return undefined;
+    if (!loops || still) return undefined;
     const viewport = viewportRef.current;
     let frame;
     let previous = 0;
@@ -110,7 +205,7 @@ function PerformerRow({ title, performers }) {
     const observer = window.IntersectionObserver ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }) : null;
     observer?.observe(viewport);
     const step = (time) => {
-      const paused = !visible || time < pausedUntil.current || viewport.matches(':focus-visible')
+      const paused = !visible || time < pausedUntil.current || viewport.matches(':focus-visible') || viewport.querySelector(':focus-visible')
         || (window.matchMedia('(hover: hover)').matches && viewport.matches(':hover'));
       if (previous && !paused) {
         // Fractions are kept here: a browser may round scrollLeft, which would stop the row on fast screens
@@ -125,7 +220,7 @@ function PerformerRow({ title, performers }) {
     };
     frame = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(frame); observer?.disconnect(); };
-  }, [loops]);
+  }, [loops, still]);
 
   const pause = (event, ms) => { pausedUntil.current = event.timeStamp + ms; };
   const move = (event, direction) => {
@@ -150,8 +245,8 @@ function PerformerRow({ title, performers }) {
         ref={viewportRef} className="tp-viewport" role="group" aria-label={title} tabIndex={overflows ? 0 : undefined}
         onTouchStart={(e) => pause(e, 60000)} onTouchEnd={(e) => pause(e, 2500)} onTouchCancel={(e) => pause(e, 2500)} onWheel={(e) => pause(e, 1500)}
       >
-        <ol ref={groupRef} className="tp-group">{performers.map((p) => <PerformerCard key={p.rank} person={p} />)}</ol>
-        {loops && <ol className="tp-group" aria-hidden="true">{performers.map((p) => <PerformerCard key={p.rank} person={p} />)}</ol>}
+        <ol ref={groupRef} className="tp-group">{performers.map((p) => <PerformerCard key={p.rank} person={p} onOpen={onOpen} />)}</ol>
+        {loops && <ol className="tp-group" aria-hidden="true">{performers.map((p) => <PerformerCard key={p.rank} person={p} onOpen={onOpen} copy />)}</ol>}
       </div>
       {arrow('Next', 1, <FaChevronRight />)}
     </div>
@@ -164,6 +259,8 @@ export default function TopPerformers({ endpoint }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(true);
+  const [selected, setSelected] = useState(null);
+  const close = useCallback(() => setSelected(null), []);
 
   useEffect(() => {
     let active = true;
@@ -199,10 +296,11 @@ export default function TopPerformers({ endpoint }) {
               <h3 style={{ color: C.text }}>{title}</h3>
               <span className="tp-count" style={{ color: isDark ? '#93C5FD' : '#1D4ED8' }}>{performers.length} / {limit}</span>
             </div>
-            {performers.length ? <PerformerRow title={title} performers={performers} /> : <p className="tp-empty">There are no active {people}.</p>}
+            {performers.length ? <PerformerRow title={title} performers={performers} onOpen={setSelected} still={!!selected} /> : <p className="tp-empty">There are no active {people}.</p>}
           </div>
         );
       }))}
+      {selected && <PerformerModal person={selected} onClose={close} />}
     </section>
   );
 }

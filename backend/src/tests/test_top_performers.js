@@ -299,7 +299,13 @@ const test = async (name, work) => {
     assert.strictEqual(queries, 0, 'from the cache');
     assert.deepStrictEqual([await count(), writes.length], [before, 0], 'nothing was written');
 
-    assert.strictEqual((await get('/employee/top-performers', employee)).status, 200);
+    await query(`UPDATE employees SET department = 'Sales - HDFC Bank' WHERE id = $1`, [staff.id]);
+    await cache.delPattern('top-performers:*');
+    const forEmployee = await get('/employee/top-performers', employee);
+    const forAdmin = await get('/employees/top-performers', admin);
+    assert.strictEqual(forEmployee.status, 200);
+    assert.deepStrictEqual(forAdmin.body, forEmployee.body, 'both dashboards get the same list');
+    assert.deepStrictEqual([forAdmin.body.data.tc[0].department, forAdmin.body.data.tc[0].designation], ['Sales - HDFC Bank', staff.designation]);
     const locked = await get('/employee/product-links', employee);
     assert.deepStrictEqual([locked.status, locked.body.code], [403, 'DAY_LOCKED'], 'everything else stays locked');
     assert.strictEqual((await get('/employees/top-performers', employee)).status, 403, 'the Super Admin route is not for employees');

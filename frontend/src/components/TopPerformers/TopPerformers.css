@@ -20,13 +20,14 @@
 .tp-arrow { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .2s ease, background .2s ease; }
 .tp-toggle:focus-visible, .tp-arrow:focus-visible, .tp-viewport:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
 
-.tp-card { width: 190px; box-sizing: border-box; padding: 16px 12px; border-radius: 14px; text-align: center; transition: transform .25s ease, box-shadow .25s ease; }
+.tp-card { position: relative; width: 190px; box-sizing: border-box; padding: 16px 12px; border-radius: 14px; text-align: center; transition: transform .25s ease, box-shadow .25s ease; }
 /* The medal cards stay light in the dark theme too, so their text colours are fixed */
-.tp-gold { --tp-accent: #D4AF37; --tp-strong: #6F4E00; --tp-glow: 212, 175, 55; background: linear-gradient(145deg, #FFF9E8, #FFF0B8); }
-.tp-silver { --tp-accent: #A7B0BC; --tp-strong: #3F4B5B; --tp-glow: 160, 170, 185; background: linear-gradient(145deg, #F5F7FA, #DCE2EA); }
-.tp-bronze { --tp-accent: #CD7F32; --tp-strong: #7A3A0C; --tp-glow: 205, 127, 50; background: linear-gradient(145deg, #FFF2E8, #F5D1B3); }
-.tp-gold, .tp-silver, .tp-bronze { --tp-text: #101828; --tp-muted: #3F4B5B; border: 1.5px solid var(--tp-accent); box-shadow: 0 5px 18px rgba(var(--tp-glow), .24); }
-.tp-normal { --tp-accent: #2563EB; --tp-glow: 37, 99, 235; border: 1px solid var(--tp-accent); }
+.tp-gold { --tp-accent: #D4AF37; --tp-strong: #6F4E00; --tp-glow: 212, 175, 55; --tp-fill: linear-gradient(145deg, #FFF9E8, #FFF0B8); }
+.tp-silver { --tp-accent: #A7B0BC; --tp-strong: #3F4B5B; --tp-glow: 160, 170, 185; --tp-fill: linear-gradient(145deg, #F5F7FA, #DCE2EA); }
+.tp-bronze { --tp-accent: #CD7F32; --tp-strong: #7A3A0C; --tp-glow: 205, 127, 50; --tp-fill: linear-gradient(145deg, #FFF2E8, #F5D1B3); }
+.tp-card.tp-gold, .tp-card.tp-silver, .tp-card.tp-bronze { --tp-text: #101828; --tp-muted: #3F4B5B; background: var(--tp-fill); border: 1.5px solid var(--tp-accent); box-shadow: 0 5px 18px rgba(var(--tp-glow), .24); }
+.tp-normal { --tp-accent: #2563EB; --tp-glow: 37, 99, 235; --tp-fill: rgba(37, 99, 235, .14); }
+.tp-card.tp-normal { border: 1px solid var(--tp-accent); }
 
 .tp-rank { display: flex; align-items: center; justify-content: center; gap: 5px; height: 26px; margin-bottom: 10px; font-size: 13px; font-weight: 900; color: var(--tp-strong); }
 .tp-photo { position: relative; width: 72px; height: 72px; margin: 0 auto 10px; }
@@ -42,6 +43,31 @@
 .tp-percent strong { display: block; font-size: 19px; font-weight: 900; }
 .tp-cards { font-size: 11px; font-weight: 600; color: var(--tp-muted); }
 
+/* Covers the whole card, so a click anywhere opens the details. Swiping still scrolls the row. */
+.tp-open { position: absolute; inset: 0; z-index: 1; width: 100%; padding: 0; border: 0; border-radius: 13px; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tp-open:focus-visible, .tp-close:focus-visible { outline: 3px solid #2563EB; outline-offset: 1px; }
+
+.tp-backdrop { position: fixed; inset: 0; z-index: 10000; display: flex; padding: 16px; overflow-y: auto; background: rgba(8, 15, 30, .62); backdrop-filter: blur(3px); animation: tp-fade .16s ease; }
+.tp-modal { position: relative; width: 100%; max-width: 420px; box-sizing: border-box; margin: auto; padding: 24px 22px 22px; border-radius: 20px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); animation: tp-rise .2s ease; }
+.tp-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; }
+.tp-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; box-sizing: border-box; margin-bottom: 18px; padding: 3px 16px; border-radius: 20px; border: 1.5px solid var(--tp-accent); background: var(--tp-fill); font-size: 15px; font-weight: 900; color: var(--tp-strong); }
+.tp-modal .tp-photo, .tp-modal .tp-avatar { width: 92px; height: 92px; }
+.tp-modal .tp-photo { margin-bottom: 12px; }
+.tp-modal .tp-avatar { font-size: 58px; }
+.tp-modal-name { margin: 0 0 4px; font-size: 19px; font-weight: 800; overflow-wrap: anywhere; color: var(--tp-text); }
+.tp-modal-code { font-size: 13px; color: var(--tp-muted); }
+.tp-modal-job { margin-top: 4px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; color: var(--tp-muted); }
+.tp-progress-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 20px 0 8px; font-size: 13px; font-weight: 700; text-align: left; color: var(--tp-muted); }
+.tp-progress-head strong { font-size: 16px; font-weight: 900; white-space: nowrap; color: var(--tp-text); }
+.tp-progress { height: 10px; border-radius: 10px; overflow: hidden; background: rgba(120, 134, 155, .28); }
+.tp-progress span { display: block; height: 100%; border-radius: 10px; }
+.tp-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 0; }
+.tp-facts div { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; padding: 12px; border-radius: 12px; text-align: left; }
+.tp-facts dt { font-size: 11px; font-weight: 600; color: var(--tp-muted); }
+.tp-facts dd { margin: 0; font-size: 20px; font-weight: 900; overflow-wrap: anywhere; color: var(--tp-text); }
+@keyframes tp-fade { from { opacity: 0; } }
+@keyframes tp-rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+
 @media (hover: hover) {
   .tp-card:hover { transform: translateY(-5px) scale(1.035); box-shadow: 0 9px 26px rgba(var(--tp-glow), .38); }
   .tp-arrow:hover { transform: scale(1.1); background: #2563EB !important; color: #FFFFFF !important; }
@@ -54,4 +80,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-card, .tp-arrow { transition: none; }
+  .tp-backdrop, .tp-modal { animation: none; }
 }
