@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
@@ -18,6 +18,8 @@ const STATUS_TAGS = {
   DRAFT: { bg: 'rgba(100, 116, 139, 0.08)', color: '#475569', border: 'rgba(100, 116, 139, 0.2)', label: 'Draft' }
 };
 
+const EMPTY_STRUCTURE = { basic: '', da: '', hra: '', conveyance: '', medical_allowance: '', special_allowance: '', other_fixed_allowance: '' };
+
 export default function HRPayroll() {
   const { C } = useTheme();
   const now = new Date();
@@ -33,9 +35,12 @@ export default function HRPayroll() {
   const [msg, setMsg] = useState('');
   const [genResult, setGenResult] = useState(null);
 
-  // structure form
+  // structure form. structReady: the employee whose salary is in the form; nobody else's can be saved
   const [structEmp, setStructEmp] = useState('');
-  const [structForm, setStructForm] = useState({ basic: '', da: '', hra: '', conveyance: '', medical_allowance: '', special_allowance: '', other_fixed_allowance: '' });
+  const [structForm, setStructForm] = useState(EMPTY_STRUCTURE);
+  const [structReady, setStructReady] = useState('');
+  const structRequest = useRef('');
+  const structTotal = Object.values(structForm).reduce((sum, value) => sum + (Number(value) || 0), 0);
 
   // overtime & adjustments
   const [overtimeList, setOvertimeList] = useState([]);
@@ -146,37 +151,45 @@ export default function HRPayroll() {
     } catch (e) { showMsg(e.response?.data?.message || 'Action failed'); }
   };
 
-  const handleSaveStructure = async () => {
-    if (!structEmp) { showMsg('Select an employee'); return; }
-    try {
-      const res = await api.put(`/hr/payroll/salary-structure/${structEmp}`, structForm);
-      if (res.data?.success) { 
-        showMsg('Salary structure updated successfully'); 
-      }
-    } catch (e) { showMsg(e.response?.data?.message || 'Save failed'); }
-  };
-
   const handleLoadStructure = async (empId) => {
+    structRequest.current = empId;
     setStructEmp(empId);
-    if (!empId) {
-      setStructForm({ basic: '', da: '', hra: '', conveyance: '', medical_allowance: '', special_allowance: '', other_fixed_allowance: '' });
-      return;
-    }
+    setStructReady('');
+    setStructForm(EMPTY_STRUCTURE);
+    if (!empId) return;
     try {
       const res = await api.get(`/hr/payroll/salary-structure/${empId}`);
       const r = res.data?.data?.resolved;
-      if (r) {
-        setStructForm({
-          basic: r.basic || '',
-          da: r.da || '',
-          hra: r.hra || '',
-          conveyance: r.conveyance || '',
-          medical_allowance: r.medicalAllowance || '',
-          special_allowance: r.specialAllowance || '',
-          other_fixed_allowance: r.otherFixedAllowance || ''
-        });
+      if (!r) throw new Error('No salary data');
+      if (structRequest.current !== empId) return; // another employee was selected meanwhile
+      setStructForm({
+        basic: r.basic || '',
+        da: r.da || '',
+        hra: r.hra || '',
+        conveyance: r.conveyance || '',
+        medical_allowance: r.medicalAllowance || '',
+        special_allowance: r.specialAllowance || '',
+        other_fixed_allowance: r.otherFixedAllowance || ''
+      });
+      setStructReady(empId);
+    } catch (e) {
+      if (structRequest.current === empId) showMsg(e.response?.data?.message || 'The salary could not be loaded. Select the employee again.');
+    }
+  };
+
+  const handleSaveStructure = async () => {
+    if (!structEmp) { showMsg('Select an employee'); return; }
+    if (structReady !== structEmp) { showMsg('The salary is not loaded yet. Select the employee again.'); return; }
+    if (!(structTotal > 0)) { showMsg('The salary must be more than ₹0'); return; }
+    try {
+      const res = await api.put(`/hr/payroll/salary-structure/${structEmp}`, structForm);
+      if (res.data?.success) {
+        showMsg(res.data.message);
+        fetchEmployees();
+        fetchRecords();
+        if (structRequest.current === structEmp) handleLoadStructure(structEmp);
       }
-    } catch { /* ignore */ }
+    } catch (e) { showMsg(e.response?.data?.message || 'Save failed'); }
   };
 
   const handleCreateOvertime = async () => {
@@ -667,7 +680,7 @@ export default function HRPayroll() {
             Salary Structure &amp; Breakdown
           </h3>
           <p style={{ margin: '0 0 16px', fontSize: '12px', color: C.textMid, lineHeight: 1.5 }}>
-            Default structure assigns candidate's offered salary as Basic. 
+            The total is the employee's offered salary. Payroll always splits it as Basic 50%, HRA 40% of Basic, Conveyance 10% and the rest as Other Allowance.
             Employee PF: 12% of (Basic + DA) up to ₹15,000 ceiling (Employer EPF 3.67% + EPS 8.33%). ESI: 0.75% / 3.25% up to ₹21,000.
           </p>
           <div style={{ display: 'grid', gap: '12px' }}>
@@ -698,9 +711,11 @@ export default function HRPayroll() {
                 </div>
               ))}
             </div>
-            <button 
-              onClick={handleSaveStructure} 
-              style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', background: C.teal || '#0F766E', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', marginTop: '4px' }}
+            <div style={{ fontSize: '13px', fontWeight: 600, color: C.text }}>Offered salary (total): ₹{structTotal.toLocaleString('en-IN')} / month</div>
+            <button
+              onClick={handleSaveStructure}
+              disabled={!structEmp || structReady !== structEmp || !(structTotal > 0)}
+              style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', background: C.teal || '#0F766E', color: '#fff', fontSize: '13px', fontWeight: 600, cursor: 'pointer', marginTop: '4px', opacity: !structEmp || structReady !== structEmp || !(structTotal > 0) ? 0.55 : 1 }}
             >
               Update Salary Structure
             </button>

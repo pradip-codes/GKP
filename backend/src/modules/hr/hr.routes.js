@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const { sendEmployeeInvitationEmail, sendCandidateAssignedToHrEmail, sendCandidateSelectedEmail, sendCandidateRejectionEmail } = require('../../services/email/email.service');
 const { sendSms, sendEmployeeInviteSms } = require('../../services/sms/sms.service');
 const logger = require('../../config/logger');
+const { ensureSalaryCtcColumns } = require('../../utils/helpers/salaryProfile');
 const { getSignedDownloadUrl } = require('../../services/aws/s3.service');
 const { resolveActiveHr, isUuid } = require('../../services/hrDirectory.service');
 const { reassignCandidateAssessmentRound } = require('../public/candidate-assessment.service');
@@ -36,19 +37,6 @@ async function generateEmployeeId() {
     if (check.length === 0) isUnique = true;
   }
   return employeeId;
-}
-
-// Ensure annual_ctc column exists on salary-bearing tables (idempotent, runs once)
-let salaryCtcSchemaPromise = null;
-function ensureSalaryCtcColumns() {
-  if (!salaryCtcSchemaPromise) {
-    salaryCtcSchemaPromise = Promise.allSettled([
-      query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC`),
-      query(`ALTER TABLE employee_joining_details ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC`),
-      query(`ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS annual_ctc NUMERIC`)
-    ]).then(() => {});
-  }
-  return salaryCtcSchemaPromise;
 }
 
 // Helper: Generate presigned download URL for private S3 resume objects

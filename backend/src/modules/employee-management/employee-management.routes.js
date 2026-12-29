@@ -27,9 +27,11 @@ const {
 } = require('../../constants/documentTypes');
 const { createNotification } = require('../notifications/service');
 const { mapWithConcurrency } = require('../../utils/helpers/mapWithConcurrency');
-const { goLiveMonth, validateDesignationRule } = require('../../utils/helpers/designationIncentiveCalc');
+const { goLiveMonth, validateDesignationRule, isDay } = require('../../utils/helpers/designationIncentiveCalc');
 const { markMonthsForSettlement } = require('../incentives/designation-incentive.service');
 const incentivePlans = require('../incentives/incentive-plan.service');
+const { afterSalaryChange } = require('../payroll/payroll.service');
+const { ensureSalaryCtcColumns } = require('../../utils/helpers/salaryProfile');
 
 // Helper to convert raw S3 URLs/Keys into presigned S3 download URLs
 const resolveS3Url = async (urlOrKey) => {
@@ -1459,6 +1461,19 @@ router.put('/:id', async (req, res, next) => {
       company_name
     } = req.body;
 
+    const given = (value) => value !== undefined && value !== null && String(value).trim() !== '';
+    const sentSalary = given(offered_salary) ? Number(offered_salary) : 0;
+    if (!(sentSalary >= 0 && sentSalary <= 99999999)) return res.status(400).json({ success: false, message: 'Please enter a valid offered salary' });
+    const salary = sentSalary > 0 ? sentSalary : null; // a form without a salary sends 0: the saved salary stays
+    const { rows: [before] } = await query(`SELECT offered_salary::float AS offered_salary, TO_CHAR(joining_date, 'YYYY-MM-DD') AS joining_date FROM employees WHERE id = $1`, [id]);
+    if (!before) return res.status(404).json({ success: false, message: 'Employee not found' });
+    const joiningDate = given(req.body.joining_date) && String(req.body.joining_date).trim() !== before.joining_date ? String(req.body.joining_date).trim() : null;
+    if (joiningDate) {
+      if (!['SUPER_ADMIN', 'SUPERADMIN'].includes(String(req.user?.role || '').toUpperCase())) return res.status(403).json({ success: false, message: 'Only a Super Admin can change the joining date' });
+      if (!isDay(joiningDate)) return res.status(400).json({ success: false, message: 'Please enter a valid joining date' });
+    }
+    await ensureSalaryCtcColumns();
+
     const emailVal = email_id || email;
     const managerVal = manager_name || reporting_manager;
     const bankAccVal = bank_account_number || bank_account;
@@ -1467,14 +1482,7 @@ router.put('/:id', async (req, res, next) => {
     const parsedAnnualCtc = (annual_ctc !== undefined && annual_ctc !== null && String(annual_ctc).trim() !== '')
       ? Math.round(parseFloat(annual_ctc))
       : null;
-    const parsedOfferedForCtc = (offered_salary !== undefined && offered_salary !== null && String(offered_salary).trim() !== '')
-      ? parseFloat(offered_salary)
-      : null;
-    const effectiveAnnualCtc = Number.isFinite(parsedAnnualCtc)
-      ? parsedAnnualCtc
-      : (Number.isFinite(parsedOfferedForCtc) && parsedOfferedForCtc > 0
-          ? Math.round(parsedOfferedForCtc * 12)
-          : null);
+    const effectiveAnnualCtc = Number.isFinite(parsedAnnualCtc) ? parsedAnnualCtc : (salary ? Math.round(salary * 12) : null);
 
     const { rows } = await query(
       `UPDATE employees
@@ -1495,15 +1503,16 @@ router.put('/:id', async (req, res, next) => {
            permanent_address = COALESCE($15, permanent_address),
            annual_ctc = COALESCE($17, annual_ctc),
            company_name = COALESCE($18, company_name),
+           joining_date = COALESCE($19::date, joining_date),
            updated_at = NOW()
        WHERE id = $16 RETURNING *`,
       [
         full_name, mobile_number, emailVal, designation, department,
         work_location, whatsapp_number, date_of_birth, gender,
-        offered_salary ? parseFloat(offered_salary) : null, employment_type,
+        salary, employment_type,
         emergency_contact_name, emergency_contact_number,
         current_address, permanent_address, id, effectiveAnnualCtc,
-        company_name || null
+        company_name || null, joiningDate
       ]
     );
 
@@ -1549,6 +1558,7 @@ router.put('/:id', async (req, res, next) => {
            ifsc_code = COALESCE($19, ifsc_code),
            pan_number = COALESCE($20, pan_number),
            aadhaar_number = COALESCE($21, aadhaar_number),
+           joining_date = COALESCE($24::date, joining_date),
            updated_at = NOW()
        WHERE employee_id = $22`,
       [
@@ -1556,18 +1566,17 @@ router.put('/:id', async (req, res, next) => {
         managerVal, work_location, date_of_birth, gender,
         whatsapp_number, emergency_contact_name, emergency_contact_number,
         current_address, permanent_address,
-        offered_salary ? parseFloat(offered_salary) : null, employment_type,
-        bank_account_holder_name, bankAccVal, ifsc_code, pan_number, aadhaar_number, id, effectiveAnnualCtc
+        salary, employment_type,
+        bank_account_holder_name, bankAccVal, ifsc_code, pan_number, aadhaar_number, id, effectiveAnnualCtc, joiningDate
       ]
     ).catch(err => logger.warn('Silent catch warning:', err.message));
 
-    const parsedOffered = (offered_salary !== undefined && offered_salary !== null && String(offered_salary).trim() !== '') ? parseFloat(offered_salary) : null;
-    if (Number.isFinite(parsedOffered)) {
+    if (salary) {
       await query(
         `UPDATE employee_candidates
          SET offered_salary = $1, annual_ctc = COALESCE($4, annual_ctc), updated_at = NOW()
          WHERE id = $2 OR ($2 IS NULL AND reference_code = $3)`,
-        [parsedOffered, rows[0].candidate_id || null, rows[0].employee_id, effectiveAnnualCtc]
+        [salary, rows[0].candidate_id || null, rows[0].employee_id, effectiveAnnualCtc]
       ).catch(err => logger.warn('Candidate offered_salary sync note:', err.message));
 
       // Synchronize official salary structure when Super Admin changes salary
@@ -1582,11 +1591,11 @@ router.put('/:id', async (req, res, next) => {
           const oldTotal = fields.reduce((sum, field) => sum + Number(existingStruct[field] || 0), 0);
           let amounts;
           if (oldTotal > 0) {
-            amounts = fields.map(field => Math.round((Number(existingStruct[field] || 0) / oldTotal) * parsedOffered * 100) / 100);
-            const difference = Math.round((parsedOffered - amounts.reduce((sum, value) => sum + value, 0)) * 100) / 100;
+            amounts = fields.map(field => Math.round((Number(existingStruct[field] || 0) / oldTotal) * salary * 100) / 100);
+            const difference = Math.round((salary - amounts.reduce((sum, value) => sum + value, 0)) * 100) / 100;
             amounts[6] += difference;
           } else {
-            amounts = [parsedOffered, 0, 0, 0, 0, 0, 0];
+            amounts = [salary, 0, 0, 0, 0, 0, 0];
           }
           await query(
             `UPDATE employee_salary_structures
@@ -1598,7 +1607,7 @@ router.put('/:id', async (req, res, next) => {
           await query(
             `INSERT INTO employee_salary_structures (employee_id, basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from, created_by)
              VALUES ($1, $2, 0, 0, 0, 0, 0, 0, CURRENT_DATE, $3)`,
-            [id, parsedOffered, req.user?.id || null]
+            [id, salary, req.user?.id || null]
           );
         }
       } catch (structErr) {
@@ -1635,7 +1644,10 @@ router.put('/:id', async (req, res, next) => {
       ).catch(err => logger.warn('Silent catch warning:', err.message));
     }
 
-    res.json({ success: true, message: 'Employee details updated successfully', data: rows[0] });
+    const kept = given(offered_salary) && !salary && before.offered_salary > 0 ? ' The salary was not changed: it must be more than ₹0.' : '';
+    const salaryChanged = salary && Math.abs(salary - (before.offered_salary || 0)) >= 0.01;
+    const pending = salaryChanged || joiningDate ? await afterSalaryChange(id) : '';
+    res.json({ success: true, message: `Employee details updated successfully.${kept}${pending}`, data: rows[0] });
   } catch (err) {
     next(err);
   }

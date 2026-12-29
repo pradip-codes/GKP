@@ -17,6 +17,7 @@ const logger = require('../../config/logger');
 const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const { matchBankIdsByDepartment } = require('../../utils/helpers/departmentBank');
 const calc = require('../../utils/helpers/designationIncentiveCalc');
+const { payrollProfile } = require('../../utils/helpers/salaryProfile');
 
 const { money, monthKey, isGoLiveMonth } = calc;
 const SETTLEMENT_MAX_AGE_MS = 60 * 60 * 1000;
@@ -75,22 +76,6 @@ const isReady = async (db = query) => {
 const requireReady = async () => {
   if (await isReady()) return;
   throw Object.assign(new Error('The incentive tables are not up to date. Restart the server so the database update can run, then try again.'), { statusCode: 409 });
-};
-
-/** The profile of a person that gets the salary: same order as the payroll screens. */
-const payrollProfile = async (ids, year, month, db) => {
-  if (ids.length === 1) return ids[0];
-  const { rows: [row] } = await db(`
-    SELECT e.id FROM employees e
-    LEFT JOIN payroll_records pr ON pr.employee_id = e.id AND pr.year = $2 AND pr.month = $3
-    WHERE e.id = ANY($1::uuid[])
-    ORDER BY CASE WHEN UPPER(pr.status::text) IN ('APPROVED', 'PAID') THEN 0 WHEN pr.status IS NOT NULL THEN 1 ELSE 2 END,
-      (COALESCE(e.employee_status::text, 'ACTIVE') = 'ACTIVE') DESC,
-      EXISTS (SELECT 1 FROM employee_salary_structures s WHERE s.employee_id = e.id AND s.is_active) DESC,
-      (e.user_id IS NOT NULL) DESC, e.created_at ASC NULLS LAST, e.id
-    LIMIT 1
-  `, [ids, year, month]);
-  return String(row?.id || ids[0]);
 };
 
 const loadProfile = async (employeeId, linkedIds, db) => {
@@ -471,16 +456,7 @@ const monthTotals = async (start) => {
 
 /** Payrolls waiting for approval are calculated again, so an approval never uses old incentive amounts. */
 const refreshPendingPayrolls = async (year, month, employeeIds) => {
-  if (!employeeIds.length) return;
-  const payroll = require('../payroll/payroll.service');
-  const { rows } = await query(`
-    SELECT employee_id, company_name, generated_by, status FROM payroll_records
-    WHERE year = $1 AND month = $2 AND employee_id = ANY($3::uuid[]) AND status IN ('PENDING_APPROVAL', 'DRAFT')
-  `, [year, month, employeeIds]);
-  for (const record of rows) {
-    const computed = await payroll.computePayroll(record.employee_id, year, month, { companyName: record.company_name || undefined, incentivesSettled: true });
-    await payroll.upsertPayrollRecord(record.employee_id, computed, record.generated_by, record.status);
-  }
+  await require('../payroll/payroll.service').recalculatePendingPayrolls(employeeIds, { year, month, incentivesSettled: true });
 };
 
 // Requests that need the same month share one run, so waiting for the lock never uses up the connections

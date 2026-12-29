@@ -399,7 +399,7 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
     }
 
     const { rows } = await query(
-      `SELECT pr_req.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.bank_name, e.epf_number, e.uan_number,
+      `SELECT pr_req.*, e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.work_location, e.bank_name, e.epf_number, e.uan_number,
               (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
        FROM payslip_requests pr_req
        JOIN employees e ON e.id = pr_req.employee_id
@@ -421,15 +421,17 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
     const PDFDocument = require('pdfkit');
     const { streamPayslipPdf } = require('../payroll/payslipPdf.service');
 
+    // The salary can be on another profile of the same person than the request
+    const salaryId = await payrollService.getSalaryProfileId(existing.employee_id, pYear, pMonth);
     const { rows: existingPrRows } = await query(
       `SELECT * FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 LIMIT 1`,
-      [existing.employee_id, pYear, pMonth]
+      [salaryId, pYear, pMonth]
     );
     const companyOverride = String(req.query.company_name || '').trim() || null;
     let prRecord = existingPrRows[0] || null;
     if (!prRecord || !['APPROVED', 'PAID'].includes(String(prRecord.status || '').toUpperCase())) {
-      const comp = await payrollService.computePayroll(existing.employee_id, pYear, pMonth, { companyName: companyOverride || undefined });
-      prRecord = await payrollService.upsertPayrollRecord(existing.employee_id, comp, req.user.id, 'PENDING_APPROVAL');
+      const comp = await payrollService.computePayroll(salaryId, pYear, pMonth, { companyName: companyOverride || undefined });
+      prRecord = await payrollService.upsertPayrollRecord(salaryId, comp, req.user.id, 'PENDING_APPROVAL');
     }
 
     if (prRecord?.id && !existing.payroll_record_id) {
@@ -450,7 +452,12 @@ router.get('/payslip-requests/:id/pdf', roleCheck('HR', 'SUPER_ADMIN'), async (r
       department: existing.department,
       joining_date: existing.joining_date,
       company_name: companyOverride || existing.company_name || null,
-      bank_account_number: existing.bank_account_number || null
+      branch_office: existing.branch_office || null,
+      work_location: existing.work_location || null,
+      bank_name: existing.bank_name || null,
+      bank_account_number: existing.bank_account_number || null,
+      epf_number: existing.epf_number || null,
+      uan_number: existing.uan_number || null
     };
     const attSummary = (prRecord?.attendance_summary && typeof prRecord.attendance_summary === 'object' && Object.keys(prRecord.attendance_summary).length > 0)
       ? prRecord.attendance_summary

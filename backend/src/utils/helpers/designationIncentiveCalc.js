@@ -301,6 +301,6 @@ const validateIncentivePlan = (body = {}, banks = new Map()) => {
 
 module.exports = {
   validateDesignationRule, validateIncentivePlan, bankCategorySets, calculateCrossSale,
-  DESIGNATIONS, goLiveMonth, isGoLiveMonth, monthKey, money, designationCode,
+  DESIGNATIONS, isDay, goLiveMonth, isGoLiveMonth, monthKey, money, designationCode,
   priorityCategory, categoryRate, classifyCard, slabRate, slabsOf, calculateBank, recoveryRate
 };

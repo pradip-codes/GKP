@@ -105,26 +105,30 @@ const INCENTIVE_MONTH_TS_SQL = `COALESCE(
 /**
  * Every non-terminated employee row of the same person as `employeeId` (same user,
  * employee code, 10-digit mobile or email — the criteria of resolveLinkedEmployeeIds),
- * `employeeId` first.
+ * `employeeId` first. An automatic staff profile can hold a placeholder instead of the mobile and email
+ * (they are unique, and the real profile has them): then the mobile and email of its login count.
+ * Two different mobiles are two people, even with the same email.
  */
 async function resolveLinkedIncentiveEmployeeIds(employeeId, db = query) {
   if (!employeeId) return [];
   const { rows } = await db(`
-    WITH me AS (
-      SELECT id, user_id,
-             NULLIF(TRIM(COALESCE(employee_id, '')), '') AS code,
-             RIGHT(REGEXP_REPLACE(COALESCE(mobile_number, ''), '[^0-9]', '', 'g'), 10) AS mobile10,
-             NULLIF(LOWER(TRIM(COALESCE(email_id, ''))), '') AS email
-      FROM employees WHERE id = $1
-    )
+    WITH people AS (
+      SELECT e.id, e.user_id, e.employee_status,
+             NULLIF(TRIM(COALESCE(e.employee_id, '')), '') AS code,
+             RIGHT(CASE WHEN LENGTH(REGEXP_REPLACE(COALESCE(e.mobile_number, ''), '[^0-9]', '', 'g')) >= 10
+               THEN REGEXP_REPLACE(e.mobile_number, '[^0-9]', '', 'g')
+               ELSE REGEXP_REPLACE(COALESCE(u.mobile, ''), '[^0-9]', '', 'g') END, 10) AS mobile10,
+             ARRAY_REMOVE(ARRAY[NULLIF(LOWER(TRIM(e.email_id::text)), ''), NULLIF(LOWER(TRIM(u.email::text)), '')], NULL) AS emails
+      FROM employees e LEFT JOIN users u ON u.id = e.user_id
+    ), me AS (SELECT * FROM people WHERE id = $1)
     SELECT e.id
-    FROM employees e, me
+    FROM people e, me
     WHERE e.id = me.id
        OR (COALESCE(e.employee_status::text, 'ACTIVE') <> 'TERMINATED' AND (
             (me.user_id IS NOT NULL AND e.user_id = me.user_id)
-         OR (me.code IS NOT NULL AND e.employee_id = me.code)
-         OR (LENGTH(me.mobile10) = 10 AND RIGHT(REGEXP_REPLACE(COALESCE(e.mobile_number, ''), '[^0-9]', '', 'g'), 10) = me.mobile10)
-         OR (me.email IS NOT NULL AND LOWER(TRIM(COALESCE(e.email_id, ''))) = me.email)
+         OR (me.code IS NOT NULL AND e.code = me.code)
+         OR (LENGTH(me.mobile10) = 10 AND e.mobile10 = me.mobile10)
+         OR (e.emails && me.emails AND (LENGTH(e.mobile10) < 10 OR LENGTH(me.mobile10) < 10 OR e.mobile10 = me.mobile10))
        ))
     ORDER BY (e.id = me.id) DESC
   `, [employeeId]);

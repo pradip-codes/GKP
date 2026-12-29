@@ -256,6 +256,7 @@ export default function EmployeePayrollScreen() {
                 <View style={[styles.cardBox, card, { padding: 16, backgroundColor: colors.primary, borderColor: colors.primary }]}>
                   <Text style={{ color: '#D1FAE5', fontSize: 11, fontWeight: '700', textTransform: 'uppercase' }}>Net Pay — {MONTHS[selMonth - 1]} {selYear}</Text>
                   <Text style={{ color: '#FFF', fontSize: 30, fontWeight: '900', marginTop: 4 }}>{fmt(computed?.netPay ?? record?.net_pay)}</Text>
+                  <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700', marginTop: 6 }}>Offered salary: {fmt(salary?.offered_salary)} / month</Text>
                   <View style={{ flexDirection: 'row', gap: 14, marginTop: 8 }}>
                     <Text style={{ color: '#A7F3D0', fontSize: 11 }}>Gross: {fmt(computed?.grossEarnings ?? record?.gross_earnings)}</Text>
                     <Text style={{ color: '#FECACA', fontSize: 11 }}>Deductions: -{fmt(computed?.totalDeductions ?? record?.total_deductions)}</Text>
@@ -267,6 +268,13 @@ export default function EmployeePayrollScreen() {
                   )}
                   {record && <View style={{ marginTop: 8, alignItems: 'flex-start' }}>{statusChip(record.status)}</View>}
                 </View>
+
+                {/* Why the net salary differs from the offered salary */}
+                {(salary?.notes || []).length > 0 && (
+                  <View style={[styles.cardBox, card, { padding: 14, borderColor: '#D97706' }]}>
+                    {salary.notes.map((text: string) => <Text key={text} style={{ color: colors.text, fontSize: 12, lineHeight: 18 }}>{text}</Text>)}
+                  </View>
+                )}
 
                 {/* Earnings */}
                 <View style={[styles.cardBox, card, { padding: 14 }]}>

@@ -3,9 +3,11 @@ const router = express.Router();
 const { query } = require('../../config/database');
 const payrollService = require('./payroll.service');
 const logger = require('../../config/logger');
+const { payrollProfile, ownProfileIds } = require('../../utils/helpers/salaryProfile');
 
 // This router is mounted inside employee.routes.js AFTER jwtAuth + resolveEmployee,
 // so req.employee (employees row) and req.user are already populated.
+// The salary can be on another profile of the same person: every query here covers all own profiles.
 
 function parseMonthYear(req, res) {
   const now = new Date();
@@ -24,12 +26,13 @@ router.get('/salary', async (req, res, next) => {
   try {
     const ym = parseMonthYear(req, res);
     if (!ym) return;
-    const view = await payrollService.getEmployeeMonthView(req.employee.id, ym.year, ym.month);
+    const ids = await ownProfileIds(req.employee);
+    const view = await payrollService.getEmployeeMonthView(await payrollProfile(ids, ym.year, ym.month), ym.year, ym.month);
 
     // Available months = months that have a payroll record OR current month
     const { rows: periodRows } = await query(
-      `SELECT DISTINCT year, month FROM payroll_records WHERE employee_id = $1 ORDER BY year DESC, month DESC LIMIT 12`,
-      [req.employee.id]
+      `SELECT DISTINCT year, month FROM payroll_records WHERE employee_id = ANY($1::uuid[]) ORDER BY year DESC, month DESC LIMIT 12`,
+      [ids]
     );
     const months = periodRows.map((r) => ({ year: r.year, month: r.month }));
     const now = new Date();
@@ -60,9 +63,9 @@ router.get('/payslips', async (req, res, next) => {
          ORDER BY (payroll_record_id = pr.id) DESC, COALESCE(requested_at, created_at) DESC
          LIMIT 1
        ) ps ON true
-       WHERE pr.employee_id = $1 AND pr.status IN ('APPROVED','PAID')
+       WHERE pr.employee_id = ANY($1::uuid[]) AND pr.status IN ('APPROVED','PAID')
        ORDER BY pr.year DESC, pr.month DESC`,
-      [req.employee.id]
+      [await ownProfileIds(req.employee)]
     );
     res.json({
       success: true,
@@ -102,8 +105,8 @@ router.get('/payslips/:id', async (req, res, next) => {
          ORDER BY (payroll_record_id = pr.id) DESC, COALESCE(requested_at, created_at) DESC
          LIMIT 1
        ) ps ON true
-       WHERE pr.id = $1 AND pr.employee_id = $2`,
-      [req.params.id, req.employee.id]
+       WHERE pr.id = $1 AND pr.employee_id = ANY($2::uuid[])`,
+      [req.params.id, await ownProfileIds(req.employee)]
     );
     if (rows.length === 0) return res.status(404).json({ success: false, message: 'Payslip not found' });
     const r = rows[0];
@@ -114,11 +117,11 @@ router.get('/payslips/:id', async (req, res, next) => {
       `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.bank_name, e.epf_number, e.uan_number, u.email,
               (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
        FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $1`,
-      [req.employee.id]
+      [r.employee_id]
     );
     const attSummary = (r.attendance_summary && typeof r.attendance_summary === 'object' && Object.keys(r.attendance_summary).length > 0)
       ? r.attendance_summary
-      : await payrollService.getAttendanceSummary(req.employee.id, r.year, r.month, emp[0]?.joining_date || null).catch(() => ({}));
+      : await payrollService.getAttendanceSummary(r.employee_id, r.year, r.month, emp[0]?.joining_date || null).catch(() => ({}));
     res.json({
       success: true,
       data: {
@@ -167,8 +170,8 @@ router.get('/payslips/:id/download', async (req, res, next) => {
          ORDER BY (payroll_record_id = pr.id) DESC, COALESCE(requested_at, created_at) DESC
          LIMIT 1
        ) ps ON true
-       WHERE pr.id = $1 AND pr.employee_id = $2`,
-      [req.params.id, req.employee.id]
+       WHERE pr.id = $1 AND pr.employee_id = ANY($2::uuid[])`,
+      [req.params.id, await ownProfileIds(req.employee)]
     );
     if (rows.length === 0) return res.status(404).json({ success: false, message: 'Payslip not found' });
     const r = rows[0];
@@ -188,12 +191,12 @@ router.get('/payslips/:id/download', async (req, res, next) => {
       `SELECT e.employee_id AS emp_code, e.full_name, e.designation, e.department, e.joining_date, e.company_name, e.branch_office, e.bank_name, e.epf_number, e.uan_number,
               (SELECT jd.bank_account_number FROM employee_joining_details jd WHERE jd.employee_id = e.id LIMIT 1) AS bank_account_number
        FROM employees e WHERE e.id = $1`,
-      [req.employee.id]
+      [r.employee_id]
     );
     const e = emp[0] || {};
     let attSummary = (r.attendance_summary && typeof r.attendance_summary === 'object' && Object.keys(r.attendance_summary).length > 0)
       ? r.attendance_summary
-      : await payrollService.getAttendanceSummary(req.employee.id, r.year, r.month, e.joining_date || null).catch(() => ({}));
+      : await payrollService.getAttendanceSummary(r.employee_id, r.year, r.month, e.joining_date || null).catch(() => ({}));
 
     const doc = new PDFDocument({ margin: 36, size: 'A4' });
     res.setHeader('Content-Type', 'application/pdf');
@@ -255,7 +258,7 @@ router.get('/documents/:id/download', async (req, res, next) => {
 router.get('/pf-summary', async (req, res, next) => {
   try {
     const year = parseInt(req.query.year || new Date().getFullYear(), 10);
-    const ytd = await payrollService.getEmployeePfYtd(req.employee.id, year);
+    const ytd = await payrollService.getEmployeePfYtd(await ownProfileIds(req.employee), year);
     const { rows: emp } = await query(
       `SELECT pan_number, aadhaar_number FROM employee_joining_details WHERE employee_id = $1`,
       [req.employee.id]

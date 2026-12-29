@@ -7,6 +7,7 @@ const { v4: uuidv4 } = require('uuid');
 const { query, getClient } = require('../../config/database');
 const payrollService = require('./payroll.service');
 const logger = require('../../config/logger');
+const { ensureSalaryCtcColumns } = require('../../utils/helpers/salaryProfile');
 
 // Mounted inside hr.routes.js — jwtAuth + roleCheck('HR','ADMIN','SUPER_ADMIN') already applied.
 
@@ -45,49 +46,57 @@ router.get('/salary-structure/:employeeId', async (req, res, next) => {
   try {
     const structure = await payrollService.resolveSalaryStructure(req.params.employeeId);
     const { rows } = await query(
-      `SELECT * FROM employee_salary_structures WHERE employee_id = $1 ORDER BY effective_from DESC LIMIT 1`,
+      `SELECT * FROM employee_salary_structures WHERE employee_id = $1 ORDER BY is_active DESC, effective_from DESC LIMIT 1`,
       [req.params.employeeId]
     );
     res.json({ success: true, data: { resolved: structure, record: rows[0] || null } });
   } catch (err) { next(err); }
 });
 
+const SALARY_PARTS = ['basic', 'da', 'hra', 'conveyance', 'medical_allowance', 'special_allowance', 'other_fixed_allowance'];
+
 // PUT /api/v1/hr/payroll/salary-structure/:employeeId — upsert active structure
+// The total is the offered salary. It is saved everywhere the salary is shown, all together or not at all.
 router.put('/salary-structure/:employeeId', async (req, res, next) => {
+  const { employeeId } = req.params;
+  const parts = SALARY_PARTS.map((key) => (String(req.body?.[key] ?? '').trim() === '' ? 0 : Number(req.body[key])));
+  const total = Math.round(parts.reduce((sum, n) => sum + n, 0) * 100) / 100;
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return res.status(400).json({ success: false, message: 'Salary amounts must be numbers of ₹0 or more' });
+  if (!(total > 0)) return res.status(400).json({ success: false, message: 'The salary must be more than ₹0. Nothing was saved.' });
+  if (total > 99999999) return res.status(400).json({ success: false, message: 'The salary is too high. Nothing was saved.' });
+
+  const client = await getClient().catch(next);
+  if (!client) return undefined;
+  let saved;
   try {
-    const { basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from } = req.body;
-    const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
-
-    await query(
-      `UPDATE employee_salary_structures SET is_active = false, updated_at = NOW()
-       WHERE employee_id = $1 AND is_active = true`,
-      [req.params.employeeId]
+    await ensureSalaryCtcColumns();
+    await client.query('BEGIN');
+    const { rowCount } = await client.query(
+      `UPDATE employees SET offered_salary = $1, annual_ctc = $2, updated_at = NOW() WHERE id = $3`, [total, Math.round(total * 12), employeeId]
     );
-
-    const { rows } = await query(
+    if (!rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Employee not found' });
+    }
+    await client.query(`UPDATE employee_salary_structures SET is_active = false, updated_at = NOW() WHERE employee_id = $1 AND is_active = true`, [employeeId]);
+    ({ rows: [saved] } = await client.query(
       `INSERT INTO employee_salary_structures
          (employee_id, basic, da, hra, conveyance, medical_allowance, special_allowance, other_fixed_allowance, effective_from, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9::date, CURRENT_DATE),$10)
        RETURNING *`,
-      [
-        req.params.employeeId,
-        num(basic), num(da), num(hra), num(conveyance), num(medical_allowance),
-        num(special_allowance), num(other_fixed_allowance),
-        effective_from || null, req.user.id
-      ]
-    );
-    // resolveSalaryStructure treats employees.offered_salary as authoritative —
-    // keep it in sync with the structure total or HR edits would be ignored.
-    const structureTotal = Math.round(
-      (num(basic) + num(da) + num(hra) + num(conveyance) + num(medical_allowance)
-        + num(special_allowance) + num(other_fixed_allowance)) * 100,
-    ) / 100;
-    await query(
-      `UPDATE employees SET offered_salary = $1, updated_at = NOW() WHERE id = $2`,
-      [structureTotal, req.params.employeeId]
-    );
-    res.json({ success: true, message: 'Salary structure saved', data: rows[0] });
-  } catch (err) { next(err); }
+      [employeeId, ...parts, req.body.effective_from || null, req.user.id]
+    ));
+    // The copy on the joining form, shown on the profile
+    await client.query(`UPDATE employee_joining_details SET offered_salary = $1, annual_ctc = $2, updated_at = NOW() WHERE employee_id = $3`, [total, Math.round(total * 12), employeeId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    return next(err);
+  } finally {
+    client.release();
+  }
+  const pending = await payrollService.afterSalaryChange(employeeId);
+  return res.json({ success: true, message: `Salary structure saved.${pending}`, data: saved });
 });
 
 // ── Payroll Generation & Records ──────────────────────────────────────────────
@@ -311,17 +320,42 @@ router.get('/payslip-requests', async (req, res, next) => {
 });
 
 // POST /api/v1/hr/payroll/payslip-requests/:id/approve
+// Approving lets the employee download the payslip, so the payroll of the month must be approved first.
 router.post('/payslip-requests/:id/approve', async (req, res, next) => {
+  const client = await getClient().catch(next);
+  if (!client) return undefined;
   try {
-    const { rows } = await query(
-      `UPDATE payslip_requests SET status = 'APPROVED', reviewed_by = $2, reviewed_at = NOW(),
-              rejection_reason = NULL, updated_at = NOW()
-       WHERE id = $1 AND status = 'PENDING' RETURNING *`,
-      [req.params.id, req.user.id]
+    await client.query('BEGIN');
+    const { rows: [request] } = await client.query(`SELECT id, employee_id, year, month FROM payslip_requests WHERE id = $1 AND status = 'PENDING' FOR UPDATE`, [req.params.id]);
+    if (!request) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Request not found or already reviewed' });
+    }
+    const salaryId = await payrollService.getSalaryProfileId(request.employee_id, request.year, request.month);
+    const { rows: [record] } = await client.query(
+      `SELECT id FROM payroll_records WHERE employee_id = $1 AND year = $2 AND month = $3 AND status IN ('APPROVED', 'PAID') FOR SHARE`,
+      [salaryId, request.year, request.month]
     );
-    if (rows.length === 0) return res.status(404).json({ success: false, message: 'Request not found or already reviewed' });
-    res.json({ success: true, message: 'Payslip request approved — employee can now download', data: rows[0] });
-  } catch (err) { next(err); }
+    if (!record) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Approve the payroll of this month first' });
+    }
+    // A payroll can be linked to one request only
+    await client.query(`UPDATE payslip_requests SET payroll_record_id = NULL WHERE payroll_record_id = $1 AND id <> $2`, [record.id, request.id]);
+    const { rows } = await client.query(
+      `UPDATE payslip_requests SET status = 'APPROVED', payroll_record_id = $3, reviewed_by = $2, reviewed_at = NOW(),
+              rejection_reason = NULL, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [request.id, req.user.id, record.id]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, message: 'Payslip request approved — employee can now download', data: rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    return next(err);
+  } finally {
+    client.release();
+  }
 });
 
 // POST /api/v1/hr/payroll/payslip-requests/:id/reject { reason }

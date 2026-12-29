@@ -112,7 +112,16 @@ const SCHEMA = `
   CREATE TABLE employee_hierarchy (employee_id UUID, team_leader_id UUID, manager_id UUID, branch_head_id UUID, hierarchy_level TEXT, assigned_at TIMESTAMPTZ DEFAULT NOW(), is_active BOOLEAN DEFAULT true);
   CREATE TABLE employee_bank_assignments (employee_id UUID, bank_id UUID);
   CREATE TABLE employee_salary_structures (employee_id UUID, basic NUMERIC, da NUMERIC, hra NUMERIC, conveyance NUMERIC, medical_allowance NUMERIC,
-    special_allowance NUMERIC, other_fixed_allowance NUMERIC, effective_from DATE, is_active BOOLEAN);
+    special_allowance NUMERIC, other_fixed_allowance NUMERIC, effective_from DATE, is_active BOOLEAN DEFAULT true, id UUID DEFAULT uuid_generate_v4(), created_by UUID, updated_at TIMESTAMPTZ);
+  ALTER TABLE employees ADD candidate_id UUID, ADD work_location TEXT, ADD whatsapp_number TEXT, ADD date_of_birth DATE, ADD gender TEXT, ADD employment_type TEXT, ADD emergency_contact_name TEXT,
+    ADD emergency_contact_number TEXT, ADD current_address TEXT, ADD permanent_address TEXT, ADD bank_name TEXT, ADD epf_number TEXT, ADD uan_number TEXT;
+  CREATE TABLE employee_joining_details (employee_id UUID, offered_salary NUMERIC, joining_date DATE, bank_account_number TEXT, full_name TEXT, mobile_number TEXT, email_id TEXT, designation TEXT, department TEXT,
+    reporting_manager TEXT, work_location TEXT, date_of_birth DATE, gender TEXT, whatsapp_number TEXT, emergency_contact_name TEXT, emergency_contact_number TEXT, current_address TEXT, permanent_address TEXT,
+    employment_type TEXT, bank_account_holder_name TEXT, ifsc_code TEXT, pan_number TEXT, aadhaar_number TEXT, updated_at TIMESTAMPTZ);
+  CREATE TABLE employee_candidates (id UUID, reference_code TEXT, offered_salary NUMERIC, updated_at TIMESTAMPTZ);
+  CREATE TABLE payslip_requests (id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), employee_id UUID, payroll_record_id UUID UNIQUE, month INTEGER, year INTEGER, salary_month TEXT, status TEXT, rejection_reason TEXT,
+    review_note TEXT, reviewed_by UUID, reviewed_at TIMESTAMPTZ, requested_at TIMESTAMPTZ, payslip_file_key TEXT, payslip_file_name TEXT, payslip_file_url TEXT, payroll_verified BOOLEAN,
+    created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
   CREATE TABLE employee_attendance (id UUID DEFAULT uuid_generate_v4(), employee_id UUID, attendance_date DATE, status TEXT);
   CREATE TABLE employee_bonus_transactions (employee_id UUID, bonus_amount NUMERIC, status TEXT, paid_at TIMESTAMPTZ, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ);
   CREATE TABLE wallet_ledger (id UUID PRIMARY KEY, partner_id UUID, application_id UUID, credit NUMERIC, transaction_type TEXT, description TEXT, status TEXT, reference_number TEXT);
@@ -163,6 +172,11 @@ const one = async (sql, params) => (await run(sql, params)).rows[0];
   app.use((req, res, next) => { req.user = { ...currentUser }; next(); });
   app.use('/employees', require('../modules/employee-management/employee-management.routes'));
   app.use('/hr/payroll', require('../modules/payroll/payroll.hr.routes'));
+  app.use('/hr', require('../modules/hr/hr.payslips-attendance.routes'));
+  // What employee.routes.js does before these routers: the profile of the login
+  const asEmployee = async (req, res, next) => { req.employee = await one(`SELECT * FROM employees WHERE user_id = $1`, [req.user.id]); next(); };
+  app.use('/employee/payroll', asEmployee, require('../modules/payroll/payroll.employee.routes'));
+  app.use('/employee', asEmployee, require('../modules/employee/employee.hr.routes'));
   app.get('/my-performance', getMyPerformance);
   app.put('/app/:id/commission', applications.updateCommission);
   app.post('/app/manual', applications.manualCommission);
@@ -373,6 +387,115 @@ const one = async (sql, params) => (await run(sql, params)).rows[0];
     assert.deepStrictEqual(stored.map((r) => r.amount), [100, 150]);
     await release(...stored.map((r) => r.id));
     assert.strictEqual(incentiveLine(await generate(person, 10)).amount, 250);
+  });
+
+  // ── Offered salary → My Salary → payroll → payslip ──
+  const [U_DUP, DUP, REAL, U_STRANGER, STRANGER, SOLO] = [60, 61, 62, 63, 64, 65].map(id);
+  const workDays = (month, from = 1) => run(`
+    INSERT INTO employee_attendance (employee_id, attendance_date, status)
+    SELECT $1, d::date, 'PRESENT' FROM generate_series(MAKE_DATE(2026, $2, $3)::timestamp, MAKE_DATE(2026, $2, 1) + INTERVAL '1 month' - INTERVAL '1 day', INTERVAL '1 day') d WHERE EXTRACT(DOW FROM d) <> 0`,
+  [month.employee, month.month, from]);
+  const asDup = { id: U_DUP, role: 'EMPLOYEE' };
+  const mySalary = async (month) => (await good('GET', `/employee/payroll/salary?year=2026&month=${month}`, null, asDup)).data;
+  const recordOf = (employeeId, month) => one(`SELECT * FROM payroll_records WHERE employee_id = $1 AND year = 2026 AND month = $2`, [employeeId, month]);
+
+  await test('two profiles: My Salary, payroll and payslip use the one with the salary, with the attendance of the login', async () => {
+    await run(`INSERT INTO users (id, full_name, role, mobile, email) VALUES ($1, 'Dina', 'EMPLOYEE', '+91 98765 00001', 'dina@example.test'), ($2, 'Other', 'EMPLOYEE', '9876500002', 'other@example.test')`, [U_DUP, U_STRANGER]);
+    await run(`INSERT INTO employees (id, user_id, employee_id, full_name, designation, mobile_number, email_id, offered_salary, joining_date, bank_name, branch_office, epf_number, uan_number) VALUES
+      ($1, $2, 'ADM-0001', 'Dina', 'Admin', 'ADMOBA1B2C', 'staff-1@staff.local', 0, '2026-10-20', NULL, NULL, NULL, NULL),
+      ($3, NULL, 'CAND1', 'Dina', 'Admin', '9876500001', 'dina@example.test', 25000, '2025-01-01', 'HDFC Bank', 'PUNE - MAHARASHTRA', 'EPF1', 'UAN1'),
+      ($4, $5, 'CAND2', 'Other', 'Admin', '9876500002', 'DINA@example.test ', 99000, '2025-01-01', NULL, NULL, NULL, NULL)`, [DUP, U_DUP, REAL, STRANGER, U_STRANGER]);
+    await workDays({ employee: DUP, month: 10 });
+    const october = await mySalary(10);
+    assert.deepStrictEqual([october.offered_salary, october.computed.grossEarnings, october.computed.netPay, october.notes], [25000, 25000, 23300, []]);
+    assert.strictEqual((await mySalary(9)).notes.length, 1, 'no attendance in September is explained');
+
+    await good('POST', '/hr/payroll/generate', { year: 2026, month: 10, employee_ids: [DUP, REAL] });
+    assert.strictEqual(await recordOf(DUP, 10), undefined, 'no payroll for the ₹0 profile');
+    assert.strictEqual(Number((await recordOf(REAL, 10)).net_pay), 23300);
+
+    const asked = await call('POST', '/employee/payslip-requests', { salary_month: '2026-10' }, asDup);
+    assert.strictEqual(asked.status, 201, JSON.stringify(asked.body));
+    const requestId = asked.body.data.id;
+    assert.strictEqual((await one(`SELECT employee_id FROM payslip_requests WHERE id = $1`, [requestId])).employee_id, REAL);
+    const early = await call('POST', `/hr/payroll/payslip-requests/${requestId}/approve`);
+    assert.deepStrictEqual([early.status, /payroll of this month first/.test(early.body.message)], [409, true]);
+
+    // HR preview: every detail of the employee reaches the PDF
+    const pdf = require('../modules/payroll/payslipPdf.service');
+    const draw = pdf.streamPayslipPdf;
+    let shown;
+    pdf.streamPayslipPdf = (doc, record, employee, attendance) => { shown = employee; return draw(doc, record, employee, attendance); };
+    const file = async (url, user) => { currentUser = user; const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`); return [res.status, Buffer.from(await res.arrayBuffer()).subarray(0, 4).toString()]; };
+    assert.deepStrictEqual(await file(`/hr/payslip-requests/${requestId}/pdf`, admin), [200, '%PDF']);
+    assert.deepStrictEqual([shown.bank_name, shown.branch_office, shown.epf_number, shown.uan_number], ['HDFC Bank', 'PUNE - MAHARASHTRA', 'EPF1', 'UAN1']);
+
+    const record = await recordOf(REAL, 10);
+    await good('POST', `/hr/payroll/records/${record.id}/approve`);
+    await good('POST', `/hr/payroll/payslip-requests/${requestId}/approve`);
+    const list = (await good('GET', '/employee/payroll/payslips', null, asDup)).data;
+    assert.deepStrictEqual(list.map((p) => [p.id, p.netPay, p.downloadable]), [[record.id, 23300, true]]);
+    assert.deepStrictEqual(await file(`/employee/payroll/payslips/${record.id}/download`, asDup), [200, '%PDF']);
+    assert.strictEqual(shown.bank_name, 'HDFC Bank');
+    assert.strictEqual((await file(`/employee/payroll/payslips/${record.id}/download`, { id: U_STRANGER, role: 'EMPLOYEE' }))[0], 404, 'another login never sees it');
+  });
+
+  const frozen = async () => JSON.stringify((await run(`SELECT * FROM payroll_records WHERE status IN ('APPROVED', 'PAID', 'REJECTED') ORDER BY id`)).rows);
+  await test('a new salary recalculates pending payrolls only; approved, paid and rejected ones stay identical', async () => {
+    await run(`INSERT INTO employees (id, employee_id, full_name, designation, mobile_number, email_id, offered_salary, joining_date) VALUES ($1, 'CAND3', 'Solo', 'Admin', '9876500003', 'solo@example.test', 0, '2025-01-01')`, [SOLO]);
+    await run(`INSERT INTO employee_joining_details (employee_id, offered_salary) VALUES ($1, 11000)`, [SOLO]);
+    for (const month of [7, 8, 9, 10]) { await workDays({ employee: SOLO, month }); await generate(SOLO, month); }
+    const zero = await recordOf(SOLO, 10);
+    assert.strictEqual(Number(zero.net_pay), 0);
+    const refused = await call('POST', `/hr/payroll/records/${zero.id}/approve`);
+    assert.deepStrictEqual([refused.status, /No salary is set/.test(refused.body.message)], [409, true]);
+    for (const [month, status] of [[7, 'PAID'], [8, 'APPROVED'], [9, 'REJECTED']]) await run(`UPDATE payroll_records SET status = $2 WHERE employee_id = $1 AND month = $3`, [SOLO, status, month]);
+    const before = await frozen();
+
+    const url = `/hr/payroll/salary-structure/${SOLO}`;
+    for (const body of [{}, { basic: '0' }, { basic: 'abc' }, { basic: 20000, hra: -5 }]) assert.strictEqual((await call('PUT', url, body)).status, 400, JSON.stringify(body));
+    assert.strictEqual((await call('PUT', `/hr/payroll/salary-structure/${id(999)}`, { basic: 20000 })).status, 404);
+    assert.strictEqual((await call('PUT', url, { basic: 20000, effective_from: 'nonsense' })).status, 500);
+    assert.strictEqual((await one(`SELECT offered_salary::float AS s FROM employees WHERE id = $1`, [SOLO])).s, 0, 'a failed save changes nothing');
+
+    const saved = await good('PUT', url, { basic: 12500, hra: 5000, conveyance: 2500, other_fixed_allowance: 5000 });
+    assert.match(saved.message, /calculated again: 1/);
+    const copies = await one(`SELECT e.offered_salary::float AS e, e.annual_ctc::float AS ctc, j.offered_salary::float AS j, j.annual_ctc::float AS jctc FROM employees e JOIN employee_joining_details j ON j.employee_id = e.id WHERE e.id = $1`, [SOLO]);
+    assert.deepStrictEqual(copies, { e: 25000, ctc: 300000, j: 25000, jctc: 300000 });
+    assert.strictEqual(Number((await recordOf(SOLO, 10)).net_pay), 23300);
+    // Opening and saving the form again keeps the salary
+    const { resolved } = (await good('GET', url)).data;
+    assert.strictEqual(resolved.basic + resolved.hra + resolved.conveyance + resolved.otherFixedAllowance, 25000);
+
+    const edited = await good('PUT', `/employees/${SOLO}`, { offered_salary: 30000 });
+    assert.match(edited.message, /calculated again: 1/);
+    assert.strictEqual(Number((await recordOf(SOLO, 10)).gross_earnings), 30000);
+    const kept = await good('PUT', `/employees/${SOLO}`, { offered_salary: 0 });
+    assert.match(kept.message, /salary was not changed/);
+    assert.deepStrictEqual([(await one(`SELECT offered_salary::float AS s FROM employees WHERE id = $1`, [SOLO])).s, (await one(`SELECT basic::float + hra::float + conveyance::float + other_fixed_allowance::float AS s FROM employee_salary_structures WHERE employee_id = $1 AND is_active`, [SOLO])).s], [30000, 30000]);
+    assert.strictEqual(await frozen(), before, 'approved, paid and rejected payrolls are identical');
+  });
+
+  await test('only a Super Admin corrects the joining date, and pending payrolls follow it', async () => {
+    const before = await frozen();
+    const put = (joining_date, user) => call('PUT', `/employees/${SOLO}`, { joining_date }, user);
+    assert.strictEqual((await put('2026-10-19', { id: ADMIN, role: 'ADMIN' })).status, 403);
+    assert.strictEqual((await put('2025-01-01', { id: ADMIN, role: 'ADMIN' })).status, 200, 'unchanged date is fine');
+    assert.strictEqual((await put('2026-02-31')).status, 400);
+    await run(`DELETE FROM employee_attendance WHERE employee_id = $1 AND attendance_date BETWEEN '2026-10-01' AND '2026-10-18'`, [SOLO]);
+    await good('PUT', `/employees/${SOLO}`, { joining_date: '2026-10-19' });
+    const deductions = (await recordOf(SOLO, 10)).deductions.filter((d) => d.amount > 0).map((d) => d.label);
+    assert.ok(deductions.some((l) => l.startsWith('Days Before Joining')) && !deductions.some((l) => l.startsWith('Absent')), deductions.join());
+    assert.strictEqual((await one(`SELECT TO_CHAR(joining_date, 'YYYY-MM-DD') AS d FROM employee_joining_details WHERE employee_id = $1`, [SOLO])).d, '2026-10-19');
+    assert.strictEqual(await frozen(), before);
+  });
+
+  await test('a salary that is only in the structure pays ESI like the same offered salary', async () => {
+    await run(`UPDATE employees SET offered_salary = 0, joining_date = '2025-01-01' WHERE id = $1`, [SOLO]);
+    await run(`UPDATE employee_salary_structures SET is_active = false`);
+    await run(`INSERT INTO employee_salary_structures (employee_id, basic, effective_from, is_active) VALUES ($1, 20000, '2025-01-01', true)`, [SOLO]);
+    const month = await payroll.computePayroll(SOLO, 2026, 7);
+    assert.deepStrictEqual([month.offeredSalary, month.deductions.find((d) => d.label === 'Employee ESI').amount], [20000, 150]);
   });
 
   await test('an employee application never gets a commission, by employee_id or by who submitted it', async () => {

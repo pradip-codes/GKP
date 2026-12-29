@@ -8,8 +8,9 @@ const { query, getClient } = require('../../config/database');
 const logger = require('../../config/logger');
 const { logAction } = require('../admin/audit.service');
 const { createNotification } = require('../notifications/service');
-const { PERSON_KEY_SQL, BRANCH_SQL } = require('../../utils/helpers/attendanceSql');
+const { BRANCH_SQL } = require('../../utils/helpers/attendanceSql');
 const { getKolkataTodayDate, sanitizeCsvField } = require('../attendance-reports/attendance-reports.service');
+const { PAYROLL_TARGETS_SQL } = require('../../utils/helpers/salaryProfile');
 const payroll = require('../payroll/payroll.service');
 const { streamPayslipPdf } = require('../payroll/payslipPdf.service');
 const { fail, requireReason } = require('./senior-hr.attendance.service');
@@ -69,22 +70,8 @@ const RECORDS = `(
   WHERE pr.year = $1 AND pr.month = $2
 ) x`;
 
-/**
- * Active staff who can get a payroll for the month, one profile per person. A person with two profiles must not be
- * paid twice: the profile that already has a payroll wins, then the one with a salary, then the one with a login.
- */
-const TARGETS = `(
-  SELECT DISTINCT ON (person) * FROM (
-    SELECT ${PERSON_KEY_SQL} AS person, e.id, e.full_name, e.employee_id AS code, ${BRANCH_SQL} AS branch, pr.status, e.joining_date::date AS joined, e.user_id, e.created_at,
-      (COALESCE(e.offered_salary, 0) > 0 OR EXISTS (SELECT 1 FROM employee_salary_structures s WHERE s.employee_id = e.id AND s.is_active)) AS has_salary
-    FROM employees e
-    LEFT JOIN users u ON u.id = e.user_id
-    LEFT JOIN payroll_records pr ON pr.employee_id = e.id AND pr.year = $1 AND pr.month = $2
-    WHERE e.employee_status = 'ACTIVE'
-  ) profiles
-  ORDER BY person, CASE WHEN status IN ('APPROVED', 'PAID') THEN 0 WHEN status IS NOT NULL THEN 1 ELSE 2 END, has_salary DESC, (user_id IS NOT NULL) DESC,
-    CASE WHEN code ~ '^CAND' THEN 0 WHEN code ~ '^EMP' THEN 1 ELSE 2 END, created_at ASC NULLS LAST, id ASC
-) x`;
+// Active staff who can get a payroll for the month, one profile per person: a person with two profiles must not be paid twice
+const TARGETS = PAYROLL_TARGETS_SQL;
 const JOINED = ` (x.joined IS NULL OR x.joined <= (MAKE_DATE($1::int, $2::int, 1) + INTERVAL '1 month' - INTERVAL '1 day')::date)`;
 
 const listRecords = async (actor, filters = {}) => {
