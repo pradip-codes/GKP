@@ -46,7 +46,48 @@ const typeRulesSQL = (column) => {
   const value = `regexp_replace(regexp_replace(LOWER(COALESCE(${column}::text, '')), '[-_]+', ' ', 'g'), '\\y(long|short|mid) ?term\\y', ' ', 'g')`;
   return `CASE ${INSURANCE_TYPE_RULES.map(([slug, pattern]) => `WHEN ${value} ~ '${pattern.source.replace(/\\b/g, '\\y')}' THEN '${slug}'`).join(' ')} END`;
 };
-const insuranceTypeSQL = (alias) => `COALESCE(${['sub_category', 'category', 'name'].map((c) => typeRulesSQL(`${alias}.${c}`)).join(', ')}, 'general-insurance')`;
+const insuranceTypeSQL = (alias, nameColumn = 'name') => `COALESCE(${['sub_category', 'category', nameColumn].map((c) => typeRulesSQL(`${alias}.${c}`)).join(', ')}, 'general-insurance')`;
+
+/**
+ * The insurance_type filter of a list: "all", a slug, or a name with or without "Insurance" ("Health").
+ * @returns {string|null|undefined} 'all' or a slug; null when nothing was sent; undefined when it is not a known type
+ */
+const parseInsuranceTypeFilter = (value) => {
+  const sent = text(value).toLowerCase().replace(/[\s_-]+/g, '-');
+  if (!sent) return null;
+  if (sent === 'all') return 'all';
+  return INSURANCE_TYPE_SLUGS.find((slug) => sent === slug || `${sent}-insurance` === slug);
+};
+
+/** Condition on a "combined" row with category, sub_category and product_name; the type is the one the list shows. */
+const insuranceTypeFilterSQL = (type) => (type === 'all'
+  ? INSURANCE_APP_SQL
+  : `(${INSURANCE_APP_SQL} AND ${insuranceTypeSQL('combined', 'product_name')} = '${type}')`);
+
+/** Adds the policy columns of the insurance list to application rows (changes the rows). */
+const addPolicyDetails = async (q, rows) => {
+  if (rows.length === 0) return;
+  const { rows: policies } = await q(`
+    SELECT a.id, ia.policy_type, ia.sum_insured, ia.policy_tenure, ia.policy_number, p.insurance_provider,
+      COALESCE(NULLIF(ia.premium_amount, 0), p.premium_amount) AS premium_amount
+    FROM applications a
+    LEFT JOIN insurance_applications ia ON ia.application_id = a.id
+    LEFT JOIN products p ON p.id = a.product_id
+    WHERE a.id = ANY($1::uuid[])
+  `, [rows.map((r) => r.id)]);
+  const byId = new Map(policies.map((p) => [String(p.id), p]));
+  const amount = (v) => (Number(v) > 0 ? Number(v) : null);
+  for (const row of rows) {
+    const policy = byId.get(String(row.id)) || {};
+    row.insurance_type_slug = getInsuranceTypeSlug(row);
+    row.insurance_provider = policy.insurance_provider || null;
+    row.policy_type = policy.policy_type || null;
+    row.sum_insured = amount(policy.sum_insured);
+    row.policy_tenure = policy.policy_tenure || null;
+    row.premium_amount = amount(policy.premium_amount);
+    row.policy_number = policy.policy_number || null;
+  }
+};
 
 /** insurance_applications column that holds the type-specific form values. */
 const detailsColumnFor = (slug) => `${INSURANCE_TYPE_SLUGS.includes(slug) ? slug.split('-')[0] : 'general'}_customer_details`;
@@ -478,6 +519,7 @@ const maskInsurancePan = (pan) => {
 
 module.exports = {
   INSURANCE_TYPE_SLUGS, INSURANCE_TYPE_NAMES, POLICY_TYPES, INSURANCE_APP_SQL,
+  parseInsuranceTypeFilter, insuranceTypeFilterSQL, addPolicyDetails,
   filterInsuranceApplications, isInsuranceProduct, getInsuranceTypeSlug, detailsColumnFor, parsePolicyTypes,
   validateProductPolicy, validateInsuranceSubmission, validateRemarkFields, isRealDate,
   createLinkedInsuranceApplication, saveRemarkFields, readRemarkDetails, orInsuranceSQL,

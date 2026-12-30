@@ -2485,6 +2485,16 @@ const listApplications = async (req, res, next) => {
 
     const { status, partner_id, partner_id: q_partner_id, product_id, search, bank_id, process_by, operation_head_id, operation_head, member_id, category, from_date, to_date, start_date, end_date, period } = req.query;
 
+    // Insurance list: "all" or one of the five types. Without it nothing below changes.
+    const insuranceType = insurance.parseInsuranceTypeFilter(req.query.insurance_type);
+    if (insuranceType === undefined) {
+      return res.status(400).json({ success: false, message: `Unknown insurance type. Allowed: all, ${insurance.INSURANCE_TYPE_SLUGS.join(', ')}` });
+    }
+    if (insuranceType && isExportRequest && req.user?.is_sub_admin) {
+      return res.status(403).json({ success: false, message: 'Download and export actions are restricted for Sub Admin', code: 'SUB_ADMIN_EXPORT_RESTRICTED' });
+    }
+    const insuranceTypeFilterSQL = insuranceType ? ` AND ${insurance.insuranceTypeFilterSQL(insuranceType)}` : '';
+
     const targetPartnerId = q_partner_id || partner_id;
     const targetOpHeadId = isUuid(operation_head_id) ? operation_head_id : (isUuid(operation_head) ? operation_head : null);
 
@@ -2631,8 +2641,9 @@ const listApplications = async (req, res, next) => {
     const countQueryParams = [...baseQueryParams];
 
     // Super Admin Application Tracking only: filter by sourcing employee, and employee / partner code in the
-    // search bar. Every other role and every export keeps its SQL and parameters unchanged.
-    const canFilterByEmployee = userRole === 'SUPER_ADMIN' && !isExportRequest;
+    // search bar. Every other role and every export keeps its SQL and parameters unchanged, except the export of
+    // the insurance list, which must hold the same rows as the screen.
+    const canFilterByEmployee = userRole === 'SUPER_ADMIN' && (!isExportRequest || !!insuranceType);
     const employeeRef = canFilterByEmployee && typeof req.query.employee_id === 'string' && req.query.employee_id.trim()
       ? req.query.employee_id.trim()
       : null;
@@ -2668,7 +2679,8 @@ const listApplications = async (req, res, next) => {
       to_date: validToDate,
       scope: validScope,
       employee_id: employeeRef,
-      include_leads: includeLeads
+      include_leads: includeLeads,
+      insurance_type: insuranceType
     });
 
     if (!isExportRequest) {
@@ -2954,6 +2966,9 @@ const listApplications = async (req, res, next) => {
       countCategorySQL = `COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text)`;
     }
 
+    // Same category as the list rows, so the KPI numbers match the insurance list
+    if (insuranceType) countCategorySQL = `COALESCE(NULLIF(a.metadata->>'category', ''), p.category::text)`;
+
     let partnerTeamScopeSQL;
     if (isPartnerOrTeam) {
       partnerTeamScopeSQL = `
@@ -3236,7 +3251,7 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}${listEmployeeSQL.filter}
+        ${kycOperatorFilterSQL}${listEmployeeSQL.filter}${insuranceTypeFilterSQL}
       ORDER BY combined.created_at DESC, combined.id DESC
       LIMIT $15::int OFFSET $16::int
     `;
@@ -3377,7 +3392,7 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}${countEmployeeSQL.filter}
+        ${kycOperatorFilterSQL}${countEmployeeSQL.filter}${insuranceTypeFilterSQL}
     `;
 
     // Compute canonical status counts scoped to user role & bank filters
@@ -3472,7 +3487,7 @@ const listApplications = async (req, res, next) => {
         ${cardActivationFilterSQL}
         ${querableOperatorFilterSQL}
         ${curableOperatorFilterSQL}
-        ${kycOperatorFilterSQL}${countEmployeeSQL.filter}
+        ${kycOperatorFilterSQL}${countEmployeeSQL.filter}${insuranceTypeFilterSQL}
       GROUP BY 1
     `;
 
@@ -3505,6 +3520,7 @@ const listApplications = async (req, res, next) => {
     const rows = listResult.rows;
     if (isCurableOperatorUser) rows.forEach((r) => { delete r.curable_queue_code; }); // filter key only
     rows.forEach((r) => { r.status_group = groupOfBucket(r.status_bucket); }); // what the badge shows
+    if (insuranceType) await insurance.addPolicyDetails(query, rows);
     // SBI bank-dump data is internal: never sent to external partners.
     if (userRole === 'PARTNER') rows.forEach((r) => { delete r.sbi_dump; delete r.axis_dump; });
     // Insurance exports are masked for every role; other rows are left to the caller's own rules.

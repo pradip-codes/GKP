@@ -1,5 +1,6 @@
 /**
  * Insurance module: policy validation, access scope, masking and the products / insurance controllers (database mocked).
+ * The Super Admin insurance list runs on real SQL (in memory, see helpers/pgliteDb.js) and is skipped without PGlite.
  * Run: node src/tests/test_insurance_module.js
  */
 const assert = require('assert');
@@ -16,7 +17,7 @@ let respond = () => [];
 const db = require('../config/database');
 db.query = async (sql, params = []) => {
   calls.push({ sql, params });
-  const rows = respond(sql, params) || [];
+  const rows = (await respond(sql, params)) || [];
   return { rows, rowCount: rows.length };
 };
 let client = null; // the transaction client of the test that needs one
@@ -33,6 +34,8 @@ const products = require('../modules/products/controller');
 const whatsapp = require('../modules/whatsapp/whatsapp.controller');
 const applications = require('../modules/crm/application.controller');
 const superAdmin = require('../modules/super-admin/controller');
+const { buildApplicationListCacheKey } = require('../services/applicationCache.service');
+const { createTestDb, SCHEMA } = require('./helpers/pgliteDb');
 
 let passed = 0;
 const test = async (name, fn) => { calls.length = 0; respond = () => []; await fn(); passed++; console.log(`  ok - ${name}`); };
@@ -555,6 +558,165 @@ const OPERATOR = { id: 'u-op', role: 'ADMIN', designation: 'Administrative Opera
       assert.strictEqual((await read(handler, req, { ...row, brochure_key: 'kyc/secret.pdf' })).brochure_url, null);
     }
   });
+
+  await test('insurance type filter: names and slugs are read, unknown types are refused, other lists stay the same', async () => {
+    for (const [sent, expected] of [['all', 'all'], ['ALL', 'all'], ['Health', 'health-insurance'], ['life', 'life-insurance'], ['Term Insurance', 'term-insurance'],
+      ['general-insurance', 'general-insurance'], ['motor_insurance', 'motor-insurance'], ['', null], [undefined, null], ['cards', undefined], ["x' OR 1=1", undefined], ['insurance', undefined]]) {
+      assert.strictEqual(ins.parseInsuranceTypeFilter(sent), expected, String(sent));
+    }
+    const list = async (query, user = SUPER) => {
+      calls.length = 0;
+      const out = await run(applications.listApplications, { user: { ...user, id: '77777777-7777-4777-8777-777777777777' }, query });
+      return { ...out, sql: calls.filter(c => /\) combined/.test(c.sql)) };
+    };
+    const refused = await list({ insurance_type: 'cards' });
+    assert.deepStrictEqual([refused.status, refused.sql.length], [400, 0]);
+    for (const query of [{}, { category: 'insurance' }, { category: 'credit_card' }]) {
+      const { status, sql } = await list(query);
+      assert.strictEqual(status, 200);
+      assert.ok(sql.length >= 2 && sql.every(c => !c.sql.includes("'motor-insurance'")), JSON.stringify(query));
+      assert.ok(!calls.some(c => /insurance_applications/.test(c.sql)));
+    }
+    const typed = await list({ insurance_type: 'motor', status: 'approved' });
+    assert.strictEqual(typed.sql.length, 3); // rows, total and KPI counts
+    typed.sql.forEach(c => { checkPlaceholders(c); assert.ok(c.sql.includes(ins.insuranceTypeFilterSQL('motor-insurance'))); });
+    // A Sub Admin acts as Super Admin, except for exports
+    assert.strictEqual((await list({ insurance_type: 'all', export: 'true' }, { ...SUPER, is_sub_admin: true })).status, 403);
+    assert.strictEqual((await list({ insurance_type: 'all' }, { ...SUPER, is_sub_admin: true })).status, 200);
+
+    const key = (insurance_type) => buildApplicationListCacheKey({ user: SUPER }, { category: 'insurance', insurance_type });
+    assert.strictEqual(new Set([undefined, 'all', ...ins.INSURANCE_TYPE_SLUGS].map(key)).size, 7);
+    assert.strictEqual(key(null), key(undefined));
+  });
+
+  const pglite = createTestDb();
+  if (pglite) {
+    const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const [EMP_USER, PARTNER_USER, EMP, PARTNER_ID, CUSTOMER] = [1, 2, 3, 4, 5].map(uid);
+    const admin = { ...SUPER, id: uid(9) };
+    const insert = (table, row) => pglite.query(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(row));
+    const real = async (query, user = admin) => {
+      respond = (sql, params) => pglite.query(sql, params).then(r => r.rows);
+      const out = await run(applications.listApplications, { user, query: { limit: '200', ...query } });
+      assert.strictEqual(out.status, 200, JSON.stringify(out.body));
+      return out.body;
+    };
+    const ids = (body) => body.data.map(r => r.id).sort();
+    const expected = []; // { id, type, group, by }
+
+    await test('Super Admin list, real SQL: setup', async () => {
+      await pglite.run(SCHEMA);
+      await pglite.run(`CREATE TABLE insurance_applications (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), application_id uuid UNIQUE, insurance_type_slug text, customer_name text, mobile text,
+        policy_type text, sum_insured numeric, policy_tenure text, premium_amount numeric, policy_number text, status text);
+        ALTER TABLE products ADD premium_amount numeric, ADD insurance_provider text;
+        ALTER TABLE applications ADD pan_number text;`);
+      await insert('users', { id: EMP_USER, full_name: 'Ravi Patil', role: 'EMPLOYEE', employee_id: 'EMP77' });
+      await insert('users', { id: PARTNER_USER, full_name: 'Neha Shah', role: 'PARTNER' });
+      await insert('employees', { id: EMP, user_id: EMP_USER, employee_id: 'EMP77', full_name: 'Ravi Patil' });
+      await insert('partner_profiles', { id: PARTNER_ID, user_id: PARTNER_USER, first_name: 'Neha', last_name: 'Shah', partner_code: 'GKP501' });
+      await insert('customers', { id: CUSTOMER, full_name: 'Amit Rao', mobile: '9876543210' });
+      let n = 100;
+      const addProduct = async (row) => { n += 1; await insert('products', { id: uid(n), premium_amount: 4999, insurance_provider: 'Acme', ...row }); return uid(n); };
+      const addApp = async (product_id, by, extra = {}) => {
+        n += 1;
+        const row = { id: uid(n), app_number: `APP${n}`, status: 'details_submitted', product_id, customer_id: CUSTOMER, pan_number: 'ABCDE1234F', created_at: '2026-06-10T10:00:00Z',
+          ...(by === 'employee' ? { employee_id: EMP, submitted_by: EMP_USER } : { partner_id: PARTNER_ID, submitted_by: PARTNER_USER }), ...extra };
+        await insert('applications', row);
+        return row.id;
+      };
+      // [status, bank decision, group]
+      const states = [['details_submitted', null, 'pending'], ['operational_verified', null, 'operational_verified'], ['approved', null, 'approved'], ['rejected', null, 'rejected'], ['cancelled', null, 'cancelled'], ['approved', 'In Process', 'operational_verified']];
+      for (const [i, type] of ins.INSURANCE_TYPE_SLUGS.entries()) {
+        const saved = await addProduct({ name: 'Care Secure', category: 'insurance', sub_category: ins.INSURANCE_TYPE_NAMES[i] });
+        const named = await addProduct({ name: ['Star Long Term Health Cover', 'LIC Whole Life Policy', 'HDFC Life Click 2 Protect Term Plan', 'Care Premium', 'Two Wheeler Cover'][i], category: 'insurance', sub_category: null });
+        for (const [k, [status, final_status, group]] of states.entries()) {
+          for (const by of ['employee', 'partner']) {
+            const id = await addApp(k % 2 ? named : saved, by, { status, final_status });
+            await insert('insurance_applications', { application_id: id, insurance_type_slug: type, policy_type: 'Individual', sum_insured: 500000 + k, policy_tenure: '1 Year', premium_amount: k ? 7000 : 0, policy_number: `P-${id.slice(-3)}`, status: 'submitted' });
+            expected.push({ id, type, group, by, k });
+          }
+        }
+        for (let extra = 0; extra < i; extra += 1) expected.push({ id: await addApp(saved, 'employee'), type, group: 'pending', by: 'employee', k: null }); // a different total per type
+      }
+      expected.push({ id: await addApp(null, 'partner', { metadata: { category: 'insurance', product_type: 'Term Insurance' } }), type: 'term-insurance', group: 'pending', by: 'partner', k: null });
+      // Never in the insurance list: cards and loans, whatever their name says, and rows typed in the Admin insurance page
+      await addApp(await addProduct({ name: 'Motor Club Card', category: 'credit_card', sub_category: null }), 'partner');
+      await addApp(await addProduct({ name: 'Life Loan', category: 'personal_loan', sub_category: null }), 'employee');
+      await insert('insurance_applications', { insurance_type_slug: 'health-insurance', customer_name: 'Typed by Admin', mobile: '9000000000', status: 'approved' });
+    });
+
+    await test('Super Admin list, real SQL: KPI card = filtered list = badge for all types and each of the five', async () => {
+      const web = await import(pathToFileURL(path.resolve(__dirname, '../../../frontend/src/utils/insuranceConfig.js')).href);
+      const typeOf = new Map(expected.map(e => [e.id, e]));
+      const totals = [];
+      for (const type of ['all', ...ins.INSURANCE_TYPE_SLUGS]) {
+        const own = expected.filter(e => type === 'all' || e.type === type);
+        const body = await real({ category: 'insurance', insurance_type: type });
+        assert.deepStrictEqual(ids(body), own.map(e => e.id).sort(), type);
+        assert.deepStrictEqual([body.pagination.total, body.status_counts.all], [own.length, own.length]);
+        for (const row of body.data) {
+          const e = typeOf.get(row.id);
+          assert.deepStrictEqual([row.insurance_type_slug, web.getInsuranceTypeSlug(row), row.status_group], [e.type, e.type, e.group], row.app_number);
+        }
+        let sum = 0;
+        for (const group of ['pending', 'operational_verified', 'approved', 'rejected', 'cancelled']) {
+          const inGroup = own.filter(e => e.group === group).map(e => e.id).sort();
+          const filtered = await real({ category: 'insurance', insurance_type: type, status: group });
+          assert.ok(inGroup.length > 0);
+          assert.deepStrictEqual([ids(filtered), filtered.pagination.total, body.status_counts[group], filtered.status_counts], [inGroup, inGroup.length, inGroup.length, body.status_counts], `${type} ${group}`);
+          sum += inGroup.length;
+        }
+        assert.strictEqual(sum, own.length);
+        if (type !== 'all') totals.push(own.length);
+      }
+      assert.strictEqual(new Set(totals).size >= 4, true); // the types really differ
+      assert.deepStrictEqual(ids(await real({ insurance_type: 'Health' })), expected.filter(e => e.type === 'health-insurance').map(e => e.id).sort());
+      const paged = [await real({ insurance_type: 'motor', limit: '7', page: '1' }), await real({ insurance_type: 'motor', limit: '7', page: '2' })];
+      assert.deepStrictEqual(paged.map(p => [p.data.length, p.pagination.total]), [[7, 16], [7, 16]]);
+      assert.strictEqual(new Set(paged.flatMap(ids)).size, 14);
+    });
+
+    await test('Super Admin list, real SQL: policy details, employee and partner rows, search by code, dates', async () => {
+      const { data } = await real({ insurance_type: 'all' });
+      const row = (match) => data.find(r => r.id === expected.find(match).id);
+      const employee = row(e => e.by === 'employee' && e.k === 1);
+      assert.deepStrictEqual([employee.policy_type, employee.sum_insured, employee.policy_tenure, employee.premium_amount, employee.policy_number, employee.insurance_provider],
+        ['Individual', 500001, '1 Year', 7000, `P-${employee.id.slice(-3)}`, 'Acme']);
+      assert.deepStrictEqual([employee.emp_code, employee.employee_name, employee.submitter_role], ['EMP77', 'Ravi Patil', 'EMPLOYEE']);
+      assert.strictEqual(row(e => e.k === 0).premium_amount, 4999); // no own premium: the one of the policy
+      const partner = row(e => e.by === 'partner' && e.k === 0);
+      assert.deepStrictEqual([partner.partner_code, partner.partner_first_name, partner.submitter_role, partner.customer_mobile], ['GKP501', 'Neha', 'PARTNER', '9876543210']);
+      const unlinked = row(e => e.k === null);
+      assert.deepStrictEqual([unlinked.policy_type, unlinked.sum_insured, unlinked.policy_number], [null, null, null]);
+
+      const by = (kind, type) => expected.filter(e => e.by === kind && (!type || e.type === type)).map(e => e.id).sort();
+      for (const [code, kind] of [['EMP77', 'employee'], ['gkp501', 'partner']]) {
+        const found = await real({ insurance_type: 'all', search: code });
+        assert.deepStrictEqual([ids(found), found.status_counts.all], [by(kind), by(kind).length], code);
+        assert.deepStrictEqual(ids(await real({ insurance_type: 'life', search: code })), by(kind, 'life-insurance'));
+        assert.deepStrictEqual(ids(await real({ insurance_type: 'life', search: code, export: 'true' })), by(kind, 'life-insurance'), 'the export holds the rows of the screen');
+      }
+      assert.strictEqual((await real({ insurance_type: 'all', search: 'APP999' })).pagination.total, 0);
+      assert.strictEqual((await real({ insurance_type: 'all', from_date: '2026-06-01', to_date: '2026-06-30' })).pagination.total, expected.length);
+      const later = await real({ insurance_type: 'all', from_date: '2026-07-01' });
+      assert.deepStrictEqual([later.pagination.total, later.status_counts.all], [0, 0]);
+
+      // Requests without the type are as before: no policy columns, cards and loans included
+      const plain = await real({});
+      assert.strictEqual(plain.pagination.total, expected.length + 2);
+      assert.ok(plain.data.every(r => !('policy_number' in r) && !('insurance_type_slug' in r)));
+      // A partner who asks for a type still sees only their own
+      const own = await real({ insurance_type: 'health' }, { id: PARTNER_USER, role: 'PARTNER' });
+      assert.deepStrictEqual(ids(own), by('partner', 'health-insurance'));
+    });
+
+    await test('Super Admin list, real SQL: the export masks mobile and PAN', async () => {
+      for (const type of ['all', ...ins.INSURANCE_TYPE_SLUGS]) {
+        const { data } = await real({ insurance_type: type, export: 'true', limit: '10000' });
+        assert.ok(data.length > 0 && data.every(r => r.customer_mobile === 'XXXXXX3210' && r.pan_number === 'XXXXXX234F'), type);
+      }
+    });
+  }
 
   await test('frontend and backend share the same rules', async () => {
     const file = path.resolve(__dirname, '../../../frontend/src/utils/insuranceConfig.js');

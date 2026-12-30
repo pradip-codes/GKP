@@ -116,6 +116,7 @@ const ManageLinks = lazy(() => import('../modules/super-admin/cms/ManageLinks'))
 const ManageServices = lazy(() => import('../modules/super-admin/system/ManageServices'));
 const ManageDirectLeads = lazy(() => import('../modules/super-admin/crm/ManageDirectLeads'));
 const ManageLoanApplications = lazy(() => import('../modules/super-admin/crm/ManageLoanApplications'));
+const ManageInsuranceApplications = lazy(() => import('../modules/super-admin/crm/ManageInsuranceApplications'));
 const ManageCommissions = lazy(() => import('../modules/super-admin/settings/ManageCommissions'));
 const SuperAdminCommission = lazy(() => import('../modules/admin/dashboard/SuperAdminCommission'));
 const ManageEmployeeIncentives = lazy(() => import('../modules/super-admin/incentives/ManageEmployeeIncentives'));
@@ -523,6 +524,7 @@ const AppRoutes = () => {
             <Route path="/super-admin/services" element={<ManageServices />} />
             <Route path="/super-admin/direct-leads" element={<ManageDirectLeads />} />
             <Route path="/super-admin/loan-applications" element={<ManageLoanApplications />} />
+            <Route path="/super-admin/insurance-applications" element={<ManageInsuranceApplications />} />
             <Route path="/super-admin/commissions" element={<SuperAdminCommission />} />
             <Route path="/super-admin/incentives" element={<ManageEmployeeIncentives />} />
             <Route path="/super-admin/commission-rules" element={<Navigate to="/super-admin/commissions" replace />} />
