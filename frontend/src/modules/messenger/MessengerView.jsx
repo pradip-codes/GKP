@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { 
   FaSearch, FaPaperclip, FaPaperPlane, FaSmile, FaUsers, 
   FaUser, FaFilePdf, FaFileAlt, FaCheckDouble, FaThumbtack, FaPlus, 
@@ -202,7 +203,8 @@ export function AuthenticatedImage({ src, alt, style, onClick, onError, ...props
 
 export default function MessengerView({ initialAppId = null, readOnly = false, targetUserId = null }) {
   const user = useAuthStore((state) => state.user);
-
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const isSuperAdmin = ['SUPER_ADMIN', 'SUB_ADMIN'].includes((user?.role || '').toUpperCase());
   const canExport = canExportData(user);
@@ -1525,18 +1527,34 @@ export default function MessengerView({ initialAppId = null, readOnly = false, t
     }
   };
 
-  const handleStartDirectChat = async (targetUserId) => {
+  const handleStartDirectChat = async (targetUserId, message = '') => {
     try {
       const res = await api.post('/messenger/conversations/direct', { target_user_id: targetUserId });
       if (res.data?.success) {
         setShowNewChatModal(false);
         fetchConversations(false);
         handleSelectConv(res.data.data);
+        // Only fills the message box: the user reads it and presses Send
+        if (message) setInputText(message);
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to start chat.');
     }
   };
+
+  // "Wish Happy Birthday" in My Team: open the chat with the wish written in the message box
+  const birthdayWish = readOnly ? null : location.state?.birthdayWish;
+  const birthdayWishRef = useRef(null);
+  useEffect(() => {
+    if (!birthdayWish?.userId || birthdayWishRef.current === birthdayWish) return;
+    birthdayWishRef.current = birthdayWish;
+    // Forget it, so that a reload does not open the chat again
+    navigate(location.pathname + location.search, { replace: true });
+    handleStartDirectChat(
+      birthdayWish.userId,
+      `Happy Birthday, ${birthdayWish.name || 'dear colleague'}! 🎉 Wishing you a wonderful year ahead filled with happiness, good health and success. Have a fantastic day!`
+    );
+  });
 
   const handleStartAppChat = async (appId) => {
     try {

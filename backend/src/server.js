@@ -766,6 +766,20 @@ const startServer = async () => {
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();
 
+    // Birthday emails: their log table, then the hourly job. A problem here must not stop the server.
+    try {
+      const { migrateBirthdayEmailLog } = require('./database/migrations/migrate_birthday_email_log.js');
+      await migrateBirthdayEmailLog();
+    } catch (birthdayLogErr) {
+      logger.error(`Birthday email log auto migration failed: ${birthdayLogErr.message}`);
+    }
+    try {
+      const { initBirthdayEmailJob } = require('./jobs/birthdayEmail.job.js');
+      initBirthdayEmailJob();
+    } catch (birthdayJobErr) {
+      logger.error(`Birthday email job did not start: ${birthdayJobErr.message}`);
+    }
+
     const http = require('http');
     const { Server } = require('socket.io');
     const messengerSocket = require('./socket/messengerSocket');

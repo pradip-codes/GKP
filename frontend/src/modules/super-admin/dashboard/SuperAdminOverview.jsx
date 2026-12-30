@@ -23,6 +23,7 @@ import DailyAnalyticsSection from '../../../components/Admin/DailyAnalyticsSecti
 import ServicesOverview from '../../services/ServicesOverview';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 import TopPerformers from '../../../components/TopPerformers/TopPerformers';
+import BirthdayCards from './BirthdayCards';
 import { useAuthStore } from '../../../app/store/authStore';
 import { isSubAdminUser } from '../../../utils/subAdminUtils';
 
@@ -467,6 +468,9 @@ export default function SuperAdminOverview() {
           </div>
         ))}
       </div>
+
+      {/* ── TODAY'S AND UPCOMING BIRTHDAYS ── */}
+      <BirthdayCards isMobile={isMobile} refreshing={refreshing} />
 
       {/* ── MASTER NAVIGATION TABS ── */}
       <div style={{

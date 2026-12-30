@@ -133,6 +133,17 @@ async function canUserMessageTarget(currentUserId, currentRole, targetUserId, ta
   return false;
 }
 
+/** Whether startOrGetDirectChat would accept these two users: same checks, nothing is created. */
+async function canStartDirectChat(currentUserId, targetUserId) {
+  if (currentUserId === targetUserId) return false;
+  const { rows } = await query(`SELECT id, role, designation FROM users WHERE id IN ($1, $2)`, [currentUserId, targetUserId]);
+  const current = rows.find((u) => u.id === currentUserId);
+  const target = rows.find((u) => u.id === targetUserId);
+  if (!current || !target) return false;
+  const roleOf = (u) => (u.role || u.designation || '').toUpperCase();
+  return canUserMessageTarget(currentUserId, roleOf(current), targetUserId, roleOf(target));
+}
+
 async function startOrGetDirectChat(currentUserId, targetUserId) {
   if (currentUserId === targetUserId) {
     throw new Error('You cannot start a direct chat with yourself.');
@@ -816,6 +827,7 @@ module.exports = {
   maskSensitiveData,
   listConversations,
   startOrGetDirectChat,
+  canStartDirectChat,
   startOrGetApplicationChat,
   createGroup,
   updateGroupName,

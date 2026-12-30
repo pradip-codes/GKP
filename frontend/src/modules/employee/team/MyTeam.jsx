@@ -4,6 +4,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { FaArrowLeft, FaSyncAlt } from 'react-icons/fa';
 import api from '../../../services/api';
 import FullTeamSection from './FullTeamSection';
+import BirthdayBanner from './BirthdayBanner';
 
 const LEVEL_LABELS = {
   ALL: 'All Members',
@@ -392,6 +393,7 @@ export default function MyTeam() {
 
     return (
       <div style={pageStyle}>
+        <BirthdayBanner />
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
           {/* Header */}
@@ -851,6 +853,7 @@ export default function MyTeam() {
 
     return (
       <div style={pageStyle}>
+        <BirthdayBanner />
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
           {/* Header */}
@@ -1417,6 +1420,7 @@ export default function MyTeam() {
 
     return (
       <div style={pageStyle}>
+        <BirthdayBanner />
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
           {/* Header */}
@@ -1606,6 +1610,7 @@ export default function MyTeam() {
   if (tcView) {
     return (
       <div style={pageStyle}>
+        <BirthdayBanner />
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
           <div style={{
@@ -1871,6 +1876,7 @@ export default function MyTeam() {
   // Existing supervisor hierarchy view
   return (
     <div style={pageStyle}>
+      <BirthdayBanner />
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div style={{
           display: 'flex',

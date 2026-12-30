@@ -22,6 +22,9 @@ import { useAttendanceGate } from './attendance/AttendanceGate';
 import ApplicationDetailsModal from '../partner/leads/ApplicationDetailsModal';
 import MyTargetsThisMonth from './incentives/MyTargetsThisMonth';
 import TopPerformers from '../../components/TopPerformers/TopPerformers';
+import BirthdayCelebration from './BirthdayCelebration';
+import BirthdayMonthAlert from './BirthdayMonthAlert';
+import { birthdayThisMonth, isClosed, markClosed, todayInIndia } from '../../utils/birthday';
 
 // Static Banner Image Assets
 import offerBanner from '../home/components/banner/offerbanner.webp';
@@ -202,6 +205,7 @@ export default function EmployeeDashboardRedesigned() {
 
   // Mandatory contest announcement state
   const [pendingContestAnnouncements, setPendingContestAnnouncements] = useState([]);
+  const [contestsChecked, setContestsChecked] = useState(false);
   const [contestAckChecks, setContestAckChecks] = useState({});
   const [contestAckSubmitting, setContestAckSubmitting] = useState({});
   const [contestChimeMuted, setContestChimeMuted] = useState(false);
@@ -305,6 +309,8 @@ export default function EmployeeDashboardRedesigned() {
         }
       } catch (err) {
         console.error('Failed to fetch contest announcements:', err);
+      } finally {
+        if (isMounted) setContestsChecked(true);
       }
     };
 
@@ -314,6 +320,16 @@ export default function EmployeeDashboardRedesigned() {
       isMounted = false;
     };
   }, []);
+
+  // Birthday popup: on the birthday in India, once a day, and only when no mandatory contest is open
+  const [birthdayClosed, setBirthdayClosed] = useState(false);
+  const birthdayPopup = `popup:${employee?.id}`;
+  const showBirthdayCelebration = contestsChecked && pendingContestAnnouncements.length === 0 && !birthdayClosed
+    && birthdayThisMonth(employee?.date_of_birth) === 0 && !isClosed(birthdayPopup, todayInIndia());
+  const closeBirthdayCelebration = () => {
+    markClosed(birthdayPopup, todayInIndia());
+    setBirthdayClosed(true);
+  };
 
   // Submit both mandatory confirmations
   const submitContestAcknowledgement = async (contestId) => {
@@ -941,6 +957,9 @@ export default function EmployeeDashboardRedesigned() {
       fontFamily: "'Inter', sans-serif", 
       color: C.text 
     }}>
+      {showBirthdayCelebration && (
+        <BirthdayCelebration name={employee?.full_name} onComplete={closeBirthdayCelebration} />
+      )}
       <div style={{ maxWidth: '1400px', margin: '0 auto' }}>
         
         {/* Welcome Section */}
@@ -1092,6 +1111,8 @@ export default function EmployeeDashboardRedesigned() {
             </button>
           </div>
         </div>
+
+        <BirthdayMonthAlert employee={employee} />
 
         {/* Mandatory Contest Announcements */}
         {pendingContestAnnouncements.slice(0, 1).map(contest => {

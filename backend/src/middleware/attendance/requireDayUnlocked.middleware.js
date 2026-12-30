@@ -57,7 +57,8 @@ const EXEMPT_PATHS = [
   '/employee/sales-reports',
   '/employee/settings',
   '/employee/team',
-  '/employee/top-performers'
+  '/employee/top-performers',
+  '/employee/birthdays'
 ];
 
 async function requireDayUnlocked(req, res, next) {

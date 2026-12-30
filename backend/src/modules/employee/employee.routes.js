@@ -525,6 +525,7 @@ router.use(candidateOnboardingGuard);
 const commitmentsService = require('./employee-commitments.service');
 const requireDayUnlocked = require('../../middleware/attendance/requireDayUnlocked.middleware');
 const { sendTopPerformers } = require('../incentives/top-performers.service');
+const { sendTeamBirthdaysToday } = require('../employee-management/birthday.service');
 
 // GET /day-status is registered earlier (right after jwtAuth) so it never
 // depends on resolveEmployee succeeding — see the dedicated handler above.
@@ -662,6 +663,9 @@ router.use(requireDayUnlocked);
 
 // GET /api/v1/employee/top-performers — this month's best sales staff per designation
 router.get('/top-performers', sendTopPerformers);
+
+// GET /api/v1/employee/birthdays/today — today's birthdays in the employee's own reporting line
+router.get('/birthdays/today', sendTeamBirthdaysToday);
 
 // GET /api/v1/employee/onboarding-status — Check onboarding progress
 router.get('/onboarding-status', async (req, res, next) => {
