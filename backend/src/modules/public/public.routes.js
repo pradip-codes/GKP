@@ -588,6 +588,7 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
             ) ON CONFLICT (mobile_number) DO UPDATE SET
               candidate_id = COALESCE(employees.candidate_id, EXCLUDED.candidate_id),
               user_id = COALESCE(employees.user_id, EXCLUDED.user_id),
+              branch_office = COALESCE(employees.branch_office, EXCLUDED.branch_office),
               updated_at = NOW()
             RETURNING id`,
             [

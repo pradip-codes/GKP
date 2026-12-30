@@ -866,6 +866,11 @@ router.post('/candidates/:id/select', async (req, res, next) => {
 
     const createdEmp = empInsert.rows[0];
 
+    // The login gets the same office branch as the employee record
+    if (createdEmp.branch_office) {
+      await query(`UPDATE users SET branch_office = $1 WHERE id = $2`, [createdEmp.branch_office, userId]);
+    }
+
     // The salary structure and the joining form get the same salary
     await saveSalaryStructure(query, createdEmp.id, offered_salary, req.user.id)
       .then(() => saveSalaryCopies(query, createdEmp.id, offered_salary, annual_ctc))

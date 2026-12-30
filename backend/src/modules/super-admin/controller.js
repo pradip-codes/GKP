@@ -781,6 +781,7 @@ const updateAdmin = async (req, res, next) => {
     }
     if (normBranchUpdate !== undefined && ((normRole || existing.role || '').toUpperCase() === 'HR')) {
       await query(`UPDATE hr_profiles SET branch_office = $1 WHERE user_id = $2`, [normBranchUpdate, existing.id]).catch(() => {});
+      await query(`UPDATE employees SET branch_office = $1, updated_at = NOW() WHERE user_id = $2`, [normBranchUpdate, existing.id]);
     }
 
     const insuranceAccess = readInsuranceAccess(req.body); // read here: a Senior HR change has removed it from the body

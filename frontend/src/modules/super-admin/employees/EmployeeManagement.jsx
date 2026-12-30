@@ -23,6 +23,7 @@ import {
   isBankDocument, 
   isFaceBiometricDocument 
 } from '../../../constants/documentTypes';
+import { ACTIVE_BRANCHES } from '../../../constants/branches';
 
 const EmployeeReferralManagement = lazy(() => import('../../referrals/EmployeeReferralManagement'));
 const SuperAdminAttendanceDashboard = lazy(() => import('../attendance/SuperAdminAttendanceDashboard'));
@@ -727,11 +728,6 @@ Generated On        : ${new Date().toLocaleString()}
       && !window.confirm(`Change the offered salary to ₹${newSalary.toLocaleString('en-IN')}?\n\nEvery payroll that is not marked as paid is calculated again with it, also of earlier months. Approved ones need approval again. Paid payrolls do not change.`)) return;
     setSavingEmpDetails(true);
     try {
-      const currentBranch = String(drawerEmp.branch_office || '').trim().toUpperCase();
-      const selectedBranch = String(editEmpForm.branch_office || '').trim().toUpperCase();
-      if (selectedBranch && selectedBranch !== currentBranch) {
-        await api.patch(`/employees/${drawerEmp.id}/branch`, { branch_office: editEmpForm.branch_office });
-      }
       const { joining_date: joiningDate, ...details } = editEmpForm;
       const dateChanged = canEditJoiningDate && joiningDate && joiningDate !== toDateInput(drawerEmp.joining_date);
       const saved = await api.put(`/employees/${drawerEmp.id}`, dateChanged ? editEmpForm : details);
@@ -755,8 +751,10 @@ Generated On        : ${new Date().toLocaleString()}
         emergency_contact_number: editEmpForm.emergency_contact_number,
         current_address: editEmpForm.current_address,
         permanent_address: editEmpForm.permanent_address,
-        company_name: editEmpForm.company_name
+        company_name: editEmpForm.company_name,
+        branch_office: editEmpForm.branch_office === undefined ? drawerEmp.branch_office : saved.data?.data?.branch_office
       };
+      setEditEmpForm(prev => ({ ...prev, branch_office: undefined })); // only a newly picked branch is sent
       setDrawerEmp(updatedEmp);
       setEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
       setAllEmployees(prev => prev.map(e => e.id === updatedEmp.id ? updatedEmp : e));
@@ -847,6 +845,7 @@ Generated On        : ${new Date().toLocaleString()}
     hierarchy_level: 'TC',
     offered_salary: '25000',
     work_location: 'Head Office',
+    branch_office: '',
     department: 'Sales & Distribution',
     branch_head_id: '',
     senior_manager_id: '',
@@ -869,6 +868,7 @@ Generated On        : ${new Date().toLocaleString()}
           hierarchy_level: 'TC',
           offered_salary: '25000',
           work_location: 'Head Office',
+          branch_office: '',
           department: 'Sales & Distribution',
           branch_head_id: '',
           senior_manager_id: '',
@@ -5000,6 +5000,19 @@ Generated On        : ${new Date().toLocaleString()}
                 </div>
 
                 <div style={{ marginBottom: '16px' }}>
+                  <label htmlFor="create-office-branch" style={{ display: 'block', fontSize: '12.5px', fontWeight: 800, marginBottom: '6px', color: C.text }}>Office Branch</label>
+                  <select
+                    id="create-office-branch"
+                    value={createForm.branch_office}
+                    onChange={(e) => setCreateForm({ ...createForm, branch_office: e.target.value })}
+                    style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, fontSize: '13.5px' }}
+                  >
+                    <option value="">Not set</option>
+                    {ACTIVE_BRANCHES.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+                  </select>
+                </div>
+
+                <div style={{ marginBottom: '16px' }}>
                   <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 800, marginBottom: '6px', color: C.text }}>Hierarchy Level / Role *</label>
                   <select 
                     value={createForm.hierarchy_level} 
@@ -6448,6 +6461,23 @@ Generated On        : ${new Date().toLocaleString()}
                               onChange={(e) => setEditEmpForm({ ...editEmpForm, work_location: e.target.value })}
                               style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }} 
                             />
+                          </div>
+
+                          <div>
+                            <label htmlFor="edit-office-branch" style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Office Branch</label>
+                            <select
+                              id="edit-office-branch"
+                              value={editEmpForm.branch_office ?? drawerEmp.branch_office ?? ''}
+                              onChange={(e) => setEditEmpForm({ ...editEmpForm, branch_office: e.target.value })}
+                              style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }}
+                            >
+                              <option value="">Not set</option>
+                              {ACTIVE_BRANCHES.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+                              {/* An inactive branch from the candidate form stays visible, or it would look like "Not set" */}
+                              {drawerEmp.branch_office && !ACTIVE_BRANCHES.some((b) => b.name === drawerEmp.branch_office) && (
+                                <option value={drawerEmp.branch_office}>{drawerEmp.branch_office} (current)</option>
+                              )}
+                            </select>
                           </div>
 
                           <div>

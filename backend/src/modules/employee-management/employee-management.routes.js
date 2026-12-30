@@ -34,6 +34,18 @@ const { sendTopPerformers } = require('../incentives/top-performers.service');
 const { sendBirthdays } = require('./birthday.service');
 const { afterSalaryChange } = require('../payroll/payroll.service');
 const { ensureSalaryCtcColumns, saveSalaryStructure, saveSalaryCopies, backfillOfferedSalaries } = require('../../utils/helpers/salaryProfile');
+const { normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
+
+// Branch chosen by a Super Admin: an active branch, the one already saved (it may be inactive), or empty to clear it
+const readBranchChoice = (value, saved) => {
+  const branch = normalizeBranchOffice(String(value ?? ''));
+  if (!branch || branch === normalizeBranchOffice(saved) || isValidBranchOffice(branch, { activeOnly: true })) return { branch };
+  return { error: 'Please select a valid active Office Branch' };
+};
+// Office branch of an employee (e), or of the login (u) when the employee has none
+const SAVED_BRANCH_SQL = `COALESCE(NULLIF(TRIM(e.branch_office), ''), NULLIF(TRIM(u.branch_office), ''))`;
+// Same result as normalizeBranchOffice()
+const cleanBranchSql = (column) => `NULLIF(UPPER(REGEXP_REPLACE(TRIM(${column}), '\\s+', ' ', 'g')), '')`;
 
 // Helper to convert raw S3 URLs/Keys into presigned S3 download URLs
 const resolveS3Url = async (urlOrKey) => {
@@ -290,10 +302,10 @@ async function syncAndSeedEmployees() {
 
     // 1. Sync candidates from employee_candidates into users table
     await query(`
-      INSERT INTO users (full_name, mobile, email, role, status, employee_id, designation, department, password_hash)
+      INSERT INTO users (full_name, mobile, email, role, status, employee_id, designation, department, branch_office, password_hash)
       SELECT 
         c.full_name, TRIM(c.mobile_number), LOWER(TRIM(c.email_id)), 'EMPLOYEE', 'active', 
-        COALESCE(c.reference_code, c.employee_id, 'CAND' || FLOOR(10000 + RANDOM() * 90000)::text), COALESCE(c.offered_designation, c.target_role, 'TC'), 'Sales & Support',
+        COALESCE(c.reference_code, c.employee_id, 'CAND' || FLOOR(10000 + RANDOM() * 90000)::text), COALESCE(c.offered_designation, c.target_role, 'TC'), 'Sales & Support', ${cleanBranchSql('c.branch_office')},
         '$2a$10$e8w.oF/9Z9sK.9J0U.Y0c.Z0/0.0.0.0.0.0.0.0.0.0'
       FROM employee_candidates c
       WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.mobile = TRIM(c.mobile_number) OR (u.email IS NOT NULL AND LOWER(u.email) = LOWER(TRIM(c.email_id))))
@@ -305,13 +317,13 @@ async function syncAndSeedEmployees() {
       INSERT INTO employees (
         employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
         date_of_birth, current_address, designation, department, joining_date,
-        employment_type, offered_salary, recruitment_source, employee_status, activation_status
+        employment_type, offered_salary, recruitment_source, employee_status, activation_status, branch_office
       )
       SELECT 
         COALESCE(c.reference_code, c.employee_id, u.employee_id, 'CAND' || FLOOR(10000 + RANDOM() * 90000)::text), u.id, c.id, c.full_name, TRIM(c.mobile_number), LOWER(TRIM(c.email_id)),
         c.date_of_birth, c.current_address, COALESCE(c.offered_designation, c.target_role, 'TC'), 'Sales & Support', CURRENT_DATE,
         COALESCE(c.experience_type, 'Full-time'), COALESCE(NULLIF(c.offered_salary, 0), NULLIF(c.expected_salary, 0), 18000), COALESCE(c.how_did_you_hear, 'Career Portal'),
-        'ONBOARDING', 'PENDING'
+        'ONBOARDING', 'PENDING', ${cleanBranchSql('c.branch_office')}
       FROM employee_candidates c
       LEFT JOIN users u ON (
         u.mobile = TRIM(c.mobile_number)
@@ -329,6 +341,15 @@ async function syncAndSeedEmployees() {
       )
       ON CONFLICT (mobile_number) DO UPDATE SET user_id = COALESCE(employees.user_id, EXCLUDED.user_id)
     `).catch(e => logger.warn(`Employee candidate sync note: ${e.message}`));
+
+    // A login that existed before the sync gets the branch of its employee record (a branch already set is kept)
+    await query(`
+      UPDATE users u
+      SET branch_office = e.branch_office
+      FROM employees e
+      WHERE e.user_id = u.id AND u.role = 'EMPLOYEE'
+        AND u.branch_office IS NULL AND e.branch_office IS NOT NULL
+    `).catch(e => logger.warn(`Branch sync note: ${e.message}`));
 
     // Employees without a salary get the one offered to them as a candidate
     await backfillOfferedSalaries();
@@ -382,13 +403,13 @@ async function syncAndSeedEmployees() {
       INSERT INTO employees (
         employee_id, user_id, full_name, mobile_number, email_id,
         designation, department, joining_date, employment_type, offered_salary,
-        employee_status, activation_status
+        employee_status, activation_status, branch_office
       )
       SELECT 
         COALESCE(u.employee_id, 'CAND' || FLOOR(10000 + RANDOM() * 90000)::text), u.id, u.full_name, TRIM(u.mobile), LOWER(TRIM(u.email)),
         COALESCE(u.designation, 'TC'), COALESCE(u.department, 'Sales & Support'), CURRENT_DATE,
         'Full-time', 18000,
-        'ONBOARDING', 'PENDING'
+        'ONBOARDING', 'PENDING', ${cleanBranchSql('u.branch_office')}
       FROM users u
       WHERE u.role = 'EMPLOYEE'
         AND (u.designation IS NULL OR (u.designation NOT ILIKE '%HR%' AND u.designation NOT ILIKE '%Human Resource%'))
@@ -710,6 +731,7 @@ router.get('/', async (req, res, next) => {
     let selectFields = `
       SELECT 
         e.*,
+        ${SAVED_BRANCH_SQL} AS branch_office,
         c.overall_progress, c.current_stage, c.kyc_verified, c.terms_completed,
         h.team_leader_id, h.manager_id, h.senior_manager_id, h.branch_head_id, h.hierarchy_level,
         tl.full_name as team_leader_name,
@@ -1054,6 +1076,7 @@ router.get('/:id', async (req, res, next) => {
     const empRes = await query(`
       SELECT 
         e.*, 
+        ${SAVED_BRANCH_SQL} AS branch_office,
         c.resume_url,
         c.date_of_birth as candidate_dob,
         c.current_address as candidate_address,
@@ -1061,6 +1084,7 @@ router.get('/:id', async (req, res, next) => {
         c.total_experience_years as candidate_exp_years,
         c.experience_type as candidate_exp_type
       FROM employees e
+      LEFT JOIN users u ON u.id = e.user_id
       LEFT JOIN employee_candidates c ON (e.candidate_id IS NOT NULL AND c.id = e.candidate_id) OR (e.candidate_id IS NULL AND c.reference_code = e.employee_id)
       WHERE e.id = $1
     `, [id]);
@@ -1476,13 +1500,17 @@ router.put('/:id', async (req, res, next) => {
     const sentSalary = given(offered_salary) ? Number(offered_salary) : 0;
     if (!(sentSalary >= 0 && sentSalary <= 99999999)) return res.status(400).json({ success: false, message: 'Please enter a valid offered salary' });
     const salary = sentSalary > 0 ? sentSalary : null; // a form without a salary sends 0: the saved salary stays
-    const { rows: [before] } = await query(`SELECT offered_salary::float AS offered_salary, TO_CHAR(joining_date, 'YYYY-MM-DD') AS joining_date FROM employees WHERE id = $1`, [id]);
+    const { rows: [before] } = await query(`SELECT e.offered_salary::float AS offered_salary, TO_CHAR(e.joining_date, 'YYYY-MM-DD') AS joining_date, ${SAVED_BRANCH_SQL} AS branch_office
+      FROM employees e LEFT JOIN users u ON u.id = e.user_id WHERE e.id = $1`, [id]);
     if (!before) return res.status(404).json({ success: false, message: 'Employee not found' });
     const joiningDate = given(req.body.joining_date) && String(req.body.joining_date).trim() !== before.joining_date ? String(req.body.joining_date).trim() : null;
     if (joiningDate) {
       if (!['SUPER_ADMIN', 'SUPERADMIN'].includes(String(req.user?.role || '').toUpperCase())) return res.status(403).json({ success: false, message: 'Only a Super Admin can change the joining date' });
       if (!isDay(joiningDate)) return res.status(400).json({ success: false, message: 'Please enter a valid joining date' });
     }
+    const branchSent = req.body.branch_office !== undefined; // not sent: the saved branch stays
+    const { branch, error: branchError } = readBranchChoice(req.body.branch_office, before.branch_office);
+    if (branchError) return res.status(400).json({ success: false, message: branchError });
     await ensureSalaryCtcColumns();
 
     const emailVal = email_id || email;
@@ -1495,37 +1523,53 @@ router.put('/:id', async (req, res, next) => {
       : null;
     const effectiveAnnualCtc = Number.isFinite(parsedAnnualCtc) ? parsedAnnualCtc : (salary ? Math.round(salary * 12) : null);
 
-    const { rows } = await query(
-      `UPDATE employees
-       SET full_name = COALESCE($1, full_name),
-           mobile_number = COALESCE($2, mobile_number),
-           email_id = COALESCE($3, email_id),
-           designation = COALESCE($4, designation),
-           department = COALESCE($5, department),
-           work_location = COALESCE($6, work_location),
-           whatsapp_number = COALESCE($7, whatsapp_number),
-           date_of_birth = COALESCE($8, date_of_birth),
-           gender = COALESCE($9, gender),
-           offered_salary = COALESCE($10, offered_salary),
-           employment_type = COALESCE($11, employment_type),
-           emergency_contact_name = COALESCE($12, emergency_contact_name),
-           emergency_contact_number = COALESCE($13, emergency_contact_number),
-           current_address = COALESCE($14, current_address),
-           permanent_address = COALESCE($15, permanent_address),
-           annual_ctc = COALESCE($17, annual_ctc),
-           company_name = COALESCE($18, company_name),
-           joining_date = COALESCE($19::date, joining_date),
-           updated_at = NOW()
-       WHERE id = $16 RETURNING *`,
-      [
-        full_name, mobile_number, emailVal, designation, department,
-        work_location, whatsapp_number, date_of_birth, gender,
-        salary, employment_type,
-        emergency_contact_name, emergency_contact_number,
-        current_address, permanent_address, id, effectiveAnnualCtc,
-        company_name || null, joiningDate
-      ]
-    );
+    // The branch of the employee and of the login are saved together, or not at all
+    const client = await getClient();
+    let rows;
+    try {
+      await client.query('BEGIN');
+      ({ rows } = await client.query(
+        `UPDATE employees
+         SET full_name = COALESCE($1, full_name),
+             mobile_number = COALESCE($2, mobile_number),
+             email_id = COALESCE($3, email_id),
+             designation = COALESCE($4, designation),
+             department = COALESCE($5, department),
+             work_location = COALESCE($6, work_location),
+             whatsapp_number = COALESCE($7, whatsapp_number),
+             date_of_birth = COALESCE($8, date_of_birth),
+             gender = COALESCE($9, gender),
+             offered_salary = COALESCE($10, offered_salary),
+             employment_type = COALESCE($11, employment_type),
+             emergency_contact_name = COALESCE($12, emergency_contact_name),
+             emergency_contact_number = COALESCE($13, emergency_contact_number),
+             current_address = COALESCE($14, current_address),
+             permanent_address = COALESCE($15, permanent_address),
+             annual_ctc = COALESCE($17, annual_ctc),
+             company_name = COALESCE($18, company_name),
+             joining_date = COALESCE($19::date, joining_date),
+             branch_office = CASE WHEN $20::boolean THEN $21 ELSE branch_office END,
+             updated_at = NOW()
+         WHERE id = $16 RETURNING *`,
+        [
+          full_name, mobile_number, emailVal, designation, department,
+          work_location, whatsapp_number, date_of_birth, gender,
+          salary, employment_type,
+          emergency_contact_name, emergency_contact_number,
+          current_address, permanent_address, id, effectiveAnnualCtc,
+          company_name || null, joiningDate, branchSent, branch
+        ]
+      ));
+      if (branchSent && rows[0]?.user_id) {
+        await client.query(`UPDATE users SET branch_office = $1, updated_at = NOW() WHERE id = $2`, [branch, rows[0].user_id]);
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
 
     if (rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Employee not found' });
@@ -1633,12 +1677,11 @@ router.patch('/:id/branch', async (req, res, next) => {
   try {
     const { id } = req.params;
     const requestedBranch = req.body?.branch_office ?? req.body?.branch_code;
-    const rawTrimmed = String(requestedBranch || '').trim();
-    if (!rawTrimmed) {
+    if (requestedBranch === undefined) {
       return res.status(400).json({ success: false, message: 'Please provide a branch office.' });
     }
-    const upperBranch = rawTrimmed.toUpperCase();
-    const canonicalBranch = upperBranch === 'PUNE' ? 'PUNE - MAHARASHTRA'
+    const upperBranch = String(requestedBranch ?? '').trim().toUpperCase();
+    const namedBranch = upperBranch === 'PUNE' ? 'PUNE - MAHARASHTRA'
       : upperBranch === 'PATNA' ? 'PATNA - BIHAR'
       : upperBranch;
 
@@ -1651,6 +1694,11 @@ router.patch('/:id/branch', async (req, res, next) => {
     if (!employee) {
       await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'Employee not found.' });
+    }
+    const { branch: canonicalBranch, error: branchError } = readBranchChoice(namedBranch, employee.branch_office);
+    if (branchError) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: branchError });
     }
 
     await client.query(`UPDATE employees SET branch_office = $1, updated_at = NOW() WHERE id = $2`, [canonicalBranch, id]);
@@ -2130,6 +2178,9 @@ router.post('/create', async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Full Name and Mobile Number are required' });
     }
 
+    const { branch, error: branchError } = readBranchChoice(req.body.branch_office);
+    if (branchError) return res.status(400).json({ success: false, message: branchError });
+
     const cleanMobile = String(mobile_number).trim();
     const cleanEmail = email_id ? String(email_id).trim().toLowerCase() : `${cleanMobile}@gharkapaisa.in`;
     const levelUpper = (hierarchy_level || 'TC').toUpperCase();
@@ -2148,25 +2199,37 @@ router.post('/create', async (req, res, next) => {
     // 3. Create User record
     const bcrypt = require('bcryptjs');
     const defaultHash = await bcrypt.hash('Gkp@123456', 10);
-    const userRes = await query(
-      `INSERT INTO users (full_name, mobile, email, role, status, employee_id, designation, department, password_hash)
-       VALUES ($1, $2, $3, 'EMPLOYEE', 'active', $4, $5, $6, $7) RETURNING id`,
-      [full_name, cleanMobile, cleanEmail, empCode, designation || prefix, department, defaultHash]
-    );
-    const userId = userRes.rows[0].id;
+    // The login and the employee record are created together, or not at all
+    const client = await getClient();
+    let employee;
+    try {
+      await client.query('BEGIN');
+      const userRes = await client.query(
+        `INSERT INTO users (full_name, mobile, email, role, status, employee_id, designation, department, password_hash, branch_office)
+         VALUES ($1, $2, $3, 'EMPLOYEE', 'active', $4, $5, $6, $7, $8) RETURNING id`,
+        [full_name, cleanMobile, cleanEmail, empCode, designation || prefix, department, defaultHash, branch]
+      );
+      const userId = userRes.rows[0].id;
 
-    // 4. Create Employee record
-    const mapDesg = { 'BRANCH_HEAD': 'Branch Head', 'SENIOR_MANAGER': 'Senior Manager', 'MANAGER': 'Manager', 'TEAM_LEADER': 'Team Leader', 'TL': 'Team Leader', 'TC': 'TC' };
-    const finalDesg = mapDesg[levelUpper] || designation || 'TC';
+      // 4. Create Employee record
+      const mapDesg = { 'BRANCH_HEAD': 'Branch Head', 'SENIOR_MANAGER': 'Senior Manager', 'MANAGER': 'Manager', 'TEAM_LEADER': 'Team Leader', 'TL': 'Team Leader', 'TC': 'TC' };
+      const finalDesg = mapDesg[levelUpper] || designation || 'TC';
 
-    const empRes = await query(
-      `INSERT INTO employees (
-        employee_id, user_id, full_name, mobile_number, email_id, designation, department,
-        joining_date, work_location, employment_type, offered_salary, employee_status, activation_status, created_by
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_DATE, $8, 'Full-time', $9, 'ACTIVE', 'APPROVED', $10) RETURNING *`,
-      [empCode, userId, full_name, cleanMobile, cleanEmail, finalDesg, department, work_location, parseFloat(offered_salary) || 25000, req.user?.id || null]
-    );
-    const employee = empRes.rows[0];
+      const empRes = await client.query(
+        `INSERT INTO employees (
+          employee_id, user_id, full_name, mobile_number, email_id, designation, department,
+          joining_date, work_location, employment_type, offered_salary, employee_status, activation_status, created_by, branch_office
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_DATE, $8, 'Full-time', $9, 'ACTIVE', 'APPROVED', $10, $11) RETURNING *`,
+        [empCode, userId, full_name, cleanMobile, cleanEmail, finalDesg, department, work_location, parseFloat(offered_salary) || 25000, req.user?.id || null, branch]
+      );
+      employee = empRes.rows[0];
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
     await saveSalaryStructure(query, employee.id, Number(employee.offered_salary), req.user?.id || null)
       .catch(err => logger.error(`Salary structure of employee ${employee.id} was not saved: ${err.message}`));
 

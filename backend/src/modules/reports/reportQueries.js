@@ -110,7 +110,7 @@ async function getEmployeeReportData(filters = {}, maskSensitive = true) {
       CASE WHEN u.is_active THEN 'Active' ELSE 'Inactive' END AS employment_status,
       COALESCE(NULLIF(to_jsonb(e)->>'reporting_manager', ''), 'N/A') AS reporting_manager,
       COALESCE(NULLIF(to_jsonb(e)->>'team_leader', ''), 'N/A') AS team_leader,
-      COALESCE(NULLIF(to_jsonb(e)->>'branch', ''), 'Head Office') AS branch,
+      COALESCE(NULLIF(TRIM(e.branch_office), ''), NULLIF(TRIM(u.branch_office), ''), 'N/A') AS branch,
       (to_jsonb(e)->>'pan_number') AS pan_number,
       (to_jsonb(e)->>'aadhaar_number') AS aadhaar_number,
       (to_jsonb(e)->>'bank_account_no') AS bank_account_no,

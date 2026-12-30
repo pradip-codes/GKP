@@ -432,11 +432,11 @@ async function resolveEmployee(req, res, next) {
         `INSERT INTO employees (
           employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
           designation, department, joining_date, employment_type, offered_salary,
-          employee_status, activation_status, activated_at
+          employee_status, activation_status, activated_at, branch_office
         ) VALUES (
           $1, $2, $3, $4, $5, $6,
           $7, 'Sales & Support', CURRENT_DATE, 'Full-time', $11,
-          $8, $9, $10
+          $8, $9, $10, $12
         ) ON CONFLICT (mobile_number) DO UPDATE SET
           user_id = COALESCE(employees.user_id, EXCLUDED.user_id),
           employee_status = CASE WHEN EXCLUDED.employee_status = 'ACTIVE' THEN 'ACTIVE' ELSE employees.employee_status END,
@@ -447,7 +447,7 @@ async function resolveEmployee(req, res, next) {
           empCode, req.user?.id || null, cand.id || null, req.user?.full_name || cand.full_name || 'Employee',
           effectiveMobile, effectiveEmail,
           cand.target_role || (isStaffUser ? (userRole === 'HR' || userRole.startsWith('HR_') ? 'HR Manager' : 'Administrator') : 'TC'),
-          empStatus, actStatus, isStaffUser ? new Date() : null, Number(cand.offered_salary) || 18000
+          empStatus, actStatus, isStaffUser ? new Date() : null, Number(cand.offered_salary) || 18000, cand.branch_office || null
         ]
       ).catch(e => {
         logger.warn('[EMPLOYEE ROUTE] Auto-create employee fallback notice:', e.message);
