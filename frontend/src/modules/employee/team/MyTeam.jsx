@@ -5,6 +5,7 @@ import { FaArrowLeft, FaSyncAlt } from 'react-icons/fa';
 import api from '../../../services/api';
 import FullTeamSection from './FullTeamSection';
 import BirthdayBanner from './BirthdayBanner';
+import PromotionRequestButton from '../../promotions/PromotionRequestButton';
 
 const LEVEL_LABELS = {
   ALL: 'All Members',
@@ -426,6 +427,7 @@ export default function MyTeam() {
               </div>
             </div>
 
+            <PromotionRequestButton mode="request" style={{ marginLeft: 'auto' }} />
             <button
               onClick={() => fetchTeam(true)}
               disabled={refreshing}

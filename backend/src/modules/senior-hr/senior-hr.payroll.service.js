@@ -11,6 +11,7 @@ const { createNotification } = require('../notifications/service');
 const { BRANCH_SQL } = require('../../utils/helpers/attendanceSql');
 const { getKolkataTodayDate, sanitizeCsvField } = require('../attendance-reports/attendance-reports.service');
 const { PAYROLL_TARGETS_SQL, OFFERED_SALARY_SQL, salaryOfPayroll, isSalaryOutdated } = require('../../utils/helpers/salaryProfile');
+const { salaryResolver } = require('../../utils/helpers/promotionHistory');
 const payroll = require('../payroll/payroll.service');
 const { streamPayslipPdf } = require('../payroll/payslipPdf.service');
 const { fail, requireReason } = require('./senior-hr.attendance.service');
@@ -57,7 +58,7 @@ const requireSomeoneElse = async (actor, employeeId, message) => {
 
 // $1 = year, $2 = month
 const RECORDS = `(
-  SELECT pr.id, pr.employee_id, e.full_name, e.employee_id AS code, e.designation, e.department, ${BRANCH_SQL} AS branch,
+  SELECT pr.id, pr.employee_id, pr.year, pr.month, e.full_name, e.employee_id AS code, e.designation, e.department, ${BRANCH_SQL} AS branch,
     CASE pr.status WHEN 'DRAFT' THEN 'PENDING_APPROVAL' ELSE pr.status END AS status, pr.rejection_reason,
     pr.working_days, pr.present_days::float AS present_days, pr.leave_days::float AS leave_days, pr.lop_days::float AS unpaid_days, pr.late_count,
     pr.gross_earnings::float AS gross, pr.total_deductions::float AS deductions_total, pr.net_pay::float AS net_pay,
@@ -74,8 +75,14 @@ const RECORDS = `(
 const TARGETS = PAYROLL_TARGETS_SQL;
 const JOINED = ` (x.joined IS NULL OR x.joined <= (MAKE_DATE($1::int, $2::int, 1) + INTERVAL '1 month' - INTERVAL '1 day')::date)`;
 
-/** offered_salary: the monthly salary. salary_outdated: this unpaid payroll was calculated from another one. */
-const withSalary = (r) => ({ ...r, offered_salary: r.offered_salary || salaryOfPayroll({ earnings: r.earnings, gross_earnings: r.gross }), salary_outdated: isSalaryOutdated(r, r.offered_salary) });
+/** offered_salary: the monthly salary, before a promotion that is not effective in this month yet the old one. salary_outdated: this unpaid payroll was calculated from another one. */
+const withSalaries = async (rows) => {
+  const salaryOf = await salaryResolver(rows);
+  return rows.map(r => {
+    const salary = salaryOf(r, r.offered_salary);
+    return { ...r, offered_salary: salary || salaryOfPayroll({ earnings: r.earnings, gross_earnings: r.gross }), salary_outdated: isSalaryOutdated(r, salary) };
+  });
+};
 
 const listRecords = async (actor, filters = {}) => {
   const { key, year, month, ended } = await parseMonth(filters.month);
@@ -103,7 +110,7 @@ const listRecords = async (actor, filters = {}) => {
   const total = statusWhere ? summary[status] : summary.TOTAL;
   return {
     month: key, month_ended: ended, summary, total, page, limit: PAGE_SIZE, total_pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    rows: list.rows.map(r => ({ ...withSalary(r), is_self: own.has(r.employee_id) }))
+    rows: (await withSalaries(list.rows)).map(r => ({ ...r, is_self: own.has(r.employee_id) }))
   };
 };
 
@@ -159,7 +166,7 @@ const recalculate = async (actor, id) => {
   await requireSomeoneElse(actor, record.employee_id, 'You cannot change your own payroll');
   if (record.status === 'PAID') throw fail('This salary is already paid', 409);
   const computed = await payroll.computePayroll(record.employee_id, record.year, record.month, { companyName: record.company_name });
-  if (record.status === 'APPROVED' && !isSalaryOutdated(record, computed.offeredSalary)) throw fail('This payroll is already approved', 409);
+  if (record.status === 'APPROVED' && !(await payroll.isRecordOutdated(record))) throw fail('This payroll is already approved', 409);
   await payroll.upsertPayrollRecord(record.employee_id, computed, actor.id, 'PENDING_APPROVAL', null, { reopenApproved: true });
   await logAction(actor, 'PAYROLL_GENERATED', id, { month: monthKey(record.year, record.month), previous_status: record.status, previous_net_pay: record.net_pay, net_pay: computed.netPay, panel: 'SENIOR_HR' });
   return { message: `Payroll of ${record.full_name} was calculated again` };
@@ -238,7 +245,7 @@ const payslipPdf = async (id) => {
 const CSV_COLUMNS = [
   ['Employee code', r => r.code], ['Name', r => r.full_name], ['Branch', r => r.branch || 'Not set'], ['Designation', r => r.designation], ['Department', r => r.department],
   ['Company', r => r.company_name], ['Working days', r => r.working_days], ['Present days', r => r.present_days], ['Paid leave', r => r.leave_days], ['Unpaid days', r => r.unpaid_days],
-  ['Late marks', r => r.late_count], ['Offered salary', r => withSalary(r).offered_salary.toFixed(2)], ['Gross earnings', r => r.gross.toFixed(2)], ['Total deductions', r => r.deductions_total.toFixed(2)], ['Net pay', r => r.net_pay.toFixed(2)],
+  ['Late marks', r => r.late_count], ['Offered salary', r => r.offered_salary.toFixed(2)], ['Gross earnings', r => r.gross.toFixed(2)], ['Total deductions', r => r.deductions_total.toFixed(2)], ['Net pay', r => r.net_pay.toFixed(2)],
   ['Status', r => ({ PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved', PAID: 'Paid', REJECTED: 'Rejected' })[r.status]], ['Rejection reason', r => r.rejection_reason]
 ];
 const csvCell = (value) => `"${String(sanitizeCsvField(value ?? '')).replace(/"/g, '""')}"`;
@@ -251,7 +258,7 @@ const exportCsv = async (actor, filters = {}) => {
   if (RECORD_STATUSES.includes(status)) where += ` AND x.status = $${params.push(status)}`;
   const { rows } = await query(`SELECT x.* FROM ${RECORDS} ${where} ORDER BY x.full_name, x.code, x.id LIMIT ${MAX_EXPORT_ROWS + 1}`, params);
   if (rows.length > MAX_EXPORT_ROWS) throw fail('Too many rows. Please choose a branch.');
-  const lines = [CSV_COLUMNS.map(([title]) => csvCell(title)), ...rows.map(r => CSV_COLUMNS.map(([, get]) => csvCell(get(r))))];
+  const lines = [CSV_COLUMNS.map(([title]) => csvCell(title)), ...(await withSalaries(rows)).map(r => CSV_COLUMNS.map(([, get]) => csvCell(get(r))))];
   await logAction(actor, 'PAYROLL_EXPORT', null, { month: key, branch: branchValue(filters.branch) || 'ALL', status: status || 'ALL', rows: rows.length, panel: 'SENIOR_HR' });
   // The byte order mark makes Excel read the file as UTF-8
   return { buffer: Buffer.from(`\uFEFF${lines.map(l => l.join(',')).join('\r\n')}\r\n`), contentType: 'text/csv; charset=utf-8', filename: `payroll-${key}.csv` };

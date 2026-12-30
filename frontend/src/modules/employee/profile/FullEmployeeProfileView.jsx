@@ -10,6 +10,7 @@ import {
 import api from '../../../services/api';
 import CircularImageCropperModal from '../../../components/common/CircularImageCropperModal';
 import MonthlyIncentiveReportView from '../incentives/MonthlyIncentiveReportView';
+import PromotionRequestButton from '../../promotions/PromotionRequestButton';
 
 export default function FullEmployeeProfileView({ employeeId = null, isSuperAdmin = false, onClose = null }) {
   const { C } = useTheme();
@@ -341,6 +342,9 @@ Generated On  : ${new Date().toLocaleString()}
               </div>
             </div>
           </div>
+
+          {/* Own profile only */}
+          {!isSuperAdmin && !employeeId && <PromotionRequestButton mode="self" style={{ flexShrink: 0, background: '#FFF', color: '#0F2B48', borderColor: '#FFF' }} />}
 
           {/* Action Buttons & Dropdown Container — Super Admin Access Only */}
           {isSuperAdmin && (

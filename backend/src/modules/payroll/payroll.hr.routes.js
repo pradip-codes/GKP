@@ -8,6 +8,7 @@ const { query, getClient } = require('../../config/database');
 const payrollService = require('./payroll.service');
 const logger = require('../../config/logger');
 const { ensureSalaryCtcColumns, OFFERED_SALARY_SQL, splitSalary, salaryOfPayroll, isSalaryOutdated, saveSalaryCopies } = require('../../utils/helpers/salaryProfile');
+const { salaryResolver } = require('../../utils/helpers/promotionHistory');
 
 // Mounted inside hr.routes.js — jwtAuth + roleCheck('HR','ADMIN','SUPER_ADMIN') already applied.
 
@@ -137,12 +138,13 @@ router.get('/records', async (req, res, next) => {
        ORDER BY e.full_name ASC`,
       params
     );
+    const salaryOf = await salaryResolver(rows);
     res.json({
       success: true,
       data: rows.map((r) => ({
         ...r,
-        offered_salary: r.offered_salary || salaryOfPayroll(r),
-        salary_outdated: isSalaryOutdated(r, r.offered_salary),
+        offered_salary: salaryOf(r, r.offered_salary) || salaryOfPayroll(r),
+        salary_outdated: isSalaryOutdated(r, salaryOf(r, r.offered_salary)),
         gross_earnings: parseFloat(r.gross_earnings),
         total_deductions: parseFloat(r.total_deductions),
         net_pay: parseFloat(r.net_pay),
@@ -577,8 +579,8 @@ router.post('/overtime', async (req, res, next) => {
     let rate = parseFloat(hourly_rate);
     if (!Number.isFinite(rate) || rate <= 0) {
       const cfg = await payrollService.getPayrollConfig();
-      const st = await payrollService.resolveSalaryStructure(employee_id);
       const dt = new Date(ot_date);
+      const st = await payrollService.resolveSalaryStructure(employee_id, { year: dt.getFullYear(), month: dt.getMonth() + 1 });
       const wd = payrollService.countWorkingDays(dt.getFullYear(), dt.getMonth() + 1, null, cfg.workingDaysType) || 26;
       rate = Math.round((((st.basic + st.da) / wd / (cfg.standardDailyHours || 8)) + Number.EPSILON) * 100) / 100;
     }

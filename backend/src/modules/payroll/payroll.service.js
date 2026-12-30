@@ -7,6 +7,7 @@ const { resolveLinkedIncentiveEmployeeIds } = require('../../utils/helpers/emplo
 const {
   PAYROLL_TARGETS_SQL, OFFERED_SALARY_SQL, payrollProfile, splitSalary, salaryOfPayroll, isSalaryOutdated, findOfferedSalary, backfillOfferedSalaries
 } = require('../../utils/helpers/salaryProfile');
+const { salaryResolver } = require('../../utils/helpers/promotionHistory');
 const { logAction } = require('../admin/audit.service');
 const cache = require('../../services/cache.service');
 const designationIncentives = require('../incentives/designation-incentive.service');
@@ -93,7 +94,10 @@ function computeProfessionalTax(grossEarnings, month, cfg) {
 // Only without both, the total of the active salary structure counts as the offered salary. The split is always the same.
 const structureOf = (source, salary) => ({ source, hasSalaryConfig: true, offeredSalary: salary, ...splitSalary(salary), fixedGross: salary });
 
-async function resolveSalaryStructure(employeeId) {
+// payrollRecord: { year, month } of the payroll, with status and approved_at when it is saved. The salary before a promotion counts until it is effective.
+async function resolveSalaryStructure(employeeId, payrollRecord = null) {
+  const before = payrollRecord ? (await salaryResolver([{ ...payrollRecord, employee_id: employeeId }]))({ ...payrollRecord, employee_id: employeeId }, 0) : 0;
+  if (before > 0) return structureOf('offered_salary', before);
   const { rows: emp } = await query(
     `SELECT offered_salary FROM employees WHERE id = $1`,
     [employeeId]
@@ -372,7 +376,7 @@ const settleIncentives = (year, month) => designationIncentives.ensureIncentiveM
 async function computePayroll(employeeId, year, month, opts = {}) {
   if (!opts.estimate && !opts.incentivesSettled) await settleIncentives(year, month);
   const cfg = await getPayrollConfig();
-  const structure = await resolveSalaryStructure(employeeId);
+  const structure = await resolveSalaryStructure(employeeId, { year, month });
   const { rows: empRows } = await query(`SELECT joining_date, company_name, designation FROM employees WHERE id = $1`, [employeeId])
     .catch((e) => {
       if (e.code === '42703') return query(`SELECT joining_date, company_name FROM employees WHERE id = $1`, [employeeId]).catch(() => ({ rows: [] }));
@@ -574,6 +578,9 @@ async function computePayroll(employeeId, year, month, opts = {}) {
   };
 }
 
+/** An unpaid payroll that was calculated from another salary than the one that is right for its month. */
+const isRecordOutdated = async (record) => isSalaryOutdated(record, (await resolveSalaryStructure(record.employee_id, record)).offeredSalary);
+
 // ── Persist / upsert a payroll record ─────────────────────────────────────────
 // onlyPending: a rejected payroll is not touched either (automatic recalculation).
 // reopenApproved: an approved, unpaid payroll with another salary than the offered one is replaced and needs approval again.
@@ -588,7 +595,7 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
   )).rows[0];
   const existing = await finalRecord();
   const existingStatus = String(existing?.status || '').toUpperCase();
-  const reopen = reopenApproved && existingStatus === 'APPROVED' && isSalaryOutdated(existing, computation.offeredSalary);
+  const reopen = reopenApproved && existingStatus === 'APPROVED' && await isRecordOutdated(existing);
   if (!reopen && untouched.includes(existingStatus)) return existing;
   const untouchedSql = (reopen ? ['PAID'] : untouched).map((s) => `'${s}'`).join(',');
   if (reopen) {
@@ -711,22 +718,24 @@ async function upsertPayrollRecord(employeeId, computation, generatedBy, status 
 /**
  * Calculates the payrolls waiting for approval again, after a change of salary, joining date or incentives.
  * Paid and rejected payrolls are never touched. year + month: only that month.
+ * from ('YYYY-MM-DD'): only that month and later ones.
  * reopenApproved: also approved, unpaid payrolls with another salary than the offered one. They need approval again.
  */
-async function recalculatePendingPayrolls(employeeIds, { year = null, month = null, incentivesSettled = false, reopenApproved = false, actorId = null } = {}) {
+async function recalculatePendingPayrolls(employeeIds, { year = null, month = null, from = null, incentivesSettled = false, reopenApproved = false, actorId = null } = {}) {
   const result = { recalculated: 0, reopened: 0, failed: 0 };
   if (!employeeIds.length) return result;
   const { rows } = await query(
-    `SELECT employee_id, year, month, company_name, generated_by, status, earnings, gross_earnings FROM payroll_records
+    `SELECT employee_id, year, month, company_name, generated_by, status, approved_at, earnings, gross_earnings FROM payroll_records
      WHERE employee_id = ANY($1::uuid[]) AND status = ANY($4::text[])
        AND ($2::int IS NULL OR (year = $2::int AND month = $3::int))
+       AND ($5::date IS NULL OR MAKE_DATE(year, month, 1) >= DATE_TRUNC('month', $5::date))
      ORDER BY year, month`,
-    [employeeIds, year, month, ['PENDING_APPROVAL', 'DRAFT', ...(reopenApproved ? ['APPROVED'] : [])]]
+    [employeeIds, year, month, ['PENDING_APPROVAL', 'DRAFT', ...(reopenApproved ? ['APPROVED'] : [])], from]
   );
   for (const record of rows) {
     try {
       const approved = record.status === 'APPROVED';
-      if (approved && !isSalaryOutdated(record, (await resolveSalaryStructure(record.employee_id)).offeredSalary)) continue;
+      if (approved && !(await isRecordOutdated(record))) continue;
       const computed = await computePayroll(record.employee_id, record.year, record.month, { companyName: record.company_name || undefined, incentivesSettled });
       await upsertPayrollRecord(record.employee_id, computed, approved ? actorId : record.generated_by, approved ? 'PENDING_APPROVAL' : record.status, null, { onlyPending: true, reopenApproved });
       result[approved ? 'reopened' : 'recalculated']++;
@@ -811,16 +820,17 @@ async function approvePayroll(recordId, approvedBy, { stopOnWarning = false } = 
 
 /** Refuses an approved, unpaid payroll that was calculated from an old salary: no payslip and no payment before it is corrected. */
 const requireCurrentSalary = async (record, message = 'The offered salary is different from the one in this payroll. Calculate the payroll again first.') => {
-  if (record?.status === 'APPROVED' && isSalaryOutdated(record, (await resolveSalaryStructure(record.employee_id)).offeredSalary)) throw fail(message);
+  if (record?.status === 'APPROVED' && await isRecordOutdated(record)) throw fail(message);
 };
 
 /** Employees whose payroll of the month is approved but not paid, and was calculated from another salary than the offered one. */
 async function outdatedApprovedPayrolls(year, month) {
   const { rows } = await query(
-    `SELECT pr.employee_id, pr.status, pr.earnings, pr.gross_earnings, ${OFFERED_SALARY_SQL}::float AS offered FROM payroll_records pr JOIN employees e ON e.id = pr.employee_id
+    `SELECT pr.employee_id, pr.year, pr.month, pr.status, pr.approved_at, pr.earnings, pr.gross_earnings, ${OFFERED_SALARY_SQL}::float AS offered FROM payroll_records pr JOIN employees e ON e.id = pr.employee_id
      WHERE pr.year = $1 AND pr.month = $2 AND pr.status = 'APPROVED'`, [year, month]
   );
-  return new Set(rows.filter((r) => isSalaryOutdated(r, r.offered)).map((r) => r.employee_id));
+  const salaryOf = await salaryResolver(rows);
+  return new Set(rows.filter((r) => isSalaryOutdated(r, salaryOf(r, r.offered))).map((r) => r.employee_id));
 }
 
 const requireMonthEnded = (year, month) => {
@@ -925,7 +935,7 @@ async function getEmployeeMonthView(employeeId, year, month) {
   // when attendance/incentives change afterwards.
   // An approved but unpaid month from an old salary is not final: HR has to calculate it again.
   let computed = comp;
-  const outdated = record?.status === 'APPROVED' && isSalaryOutdated(record, comp.offeredSalary);
+  const outdated = record?.status === 'APPROVED' && await isRecordOutdated(record);
   const isFinal = record && !outdated && ['APPROVED', 'PAID'].includes(String(record.status || '').toUpperCase());
   const finalSalary = isFinal ? salaryOfPayroll(record) : comp.offeredSalary;
   if (isFinal) {
@@ -1020,6 +1030,7 @@ module.exports = {
   approvePayroll,
   approvePayrolls,
   requireCurrentSalary,
+  isRecordOutdated,
   outdatedApprovedPayrolls,
   ensureApprovedPayroll,
   generateMonthlyPayroll,

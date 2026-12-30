@@ -9,7 +9,7 @@ import {
   FaFileAlt, FaVideo, FaUniversity, FaBuilding, FaBriefcase, FaIdCard, FaPhone, FaEnvelope, FaClock, FaUserCircle,
   FaUserTimes, FaUnlink, FaChartLine, FaTrophy, FaEllipsisV, FaDownload, FaRedo, FaInfoCircle, FaChevronRight, FaChevronLeft,
   FaCoins, FaTrash, FaExclamationCircle, FaCamera, FaUserShield,
-  FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt, FaUserPlus, FaMoneyBillWave
+  FaFileUpload, FaBell, FaCog, FaKey, FaUser, FaEllipsisH, FaChevronDown, FaShieldAlt, FaBolt, FaUserPlus, FaMoneyBillWave, FaAward
 } from 'react-icons/fa';
 import api from '../../../services/api';
 import IdentityChecks from '../../../components/Admin/IdentityChecks';
@@ -30,6 +30,7 @@ const SuperAdminAttendanceDashboard = lazy(() => import('../attendance/SuperAdmi
 const HRPayslipRequests = lazy(() => import('../../hr/HRPayslipRequests'));
 const HRPayroll = lazy(() => import('../../hr/payroll/HRPayroll'));
 const IncentivePlansTab = lazy(() => import('./IncentivePlansTab'));
+const PromotionRequestsTab = lazy(() => import('../../promotions/PromotionRequestsTab'));
 
 /** 'YYYY-MM-DD' of a saved date, for a date input. The server sends midnight of the day, so the local day is the right one. */
 const toDateInput = (value) => {
@@ -56,7 +57,12 @@ export default function EmployeeManagement() {
   const isMobile = windowWidth < 768;
   const isTablet = windowWidth >= 768 && windowWidth < 1024;
 
-  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus', 'attendance', 'referrals', 'payslips', 'payroll'
+  const [activeTab, setActiveTab] = useState('employees'); // 'employees', 'hierarchy', 'bonus', 'attendance', 'referrals', 'payslips', 'payroll', 'promotions'
+  const [pendingPromotions, setPendingPromotions] = useState(null);
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    api.get('/promotions/pending-count', { skipCache: true }).then((res) => setPendingPromotions(res.data?.data?.pending ?? null)).catch(() => {});
+  }, [isSuperAdmin]);
   const [drawerEmp, setDrawerEmp] = useState(null); // Right-side drawer / mobile modal selected employee
   const [drawerTab, setDrawerTab] = useState('overview'); // 'overview', 'kyc', 'face', 'access', 'attendance', 'activity'
   const [recordsViewTab, setRecordsViewTab] = useState('recent'); // 'recent', 'processed'
@@ -2100,7 +2106,9 @@ Generated On        : ${new Date().toLocaleString()}
             ...(isSubAdminUser(user) ? [] : [
               { id: 'payslips', label: 'Payslip Requests', icon: <FaFileAlt />, badge: null },
               { id: 'payroll', label: 'Payroll', icon: <FaMoneyBillWave />, badge: null }
-            ])
+            ]),
+            // A Sub Admin can look at the requests, but not approve, reject or promote (also refused by the server)
+            ...(isSuperAdmin ? [{ id: 'promotions', label: 'Promotion Requests', icon: <FaAward />, badge: pendingPromotions }] : [])
           ].map(tab => (
             <button 
               key={tab.id}
@@ -4173,6 +4181,13 @@ Generated On        : ${new Date().toLocaleString()}
         {activeTab === 'payroll' && !isSubAdminUser(user) && (
           <Suspense fallback={<div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}><LoadingLogo /></div>}>
             <HRPayroll embedded showFiles={isSuperAdmin && canExport} />
+          </Suspense>
+        )}
+
+        {/* Promotion Requests Tab View */}
+        {activeTab === 'promotions' && isSuperAdmin && (
+          <Suspense fallback={<div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}><LoadingLogo /></div>}>
+            <PromotionRequestsTab canReview={!isSubAdminUser(user)} onPendingCount={setPendingPromotions} />
           </Suspense>
         )}
 

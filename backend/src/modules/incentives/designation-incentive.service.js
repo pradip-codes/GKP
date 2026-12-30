@@ -18,6 +18,7 @@ const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const { matchBankIdsByDepartment } = require('../../utils/helpers/departmentBank');
 const calc = require('../../utils/helpers/designationIncentiveCalc');
 const { payrollProfile } = require('../../utils/helpers/salaryProfile');
+const { profileBefore } = require('../../utils/helpers/promotionHistory');
 
 const { money, monthKey, isGoLiveMonth } = calc;
 const SETTLEMENT_MAX_AGE_MS = 60 * 60 * 1000;
@@ -78,7 +79,8 @@ const requireReady = async () => {
   throw Object.assign(new Error('The incentive tables are not up to date. Restart the server so the database update can run, then try again.'), { statusCode: 409 });
 };
 
-const loadProfile = async (employeeId, linkedIds, db) => {
+/** The person as in the month that starts at `start`: a promotion in a later month does not count yet. */
+const loadProfile = async (employeeId, linkedIds, db, start) => {
   const { rows: [employee] } = await db(`
     SELECT e.id, e.full_name, e.designation, UPPER(COALESCE(e.employee_status::text, 'ACTIVE')) AS status,
       TO_CHAR(COALESCE(e.joining_date::date, (e.created_at AT TIME ZONE 'Asia/Kolkata')::date), 'YYYY-MM') AS joined
@@ -89,6 +91,11 @@ const loadProfile = async (employeeId, linkedIds, db) => {
     WHERE employee_id = ANY($1::uuid[]) AND is_active = true
     ORDER BY (employee_id = $2) DESC, assigned_at DESC NULLS LAST LIMIT 1
   `, [linkedIds, employeeId]);
+  const before = await profileBefore(linkedIds, start.slice(0, 7), db);
+  if (before) {
+    const old = before.hierarchy || {};
+    return { ...employee, designation: before.designation, hierarchy: old, role: calc.designationCode(before.designation, old.hierarchy_level) };
+  }
   return { ...employee, hierarchy: hierarchy || {}, role: calc.designationCode(employee?.designation, hierarchy?.hierarchy_level) };
 };
 
@@ -182,7 +189,7 @@ const loadApplications = async (ids, bankIds, start, end, db, appFile) => {
 const calculateEmployeeMonth = async (employeeId, year, month, db = query, { appFile = null } = {}) => {
   const { start, end } = incentiveRules.monthRange(year, month);
   const base = await incentiveRules.loadEmployeeIncentiveRules(employeeId, start, end, db);
-  const profile = await loadProfile(employeeId, base.linkedEmployeeIds, db);
+  const profile = await loadProfile(employeeId, base.linkedEmployeeIds, db, start);
   const { role } = profile;
   const plan = role ? await loadPlan(base.linkedEmployeeIds, role, start, end, db) : null;
   const ruleOf = plan ? planRuleOf(plan) : await loadDesignationRules(start, end, db);
@@ -360,7 +367,7 @@ const supervisorRule = async (supervisorId, designation, bankId, { start, end },
   const key = `${supervisorId}:${designation}`;
   if (!cache.has(key)) {
     const linkedIds = await incentiveRules.resolveLinkedIncentiveEmployeeIds(supervisorId, db);
-    const { role } = await loadProfile(supervisorId, linkedIds, db);
+    const { role } = await loadProfile(supervisorId, linkedIds, db, start);
     const plan = await loadPlan(linkedIds, role && role !== 'TC' ? role : designation, start, end, db);
     if (!plan && !cache.has('older')) cache.set('older', await loadDesignationRules(start, end, db));
     cache.set(key, plan ? planRuleOf(plan) : cache.get('older'));
@@ -650,7 +657,7 @@ const estimateRecovery = async (employeeId, year, month) => {
   if (!isGoLiveMonth(monthKey(year, month)) || !(await isReady())) return null;
   const { start, end } = incentiveRules.monthRange(year, month);
   const mine = (await incentiveRules.resolveLinkedIncentiveEmployeeIds(employeeId)).map(String);
-  const { role } = await loadProfile(employeeId, mine, query);
+  const { role } = await loadProfile(employeeId, mine, query, start);
   if (!role || role === 'TC') return null;
   const { rows: members } = await query(`
     SELECT DISTINCT e.id FROM employees e JOIN employee_hierarchy h ON h.employee_id = e.id AND h.is_active = true

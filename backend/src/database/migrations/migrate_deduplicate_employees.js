@@ -144,6 +144,7 @@ async function migrateDeduplicateEmployees() {
       'employee_attendance_audit_logs',
       'employee_salary_structures',
       'employee_payslips',
+      'employee_promotions',
       'applications',
     ];
 

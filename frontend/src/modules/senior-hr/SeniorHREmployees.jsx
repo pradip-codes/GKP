@@ -4,6 +4,7 @@ import { CalendarCheck, RefreshCw, ShieldAlert, UserCheck, UserPlus, Users } fro
 import { ATTENDANCE, KYC, STAFF_STATUS, branchLabel, formatNumber, initialsOf, toQuery, useSeniorHr } from './seniorHr.api';
 import { LoadError, Pager, SearchField, Select, StatusChip } from './SeniorHrParts';
 import EmployeeDrawer from './EmployeeDrawer';
+import PromotionRequestButton from '../promotions/PromotionRequestButton';
 
 const PAGE_SIZE = 25;
 const optionsOf = (map, first) => [{ value: '', label: first }, ...Object.entries(map).map(([value, { label }]) => ({ value, label }))];
@@ -90,9 +91,12 @@ export default function SeniorHREmployees() {
           <h2>Employee Workforce Directory</h2>
           <p>Search staff across branches, track daily check-ins, inspect KYC status, and open complete employee profiles.</p>
         </div>
-        <button type="button" className="shr-btn shr-emp-refresh" onClick={reload} aria-label="Refresh directory">
-          <RefreshCw size={15} aria-hidden="true" /> Refresh
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <PromotionRequestButton mode="request" />
+          <button type="button" className="shr-btn shr-emp-refresh" onClick={reload} aria-label="Refresh directory">
+            <RefreshCw size={15} aria-hidden="true" /> Refresh
+          </button>
+        </div>
       </section>
 
       <div className="shr-emp-kpis">

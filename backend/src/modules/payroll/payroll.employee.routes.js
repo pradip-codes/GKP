@@ -4,6 +4,7 @@ const { query } = require('../../config/database');
 const payrollService = require('./payroll.service');
 const logger = require('../../config/logger');
 const { payrollProfile, ownProfileIds, isSalaryOutdated } = require('../../utils/helpers/salaryProfile');
+const { salaryResolver } = require('../../utils/helpers/promotionHistory');
 
 // This router is mounted inside employee.routes.js AFTER jwtAuth + resolveEmployee,
 // so req.employee (employees row) and req.user are already populated.
@@ -69,6 +70,7 @@ router.get('/payslips', async (req, res, next) => {
     );
     const offered = new Map();
     for (const id of new Set(rows.map((r) => r.employee_id))) offered.set(id, (await payrollService.resolveSalaryStructure(id)).offeredSalary);
+    const salaryOf = await salaryResolver(rows);
     res.json({
       success: true,
       data: rows.map((r) => ({
@@ -85,7 +87,7 @@ router.get('/payslips', async (req, res, next) => {
         requestId: r.request_id,
         requestStatus: r.request_status,
         requestRejectionReason: r.request_rejection_reason,
-        downloadable: r.payroll_status === 'PAID' || (r.request_status === 'APPROVED' && !isSalaryOutdated(r, offered.get(r.employee_id)))
+        downloadable: r.payroll_status === 'PAID' || (r.request_status === 'APPROVED' && !isSalaryOutdated(r, salaryOf(r, offered.get(r.employee_id))))
       }))
     });
   } catch (err) {

@@ -57,6 +57,7 @@ router.use('/customer-portal',  customerPortalRoute);
 router.use('/public/careers',   publicCareersRoute);
 router.use('/hr',               hrRoute);
 router.use('/senior-hr',        require('../modules/senior-hr/senior-hr.routes.js'));
+router.use('/promotions',       require('../modules/promotions/promotion.routes.js'));
 router.use('/employees',        employeeManagementRoute);
 router.use('/employee',         employeeRoute);
 router.use('/chatbot',          chatbotRoute);

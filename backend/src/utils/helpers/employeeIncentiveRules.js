@@ -31,6 +31,7 @@
 const { query } = require('../../config/database');
 const { matchBankIdsByDepartment } = require('./departmentBank');
 const { OFFERED_SALARY_SQL, CANDIDATE_SALARY_SQL } = require('./salaryProfile');
+const { profileBefore } = require('./promotionHistory');
 
 const RELEASED_TX_STATUSES = ['RELEASE', 'RELEASED', 'PAID', 'COMPLETED'];
 const IST = 'Asia/Kolkata';
@@ -200,7 +201,9 @@ async function loadEmployeeIncentiveRules(employeeId, startDateStr, endDateStr, 
     ORDER BY source, (id = $1) DESC, id
     LIMIT 1
   `, [employeeId, linkedEmployeeIds]);
-  const monthlyGross = Number(salaryRes.rows[0]?.monthly_gross || 0);
+  // Months before a promotion keep the salary from before it
+  const before = await profileBefore(linkedEmployeeIds, String(startDateStr).slice(0, 7), db);
+  const monthlyGross = Number(before?.salary || salaryRes.rows[0]?.monthly_gross || 0);
 
   const ruleByBank = {};
   const result = { assignedBankIds, departmentBankIds, linkedEmployeeIds, monthlyGross, ruleByBank };

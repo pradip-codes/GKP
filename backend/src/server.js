@@ -766,6 +766,12 @@ const startServer = async () => {
     const { initReportJobs } = require('./jobs/report.job.js');
     initReportJobs();
 
+    try {
+      const { migratePromotions } = require('./database/migrations/migrate_promotions.js');
+      await migratePromotions();
+    } catch (promotionsErr) {
+      logger.error(`Promotions auto migration failed: ${promotionsErr.message}`);
+    }
     // Birthday emails: their log table, then the hourly job. A problem here must not stop the server.
     try {
       const { migrateBirthdayEmailLog } = require('./database/migrations/migrate_birthday_email_log.js');

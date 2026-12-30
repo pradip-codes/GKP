@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
+import PromotionRequestButton from '../../promotions/PromotionRequestButton';
 import { downloadSeniorHr, openSeniorHrPdf, toQuery } from '../../senior-hr/seniorHr.api';
 import {
   FaDownload, FaRupeeSign, FaSyncAlt, FaCheck, FaTimes, FaUpload, FaFileAlt,
@@ -358,6 +359,7 @@ export default function HRPayroll({ embedded = false, showFiles = false }) {
                 Approve Pending
               </button>
             )}
+            {!embedded && <PromotionRequestButton mode="request" />}
             {showFiles && tab === 'records' && records.length > 0 && (
               <button
                 onClick={() => runFile(() => downloadSeniorHr(`/payroll/export${toQuery({ month: monthKey })}`, `payroll-${monthKey}.csv`))}
