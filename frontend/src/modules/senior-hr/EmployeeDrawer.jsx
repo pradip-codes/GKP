@@ -1,41 +1,105 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Briefcase, Building2, Calendar, ChevronLeft, ChevronRight, GitBranch, Mail, MapPin, Phone, ShieldCheck, User, X } from 'lucide-react';
 import { ATTENDANCE, KYC, STAFF_STATUS, formatDate, formatNumber, formatTime, initialsOf, toQuery, useSeniorHr } from './seniorHr.api';
 import { LoadError, StatusChip } from './SeniorHrParts';
 
 const TABS = [
   { key: 'profile', label: 'Profile' },
-  { key: 'kyc', label: 'KYC and video' },
+  { key: 'kyc', label: 'KYC & Video' },
   { key: 'attendance', label: 'Attendance' },
-  { key: 'work', label: 'CRM work' },
+  { key: 'work', label: 'CRM Work' },
 ];
 const ROLE_LABELS = { HR: 'HR', SENIOR_HR: 'Senior HR', ADMIN: 'Admin', SUPER_ADMIN: 'Super Admin', SUB_ADMIN: 'Sub Admin', KYC_OPERATOR: 'KYC Operator' };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const Waiting = ({ error, reload }) => (error ? <LoadError message={error} onRetry={reload} /> : <p className="shr-muted" role="status">Loading…</p>);
 
-function ProfileTab({ employee, branchName }) {
-  const rows = [
-    ['Mobile', employee.mobile_number], ['Email', employee.email_id], ['Branch', branchName(employee.branch)],
-    ['Work location', employee.work_location], ['Department', employee.department], ['Reports to', employee.reports_to],
-    ['Joined', formatDate(employee.joining_date)], ['Employment type', employee.employment_type],
-    ['Date of birth', formatDate(employee.date_of_birth)], ['Gender', employee.gender],
-    ['Access', ROLE_LABELS[employee.role] || 'Employee'],
-    ['Login', employee.login_active === null ? 'No login' : employee.login_active ? 'Active' : 'Switched off'],
-    ['Last login', !employee.last_login ? 'Never' : `${new Date(employee.last_login).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}, ${formatTime(employee.last_login)}`],
-  ];
+function InfoSection({ title, Icon, items }) {
   return (
-    <dl className="shr-details">
-      {rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || <span className="shr-muted">Not set</span>}</dd></div>)}
-    </dl>
+    <section className="shr-emp-section">
+      <header className="shr-emp-section-head">
+        {Icon && <Icon size={15} aria-hidden="true" />}
+        <h3>{title}</h3>
+      </header>
+      <dl className="shr-emp-grid">
+        {items.map(([label, value]) => (
+          <div key={label} className="shr-emp-field">
+            <dt>{label}</dt>
+            <dd>{value || <span className="shr-muted">Not set</span>}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function ProfileTab({ employee, branchName }) {
+  const loginStatus = employee.login_active === null ? 'No login' : employee.login_active ? 'Active' : 'Switched off';
+  const lastLogin = !employee.last_login
+    ? 'Never'
+    : `${new Date(employee.last_login).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}, ${formatTime(employee.last_login)}`;
+
+  return (
+    <div className="shr-emp-sections">
+      <InfoSection
+        title="Personal Information"
+        Icon={User}
+        items={[
+          ['Full Name', employee.full_name],
+          ['Date of Birth', formatDate(employee.date_of_birth)],
+          ['Gender', employee.gender],
+        ]}
+      />
+      <InfoSection
+        title="Contact Information"
+        Icon={Phone}
+        items={[
+          ['Mobile', employee.mobile_number],
+          ['Email', employee.email_id],
+        ]}
+      />
+      <InfoSection
+        title="Employment, Branch & Department"
+        Icon={Building2}
+        items={[
+          ['Branch', branchName(employee.branch)],
+          ['Department', employee.department],
+          ['Work Location', employee.work_location],
+          ['Employment Type', employee.employment_type],
+        ]}
+      />
+      <InfoSection
+        title="Reporting Hierarchy & Joining"
+        Icon={GitBranch}
+        items={[
+          ['Reports To', employee.reports_to],
+          ['Joining Date', formatDate(employee.joining_date)],
+        ]}
+      />
+      <InfoSection
+        title="Account & Access Information"
+        Icon={ShieldCheck}
+        items={[
+          ['Portal Access', ROLE_LABELS[employee.role] || 'Employee'],
+          ['Login Status', loginStatus],
+          ['Last Login', lastLogin],
+        ]}
+      />
+    </div>
   );
 }
 
 function KycTab({ kyc }) {
   return (
-    <>
-      <p className="shr-tab-head">Overall <StatusChip map={KYC} value={kyc.overall} /></p>
-      <ul className="shr-kyc">
+    <div className="shr-emp-sections">
+      <div className="shr-emp-kyc-banner">
+        <div>
+          <span>Verification Summary</span>
+          <strong>Overall KYC Status</strong>
+        </div>
+        <StatusChip map={KYC} value={kyc.overall} />
+      </div>
+      <ul className="shr-kyc shr-emp-kyc-list">
         {kyc.items.map((item) => (
           <li key={item.key}>
             <div>
@@ -47,7 +111,7 @@ function KycTab({ kyc }) {
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -68,7 +132,7 @@ function AttendanceTab({ id, joined }) {
   const summary = [['present', 'Present'], ['late', 'Late'], ['half_day', 'Half day'], ['leave', 'On leave'], ['absent', 'Absent']];
 
   return (
-    <div className={loading ? 'shr-stale' : undefined} aria-busy={loading}>
+    <div className={`shr-emp-attendance-card${loading ? ' shr-stale' : ''}`} aria-busy={loading}>
       <div className="shr-month">
         <button type="button" className="shr-icon-btn" onClick={() => setMonth(shiftMonth(data.month, -1))} disabled={Boolean(joined) && data.month <= joined.slice(0, 7)} aria-label="Previous month"><ChevronLeft size={16} /></button>
         <strong>{formatDate(`${data.month}-01`, { month: 'long', year: 'numeric' })}</strong>
@@ -103,22 +167,37 @@ function WorkTab({ id }) {
   const { data, error, reload } = useSeniorHr(`/employees/${id}/work`);
   if (!data) return <Waiting error={error} reload={reload} />;
   return (
-    <>
-      <p className="shr-tab-head"><span><strong>{formatNumber(data.total)}</strong> applications in total, <strong>{formatNumber(data.approved)}</strong> approved</span></p>
-      <div className="shr-table-wrap">
-        <table className="shr-table">
-          <thead><tr><th>Product</th><th className="shr-num">This month</th><th className="shr-num">All time</th><th className="shr-num">Approved</th></tr></thead>
-          <tbody>
-            {data.categories.map((c) => (
-              <tr key={c.key}>
-                <td>{c.label}</td><td className="shr-num">{formatNumber(c.this_month)}</td><td className="shr-num">{formatNumber(c.total)}</td><td className="shr-num">{formatNumber(c.approved)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div className="shr-emp-sections">
+      <div className="shr-emp-work-stats">
+        <div className="shr-emp-work-stat">
+          <span>Total Applications</span>
+          <strong>{formatNumber(data.total)}</strong>
+        </div>
+        <div className="shr-emp-work-stat is-approved">
+          <span>Approved</span>
+          <strong>{formatNumber(data.approved)}</strong>
+        </div>
+        <div className="shr-emp-work-stat">
+          <span>This Month</span>
+          <strong>{formatNumber(data.this_month)}</strong>
+        </div>
+      </div>
+      <div className="shr-card shr-card-flush">
+        <div className="shr-table-wrap">
+          <table className="shr-table">
+            <thead><tr><th>Product</th><th className="shr-num">This month</th><th className="shr-num">All time</th><th className="shr-num">Approved</th></tr></thead>
+            <tbody>
+              {data.categories.map((c) => (
+                <tr key={c.key}>
+                  <td><strong>{c.label}</strong></td><td className="shr-num">{formatNumber(c.this_month)}</td><td className="shr-num">{formatNumber(c.total)}</td><td className="shr-num"><strong>{formatNumber(c.approved)}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       <p className="shr-muted shr-note">Counts only. Customer details are not shown here.</p>
-    </>
+    </div>
   );
 }
 
@@ -144,23 +223,31 @@ export default function EmployeeDrawer({ id, branchName, onClose }) {
 
   return (
     <dialog
-      ref={dialog} className="shr-drawer" aria-label={employee ? `${employee.full_name}, employee details` : 'Employee details'}
+      ref={dialog} className="shr-drawer shr-emp-drawer" aria-label={employee ? `${employee.full_name}, employee details` : 'Employee details'}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === dialog.current) onClose(); }}
     >
       <div className="shr-drawer-panel">
-        <header className="shr-drawer-head">
-          {employee && (
+        <header className="shr-drawer-head shr-emp-drawer-head">
+          {employee ? (
             <>
-              <span className="shr-avatar" aria-hidden="true">{initialsOf(employee.full_name)}</span>
-              <div>
-                <h2>{employee.full_name}</h2>
-                <p className="shr-muted">{employee.code} · {employee.designation}</p>
+              <span className="shr-avatar shr-emp-drawer-avatar" aria-hidden="true">{initialsOf(employee.full_name)}</span>
+              <div className="shr-emp-drawer-meta">
+                <div className="shr-emp-drawer-title-row">
+                  <h2>{employee.full_name}</h2>
+                  <StatusChip map={STAFF_STATUS} value={employee.employee_status} />
+                </div>
+                <p>{employee.code} · {employee.designation || 'Employee'}</p>
+                <div className="shr-emp-drawer-tags">
+                  {employee.department && <span><Briefcase size={12} aria-hidden="true" /> {employee.department}</span>}
+                  <span><MapPin size={12} aria-hidden="true" /> {branchName(employee.branch)}</span>
+                </div>
               </div>
-              <StatusChip map={STAFF_STATUS} value={employee.employee_status} />
             </>
+          ) : (
+            <div className="shr-emp-drawer-meta"><h2>Employee Profile</h2></div>
           )}
-          <button type="button" className="shr-icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button type="button" className="shr-icon-btn shr-emp-drawer-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </header>
         <div className="shr-tabs" role="tablist" aria-label="Employee details" onKeyDown={onTabKey}>
           {TABS.map((t) => (

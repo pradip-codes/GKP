@@ -1,13 +1,12 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Download } from 'lucide-react';
-import { ATTENDANCE, branchLabel, downloadSeniorHr, formatDate, formatNumber, formatTime, istToday, sendSeniorHr, toQuery, useSeniorHr } from './seniorHr.api';
-import { FormDialog, LoadError, Pager, SearchField, Select, StatusChip, Tabs } from './SeniorHrParts';
+import { ChevronLeft, ChevronRight, Download, X } from 'lucide-react';
+import { ATTENDANCE, branchLabel, downloadSeniorHr, formatDate, formatNumber, formatTime, initialsOf, istToday, toQuery, useSeniorHr } from './seniorHr.api';
+import { LoadError, Pager, SearchField, Select, StatusChip, Tabs } from './SeniorHrParts';
 
 const TABS = [{ key: 'today', label: 'Today' }, { key: 'history', label: 'History' }, { key: 'exemptions', label: 'Exemptions' }];
 const REFRESH_MS = 60000;
 const STATUS_KEYS = ['PRESENT', 'LATE', 'HALF_DAY', 'LEAVE', 'ABSENT'];
-const WORKED = ['PRESENT', 'LATE', 'HALF_DAY'];
 const optionsFor = (keys) => keys.map((value) => ({ value, label: ATTENDANCE[value].label }));
 const EXEMPTION_STATES = {
   ACTIVE: { label: 'Active', tone: 'good' },
@@ -16,115 +15,283 @@ const EXEMPTION_STATES = {
   REVOKED: { label: 'Revoked', tone: 'bad' },
 };
 const SOURCES = { WEB: 'Web', MOBILE: 'Mobile app', ADMIN_MANUAL: 'Marked by hand', SUPER_ADMIN_MANUAL: 'Marked by hand', SYSTEM: 'System' };
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const CALENDAR_TONE = { PRESENT: 'good', LATE: 'warn', HALF_DAY: 'half', LEAVE: 'leave', ABSENT: 'bad' };
+const CALENDAR_LEGEND = [
+  { key: 'present', label: 'Present' },
+  { key: 'late', label: 'Late' },
+  { key: 'half', label: 'Half Day' },
+  { key: 'leave', label: 'On Leave' },
+  { key: 'absent', label: 'Absent' },
+  { key: 'holiday', label: 'Holiday / Future' },
+];
 
-/** '09:05' in Indian time, for a time input. */
-const timeInput = (v) => (v ? new Date(v).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '');
-
-// ── Dialogs ──
-function MarkDialog({ row, date: initialDate, onClose, onDone }) {
-  const [form, setForm] = useState({
-    date: initialDate,
-    status: STATUS_KEYS.includes(row.status) && !row.is_missing ? row.status : 'PRESENT',
-    check_in: timeInput(row.check_in_time),
-    check_out: timeInput(row.check_out_time),
-    attendance_type: row.attendance_type === 'PART_TIME' ? 'PART_TIME' : 'FULL_TIME',
-    reason: '',
-  });
-  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
-  const input = (key) => ({ value: form[key], onChange: (e) => set(key)(e.target.value) });
-  const worked = WORKED.includes(form.status);
-
-  return (
-    <FormDialog
-      title="Mark attendance" subtitle={`${row.full_name} · ${row.code}`} submitLabel="Save attendance" onClose={onClose}
-      onSubmit={async () => onDone(await sendSeniorHr('/attendance/mark', { ...form, employee_id: row.id }))}
-    >
-      <div className="shr-form-row">
-        <label className="shr-field"><span>Date</span><input type="date" required max={istToday()} {...input('date')} /></label>
-        <Select label="Status" value={form.status} onChange={set('status')} options={optionsFor(STATUS_KEYS)} />
-      </div>
-      {worked && (
-        <>
-          <div className="shr-form-row">
-            <label className="shr-field"><span>Check-in</span><input type="time" required {...input('check_in')} /></label>
-            <label className="shr-field"><span>Check-out (optional)</span><input type="time" {...input('check_out')} /></label>
-          </div>
-          <Select label="Type" value={form.attendance_type} onChange={set('attendance_type')} options={[{ value: 'FULL_TIME', label: 'Full time' }, { value: 'PART_TIME', label: 'Part time' }]} />
-        </>
-      )}
-      <label className="shr-field"><span>Reason</span><textarea required minLength={3} maxLength={500} rows={3} {...input('reason')} /></label>
-      <p className="shr-muted shr-note">This replaces the saved attendance for the date. The old values stay in the audit log.</p>
-    </FormDialog>
-  );
-}
-
-function ReAttendanceDialog({ row, onClose, onDone }) {
-  const [mode, setMode] = useState(row.check_out_time ? 'RESET_CHECKOUT' : 'FULL_RESET');
-  const [reason, setReason] = useState('');
-  return (
-    <FormDialog
-      title="Allow re-attendance" subtitle={`${row.full_name} · today`} submitLabel="Allow re-attendance" onClose={onClose}
-      onSubmit={async () => onDone(await sendSeniorHr('/attendance/re-attendance', { employee_id: row.id, mode, reason }))}
-    >
-      <fieldset className="shr-choices">
-        <legend>What should be reset?</legend>
-        {row.check_out_time && (
-          <label><input type="radio" name="mode" checked={mode === 'RESET_CHECKOUT'} onChange={() => setMode('RESET_CHECKOUT')} /> <span>Check-out only<small>The check-in stays. The employee can check out again.</small></span></label>
-        )}
-        <label><input type="radio" name="mode" checked={mode === 'FULL_RESET'} onChange={() => setMode('FULL_RESET')} /> <span>Whole day<small>The employee must check in again.</small></span></label>
-      </fieldset>
-      <label className="shr-field"><span>Reason</span><textarea required minLength={3} maxLength={500} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-    </FormDialog>
-  );
-}
-
-function ExemptionDialog({ row, onClose, onDone }) {
-  const today = istToday();
-  const [form, setForm] = useState({ start_date: today, end_date: today, location: true, face: false, reason: '' });
-  const input = (key) => ({ value: form[key], onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.value })) });
-  const box = (key) => ({ checked: form[key], onChange: (e) => setForm((f) => ({ ...f, [key]: e.target.checked })) });
-  return (
-    <FormDialog
-      title="Give exemption" subtitle={`${row.full_name} · ${row.code}`} submitLabel="Give exemption" onClose={onClose}
-      onSubmit={async () => onDone(await sendSeniorHr('/attendance/exemptions', { ...form, employee_id: row.id }))}
-    >
-      <fieldset className="shr-choices">
-        <legend>Skip at check-in and check-out</legend>
-        <label><input type="checkbox" {...box('location')} /> <span>Location check</span></label>
-        <label><input type="checkbox" {...box('face')} /> <span>Face check</span></label>
-      </fieldset>
-      <div className="shr-form-row">
-        <label className="shr-field"><span>From</span><input type="date" required min={today} {...input('start_date')} /></label>
-        <label className="shr-field"><span>To</span><input type="date" required min={form.start_date || today} {...input('end_date')} /></label>
-      </div>
-      <label className="shr-field"><span>Reason</span><textarea required minLength={3} maxLength={500} rows={3} {...input('reason')} /></label>
-      <p className="shr-muted shr-note">A new exemption replaces the current one.</p>
-    </FormDialog>
-  );
-}
-
-function RevokeDialog({ row, onClose, onDone }) {
-  return (
-    <FormDialog
-      title="Revoke exemption" subtitle={row.full_name} submitLabel="Revoke exemption" danger onClose={onClose}
-      onSubmit={async () => onDone(await sendSeniorHr(`/attendance/exemptions/${row.id}/revoke`))}
-    >
-      <p>{row.full_name} will need the normal location and face checks from now on.</p>
-    </FormDialog>
-  );
-}
-
-const DIALOGS = { mark: MarkDialog, reset: ReAttendanceDialog, exempt: ExemptionDialog, revoke: RevokeDialog };
+const shiftMonth = (month, by) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7);
+};
 
 // ── Shared pieces ──
-const Counts = ({ summary, keys }) => (
-  <ul className="shr-counts">
-    <li><strong>{formatNumber(summary.TOTAL)}</strong> Total</li>
-    {keys.map((k) => <li key={k}><strong>{formatNumber(summary[k])}</strong> {ATTENDANCE[k].label}</li>)}
-  </ul>
+const KPI_META = {
+  TOTAL: { label: 'Total', tone: 'total' },
+  PRESENT: { label: 'Present', tone: 'present' },
+  LATE: { label: 'Late', tone: 'late' },
+  HALF_DAY: { label: 'Half Day', tone: 'half' },
+  LEAVE: { label: 'On Leave', tone: 'leave' },
+  ABSENT: { label: 'Absent', tone: 'absent' },
+  NOT_MARKED: { label: 'Not Checked In', tone: 'not-marked' },
+};
+
+const Counts = ({ summary, keys, activeStatus, onSelect }) => {
+  const cards = ['TOTAL', ...keys];
+  return (
+    <div className="shr-att-kpis" role="region" aria-label="Attendance summary">
+      {cards.map((k) => {
+        const meta = KPI_META[k] || { label: ATTENDANCE[k]?.label || k, tone: 'not-marked' };
+        const value = k === 'TOTAL' ? summary.TOTAL : summary[k];
+        const isActive = k === 'TOTAL' ? !activeStatus : activeStatus === k;
+        return (
+          <button
+            key={k}
+            type="button"
+            className={`shr-att-kpi is-${meta.tone}${isActive ? ' is-active' : ''}`}
+            onClick={() => onSelect(k === 'TOTAL' ? '' : (activeStatus === k ? '' : k))}
+          >
+            <span>{meta.label}</span>
+            <strong>{formatNumber(value)}</strong>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+const Person = ({ row }) => (
+  <span className="shr-person">
+    <span className="shr-avatar shr-att-avatar" aria-hidden="true">{initialsOf(row.full_name)}</span>
+    <span>
+      <strong className="shr-att-name">{row.full_name}</strong>
+      <small className="shr-att-sub">{row.code}{row.designation && ` • ${row.designation}`}</small>
+    </span>
+  </span>
 );
-const Person = ({ row }) => <>{row.full_name}<small>{row.code}{row.designation && ` · ${row.designation}`}</small></>;
-const OwnRow = () => <span className="shr-muted">Your own record</span>;
+// ── Tabs ──
+const rowKeyProps = (row, selectedId, onSelect) => {
+  const empId = row.employee_id || row.id;
+  return {
+    className: `shr-att-row-clickable${selectedId === empId ? ' is-selected' : ''}`,
+    tabIndex: 0,
+    onClick: () => onSelect(row),
+    onKeyDown: (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onSelect(row);
+      }
+    },
+  };
+};
+
+function Today({ request, page, onPage, labelOf, selectedId, onSelect }) {
+  return (
+    <Results request={request} empty="No employees found" page={page} onPage={onPage}>
+      {(rows) => (
+        <table className="shr-table shr-att-table">
+          <thead><tr><th>Employee</th><th>Branch</th><th>Status</th><th>In</th><th>Out</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} {...rowKeyProps(r, selectedId, onSelect)}>
+                <td><Person row={r} /></td>
+                <td>{labelOf(r.branch)}</td>
+                <td><StatusChip map={ATTENDANCE} value={r.status} />{r.is_re_attendance && <small>Re-attendance allowed</small>}</td>
+                <td>{formatTime(r.check_in_time) || '–'}</td>
+                <td>{formatTime(r.check_out_time) || '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Results>
+  );
+}
+
+function History({ request, page, onPage, labelOf, selectedId, onSelect }) {
+  return (
+    <Results request={request} empty="No attendance found" page={page} onPage={onPage}>
+      {(rows) => (
+        <table className="shr-table shr-att-table">
+          <thead><tr><th>Date</th><th>Employee</th><th>Branch</th><th>Status</th><th>In</th><th>Out</th><th>Hours</th><th>Source</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.id}-${r.date}`} {...rowKeyProps(r, selectedId, onSelect)}>
+                <td className="shr-nowrap">{formatDate(r.date)}</td>
+                <td><Person row={r} /></td>
+                <td>{labelOf(r.branch)}</td>
+                <td><StatusChip map={ATTENDANCE} value={r.status} /></td>
+                <td>{formatTime(r.check_in_time) || '–'}</td>
+                <td>{formatTime(r.check_out_time) || '–'}</td>
+                <td>{r.duration || '–'}</td>
+                <td>{r.is_missing ? 'No record' : SOURCES[r.source] || r.source || '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Results>
+  );
+}
+
+function Exemptions({ request, page, onPage, labelOf, selectedId, onSelect }) {
+  return (
+    <>
+      <p className="shr-muted shr-tab-note">Employees listed below have active or scheduled location/face check exemptions.</p>
+      <Results request={request} empty="No exemptions found" page={page} onPage={onPage}>
+        {(rows) => (
+          <table className="shr-table shr-att-table">
+            <thead><tr><th>Employee</th><th>Branch</th><th>Skips</th><th>Dates</th><th>Reason</th><th>State</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} {...rowKeyProps(r, selectedId, onSelect)}>
+                  <td><Person row={r} /></td>
+                  <td>{labelOf(r.branch)}</td>
+                  <td>{[r.location && 'Location', r.face && 'Face'].filter(Boolean).join(' and ')}</td>
+                  <td>{r.start_date === r.end_date ? formatDate(r.start_date) : `${formatDate(r.start_date)} to ${formatDate(r.end_date)}`}</td>
+                  <td className="shr-reason-cell">{r.reason}{r.approved_by && <small>By {r.approved_by}</small>}</td>
+                  <td><StatusChip map={EXEMPTION_STATES} value={r.state} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Results>
+    </>
+  );
+}
+
+function AttendanceCalendarDrawer({ employee, onClose }) {
+  const empId = employee.employee_id || employee.id;
+  const [month, setMonth] = useState('');
+  const closeRef = useRef(null);
+  const { data, error, loading, reload } = useSeniorHr(`/employees/${encodeURIComponent(empId)}/attendance${toQuery({ month })}`);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const calendar = React.useMemo(() => {
+    if (!data) return null;
+    const [year, monthNo] = data.month.split('-').map(Number);
+    const dayCount = new Date(Date.UTC(year, monthNo, 0)).getUTCDate();
+    const leading = (new Date(Date.UTC(year, monthNo - 1, 1)).getUTCDay() + 6) % 7;
+    const byDate = new Map((data.days || []).map((d) => [d.date, d]));
+    const counts = { present: 0, late: 0, half_day: 0, leave: 0, absent: 0 };
+
+    const cells = Array.from({ length: dayCount }, (_, idx) => {
+      const day = idx + 1;
+      const date = `${data.month}-${String(day).padStart(2, '0')}`;
+      const rec = byDate.get(date);
+      const isSunday = new Date(Date.UTC(year, monthNo - 1, day)).getUTCDay() === 0;
+      const isFutureOrToday = date >= data.today;
+
+      if (rec) {
+        const tone = CALENDAR_TONE[rec.status] || 'future';
+        const label = ATTENDANCE[rec.status]?.label || rec.status;
+        const timeText = rec.check_in_time
+          ? (rec.check_out_time ? `${formatTime(rec.check_in_time)} to ${formatTime(rec.check_out_time)}` : formatTime(rec.check_in_time))
+          : '';
+        if (rec.status === 'PRESENT') counts.present += 1;
+        else if (rec.status === 'LATE') counts.late += 1;
+        else if (rec.status === 'HALF_DAY') counts.half_day += 1;
+        else if (rec.status === 'LEAVE') counts.leave += 1;
+        else if (rec.status === 'ABSENT') counts.absent += 1;
+        return { day, date, tone, label, timeText };
+      }
+
+      if (isSunday) return { day, date, tone: 'holiday', label: 'Holiday', timeText: '' };
+      if (!isFutureOrToday) {
+        counts.absent += 1;
+        return { day, date, tone: 'bad', label: 'Absent', timeText: '' };
+      }
+      return { day, date, tone: 'future', label: '—', timeText: '' };
+    });
+
+    return { leading, counts, cells };
+  }, [data]);
+
+  const summaryItems = [
+    ['present', 'Present'],
+    ['late', 'Late'],
+    ['half_day', 'Half day'],
+    ['leave', 'On leave'],
+    ['absent', 'Absent'],
+  ];
+
+  return (
+    <div className="shr-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <aside className="shr-drawer shr-att-drawer" role="dialog" aria-modal="true" aria-label={`Attendance calendar for ${employee.full_name}`}>
+        <header className="shr-drawer-head shr-att-drawer-head">
+          <span className="shr-avatar shr-att-drawer-avatar" aria-hidden="true">{initialsOf(employee.full_name)}</span>
+          <div className="shr-att-drawer-meta">
+            <h2>{employee.full_name}</h2>
+            <p>{[employee.code, employee.designation].filter(Boolean).join(' • ') || 'Employee'}</p>
+          </div>
+          <button ref={closeRef} type="button" className="shr-icon-btn shr-att-drawer-close" onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="shr-drawer-body">
+          {error && !data && <LoadError message={error} onRetry={reload} />}
+          {!data && !error && <p className="shr-muted" role="status">Loading attendance…</p>}
+          {data && calendar && (
+            <div className={`shr-att-cal-card${loading ? ' shr-stale' : ''}`} aria-busy={loading}>
+              <div className="shr-month">
+                <button type="button" className="shr-icon-btn" onClick={() => setMonth(shiftMonth(data.month, -1))} aria-label="Previous month">
+                  <ChevronLeft size={16} />
+                </button>
+                <strong>{formatDate(`${data.month}-01`, { month: 'long', year: 'numeric' })}</strong>
+                <button type="button" className="shr-icon-btn" onClick={() => setMonth(shiftMonth(data.month, 1))} disabled={data.month >= data.today.slice(0, 7)} aria-label="Next month">
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+
+              {error && <LoadError message={error} onRetry={reload} />}
+
+              <ul className="shr-month-summary shr-att-month-summary">
+                {summaryItems.map(([key, label]) => (
+                  <li key={key}><strong>{calendar.counts[key]}</strong> {label}</li>
+                ))}
+              </ul>
+
+              <div className="shr-calendar">
+                {WEEKDAYS.map((w) => <span key={w} className="shr-weekday">{w}</span>)}
+                {Array.from({ length: calendar.leading }, (_, i) => <span key={`lead-${i}`} />)}
+                {calendar.cells.map((cell) => (
+                  <div key={cell.date} className={`shr-day is-${cell.tone}`}>
+                    <b>{cell.day}</b>
+                    <span>{cell.label}</span>
+                    {cell.timeText && <small>{cell.timeText}</small>}
+                  </div>
+                ))}
+              </div>
+
+              <div className="shr-att-cal-legend" aria-label="Calendar status legend">
+                {CALENDAR_LEGEND.map((item) => (
+                  <span key={item.key} className={`shr-att-legend-pill is-${item.key}`}>
+                    <i aria-hidden="true" />
+                    {item.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
 
 /** Loading, error and empty states around a table. */
 function Results({ request, empty, page, onPage, children }) {
@@ -134,112 +301,13 @@ function Results({ request, empty, page, onPage, children }) {
       {error && <LoadError message={error} onRetry={reload} />}
       {!data && !error && <p className="shr-muted" role="status">Loading…</p>}
       {data && (
-        <section className={`shr-card shr-card-flush${loading ? ' shr-stale' : ''}`} aria-busy={loading}>
+        <section className={`shr-card shr-card-flush shr-att-table-card${loading ? ' shr-stale' : ''}`} aria-busy={loading}>
           {data.rows.length === 0
             ? <div className="shr-empty"><h2>{empty}</h2><p className="shr-muted">Try other filters.</p></div>
             : <div className="shr-table-wrap">{children(data.rows)}</div>}
           <Pager data={data} page={page} onPage={onPage} />
         </section>
       )}
-    </>
-  );
-}
-
-// ── Tabs ──
-function Today({ request, page, onPage, labelOf, open }) {
-  const { data } = request;
-  return (
-    <>
-      {data && <Counts summary={data.summary} keys={[...STATUS_KEYS, 'NOT_MARKED']} />}
-      <Results request={request} empty="No employees found" page={page} onPage={onPage}>
-        {(rows) => (
-          <table className="shr-table">
-            <thead><tr><th>Employee</th><th>Branch</th><th>Status</th><th>In</th><th>Out</th><th>Actions</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td><Person row={r} /></td>
-                  <td>{labelOf(r.branch)}</td>
-                  <td><StatusChip map={ATTENDANCE} value={r.status} />{r.is_re_attendance && <small>Re-attendance allowed</small>}</td>
-                  <td>{formatTime(r.check_in_time) || '–'}</td>
-                  <td>{formatTime(r.check_out_time) || '–'}</td>
-                  <td>
-                    {r.is_self ? <OwnRow /> : (
-                      <span className="shr-actions">
-                        <button type="button" className="shr-btn" onClick={() => open('mark', r, data.date)} aria-label={`Mark attendance for ${r.full_name}`}>Mark</button>
-                        <button type="button" className="shr-btn" onClick={() => open('exempt', r)} aria-label={`Give exemption to ${r.full_name}`}>Exempt</button>
-                        {r.check_in_time && <button type="button" className="shr-btn" onClick={() => open('reset', r)} aria-label={`Allow re-attendance for ${r.full_name}`}>Reset</button>}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Results>
-    </>
-  );
-}
-
-function History({ request, page, onPage, labelOf, open }) {
-  const { data } = request;
-  return (
-    <>
-      {data && <Counts summary={data.summary} keys={STATUS_KEYS} />}
-      <Results request={request} empty="No attendance found" page={page} onPage={onPage}>
-        {(rows) => (
-          <table className="shr-table">
-            <thead><tr><th>Date</th><th>Employee</th><th>Branch</th><th>Status</th><th>In</th><th>Out</th><th>Hours</th><th>Source</th><th>Actions</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={`${r.id}-${r.date}`}>
-                  <td className="shr-nowrap">{formatDate(r.date)}</td>
-                  <td><Person row={r} /></td>
-                  <td>{labelOf(r.branch)}</td>
-                  <td><StatusChip map={ATTENDANCE} value={r.status} /></td>
-                  <td>{formatTime(r.check_in_time) || '–'}</td>
-                  <td>{formatTime(r.check_out_time) || '–'}</td>
-                  <td>{r.duration || '–'}</td>
-                  <td>{r.is_missing ? 'No record' : SOURCES[r.source] || r.source || '–'}</td>
-                  <td>{r.is_self ? <OwnRow /> : <button type="button" className="shr-btn" onClick={() => open('mark', r, r.date)} aria-label={`Correct ${r.full_name} on ${formatDate(r.date)}`}>Correct</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Results>
-    </>
-  );
-}
-
-function Exemptions({ request, page, onPage, labelOf, open }) {
-  return (
-    <>
-      <p className="shr-muted shr-tab-note">An exemption lets an employee check in without the location or face check. To give one, find the employee under Today.</p>
-      <Results request={request} empty="No exemptions found" page={page} onPage={onPage}>
-        {(rows) => (
-          <table className="shr-table">
-            <thead><tr><th>Employee</th><th>Branch</th><th>Skips</th><th>Dates</th><th>Reason</th><th>State</th><th>Actions</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td><Person row={r} /></td>
-                  <td>{labelOf(r.branch)}</td>
-                  <td>{[r.location && 'Location', r.face && 'Face'].filter(Boolean).join(' and ')}</td>
-                  <td>{r.start_date === r.end_date ? formatDate(r.start_date) : `${formatDate(r.start_date)} to ${formatDate(r.end_date)}`}</td>
-                  <td className="shr-reason-cell">{r.reason}{r.approved_by && <small>By {r.approved_by}</small>}</td>
-                  <td><StatusChip map={EXEMPTION_STATES} value={r.state} /></td>
-                  <td>
-                    {r.is_self ? <OwnRow /> : ['ACTIVE', 'UPCOMING'].includes(r.state)
-                      ? <button type="button" className="shr-btn" onClick={() => open('revoke', r)} aria-label={`Revoke exemption of ${r.full_name}`}>Revoke</button> : '–'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Results>
     </>
   );
 }
@@ -289,8 +357,7 @@ export default function SeniorHRAttendance() {
   }[tab];
   const request = useSeniorHr(path, tab === 'today' ? REFRESH_MS : 0);
   const { data: branches } = useSeniorHr('/branches');
-  const [dialog, setDialog] = useState(null);
-  const [notice, setNotice] = useState('');
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
 
   const update = useCallback((changes) => setParams((current) => {
     const next = new URLSearchParams(current);
@@ -305,42 +372,59 @@ export default function SeniorHRAttendance() {
     exemptions: Object.entries(EXEMPTION_STATES).map(([value, { label }]) => ({ value, label })),
   }[tab];
   const View = VIEWS[tab];
-  const Dialog = dialog && DIALOGS[dialog.kind];
-  const onDone = (message) => { setDialog(null); setNotice(message); request.reload(); };
   // The hook keeps the previous answer while loading; the answer of another tab has other columns
   const shown = request.loading && request.loadedPath?.split('?')[0] !== path.split('?')[0] ? { ...request, data: null } : request;
 
+  const kpiKeys = tab === 'today' ? [...STATUS_KEYS, 'NOT_MARKED'] : (tab === 'history' ? STATUS_KEYS : null);
+  const selectedId = selectedEmployee ? (selectedEmployee.employee_id || selectedEmployee.id) : null;
+
   return (
-    <>
-      <section className="shr-page-banner" aria-label="Attendance Console">
+    <div className="shr-att-shell">
+      <section className="shr-att-hero" aria-label="Attendance Console">
         <div>
-          <span className="shr-page-banner-kicker">Attendance Operations</span>
+          <span className="shr-att-kicker">ATTENDANCE OPERATIONS</span>
           <h2>Daily Attendance &amp; Exemptions</h2>
-          <p>Monitor live check-ins, review historical records, export logs, and manage biometric/location exemptions.</p>
+          <p>Monitor live check-ins, review historical records, export logs, and inspect employee attendance calendars.</p>
         </div>
       </section>
-      <Tabs label="Attendance" tabs={TABS} value={tab} onChange={(key) => { setNotice(''); update({ tab: key === 'today' ? '' : key, status: '' }); }} />
-      <div className="shr-toolbar">
-        <SearchField value={shared.search} onSearch={setSearch} placeholder="Name or employee code" />
-        <Select label="Branch" value={shared.branch} onChange={(branch) => update({ branch })} options={[{ value: '', label: 'All branches' }, ...(branches || [])]} />
-        <Select label="Status" value={status} onChange={(value) => update({ status: value })} options={[{ value: '', label: 'Any' }, ...statusOptions]} />
-        {tab === 'history' && (
-          <>
-            <label className="shr-field"><span>From</span><input type="date" value={from} max={to} onChange={(e) => e.target.value && update({ from: e.target.value })} /></label>
-            <label className="shr-field"><span>To</span><input type="date" value={to} max={today} onChange={(e) => e.target.value && update({ to: e.target.value })} /></label>
-            <ExportButtons query={historyQuery} from={from} to={to} />
-          </>
-        )}
+
+      {tab !== 'exemptions' && shown.data?.summary && kpiKeys && (
+        <Counts
+          summary={shown.data.summary}
+          keys={kpiKeys}
+          activeStatus={status}
+          onSelect={(val) => update({ status: val })}
+        />
+      )}
+
+      <div className="shr-att-tabs-wrap">
+        <Tabs label="Attendance" tabs={TABS} value={tab} onChange={(key) => update({ tab: key === 'today' ? '' : key, status: '' })} />
       </div>
-      <div role="status">{notice && <p className="shr-notice">{notice}</p>}</div>
+
+      <section className="shr-att-filters" aria-label="Attendance filters">
+        <div className="shr-toolbar" style={{ marginBottom: 0 }}>
+          <SearchField value={shared.search} onSearch={setSearch} placeholder="Name or employee code" />
+          <Select label="Branch" value={shared.branch} onChange={(branch) => update({ branch })} options={[{ value: '', label: 'All branches' }, ...(branches || [])]} />
+          <Select label="Status" value={status} onChange={(value) => update({ status: value })} options={[{ value: '', label: 'Any' }, ...statusOptions]} />
+          {tab === 'history' && (
+            <>
+              <label className="shr-field"><span>From</span><input type="date" value={from} max={to} onChange={(e) => e.target.value && update({ from: e.target.value })} /></label>
+              <label className="shr-field"><span>To</span><input type="date" value={to} max={today} onChange={(e) => e.target.value && update({ to: e.target.value })} /></label>
+              <ExportButtons query={historyQuery} from={from} to={to} />
+            </>
+          )}
+        </div>
+      </section>
+
       <div id="shr-tab-panel" role="tabpanel" aria-labelledby={`shr-tab-${tab}`}>
         <View
           request={shown} page={page} onPage={(n) => update({ page: n > 1 ? String(n) : '' })}
           labelOf={(value) => branchLabel(branches, value)}
-          open={(kind, row, date) => { setNotice(''); setDialog({ kind, row, date }); }}
+          selectedId={selectedId}
+          onSelect={(row) => setSelectedEmployee(row)}
         />
       </div>
-      {Dialog && <Dialog row={dialog.row} date={dialog.date} onClose={() => setDialog(null)} onDone={onDone} />}
-    </>
+      {selectedEmployee && <AttendanceCalendarDrawer key={selectedId} employee={selectedEmployee} onClose={() => setSelectedEmployee(null)} />}
+    </div>
   );
 }
