@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { APPROVED_STATUSES, BANK_IN_PROCESS_NOTE } from '../../../utils/applicationStatus';
 import api from '../../../services/api';
 import { useAuthStore } from '../../../app/store/authStore';
 import { getBankAppNumberConfig } from '../../../utils/bankAppNumberUtils';
@@ -65,9 +66,10 @@ export const FINAL_CARD_APPROVE_OPTIONS = [
 ];
 export const normalizeFinalCardApprove = (val) => {
   const v = String(val || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
-  if (v.includes('decline') || v.includes('reject')) return 'decline';
+  if (/declin|reject|not approv/.test(v)) return 'decline';
+  // Checked before "approve": "approval pending" or "IPA approved" is not an approval yet
+  if (/process|progress|on hold|technical error|.+ pending|pending .+|^(u\/w|fi|rcu)$|\bipa\b/.test(v)) return 'in process';
   if (v.includes('approve')) return 'approve';
-  if (v === 'in process' || v === 'inprocess') return 'in process';
   if (['details submitted', 'submitted', 'bank form submitted'].includes(v)) return 'details_submitted';
   return 'None';
 };
@@ -676,7 +678,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
   const [backendRemark, setBackendRemark] = useState(sanitizeVal(application?.backend_remark) || sanitizeVal(application?.physical_details?.backend_remark) || '');
   // SBI and LOC/EOC keep their own final stage values
   const toFinalStatusOption = (val) => ((isSbi || isLocOrEoc) ? val : normalizeFinalCardApprove(val));
-  const [finalStatus, setFinalStatusRaw] = useState(toFinalStatusOption(sanitizeVal(application?.final_status) || sanitizeVal(application?.physical_details?.final_status) || sanitizeVal(application?.status) || 'None'));
+  const [finalStatus, setFinalStatusRaw] = useState(toFinalStatusOption(sanitizeVal(application?.final_status) || sanitizeVal(application?.physical_details?.final_status) || 'None'));
   const setFinalStatus = (val) => setFinalStatusRaw(toFinalStatusOption(val));
   const [appFileGenerated, setAppFileGenerated] = useState(sanitizeVal(application?.app_file_generated) || sanitizeVal(application?.appfile_generated) || sanitizeVal(application?.physical_details?.app_file_generated) || 'None');
   const [declineReason, setDeclineReason] = useState(sanitizeVal(application?.decline_reason) || sanitizeVal(application?.physical_details?.decline_reason));
@@ -738,7 +740,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
     vkycStage: sanitizeVal(application?.vkyc_stage) || sanitizeVal(application?.vkyc_status) || sanitizeVal(application?.physical_details?.vkyc_stage),
     iqaStage: sanitizeVal(application?.iqa_stage) || sanitizeVal(application?.physical_details?.iqa_stage),
     dispatchStatus: sanitizeVal(application?.dispatch_status) || sanitizeVal(application?.physical_details?.dispatch_status),
-    finalStatus: sanitizeVal(application?.final_status) || sanitizeVal(application?.physical_details?.final_status) || sanitizeVal(application?.status) || 'In Process',
+    finalStatus: sanitizeVal(application?.final_status) || sanitizeVal(application?.physical_details?.final_status),
     appFileGenerated: sanitizeVal(application?.app_file_generated) || sanitizeVal(application?.appfile_generated) || sanitizeVal(application?.physical_details?.app_file_generated) || 'None',
     bankRemark: sanitizeVal(application?.bank_remark) || sanitizeVal(application?.physical_details?.bank_remark),
     userRemark: sanitizeVal(application?.user_remark) || sanitizeVal(application?.notes)
@@ -827,8 +829,14 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
     .map((v) => String(sanitizeVal(v) || '').trim())
     .find((v) => v && !/^(none|na|n\/a|#n\/a)$/i.test(v)) || '';
   const [bankFinalStatus, setBankFinalStatus] = useState(() => readBankFinalStatus(application));
+  // 'approved' | 'rejected' | 'in_process' | 'cancelled' | null, worked out by the server from everything the bank sent
+  const [bankDecision, setBankDecision] = useState(application?.bank_decision || null);
+  const isBankInProcess = bankDecision === 'in_process';
+  const isApproveBlocked = isBankInProcess && String(realData.appFileGenerated || '').toLowerCase() !== 'yes';
+  const ownStatus = currentStatus || application?.status || 'details_submitted';
   // Header badge: HDFC and SBI show the bank's decision, other banks (or no decision yet) our own status
-  const headerStatus = ((isHdfcBank || isTataCobrandHdfc || isSbi) && bankFinalStatus) || currentStatus || application?.status || 'details_submitted';
+  const headerStatus = ((isHdfcBank || isTataCobrandHdfc || isSbi) && bankFinalStatus)
+    || (isBankInProcess && APPROVED_STATUSES.includes(ownStatus.toLowerCase()) ? 'operational_verified' : ownStatus);
   const headerStatusColors = /declin|reject|cancel|technical error|not approv/i.test(headerStatus)
     ? ['#fee2e2', '#b91c1c']
     : /approv|operational_verified/i.test(headerStatus) ? ['#dcfce7', '#15803d'] : ['#ffedd5', '#c2410c'];
@@ -853,6 +861,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setSbiDump(app.sbi_dump || null);
         setAxisDump(app.axis_dump || null);
         setBankFinalStatus(readBankFinalStatus(app));
+        setBankDecision(app.bank_decision || null);
         const cust = app.customer || {};
         const pd = app.physical_details || {};
 
@@ -891,7 +900,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         const realVkyc = sanitizeVal(app.vkyc_stage) || sanitizeVal(app.vkyc_status) || sanitizeVal(pd.vkyc_stage);
         const realIqa = sanitizeVal(app.iqa_stage) || sanitizeVal(pd.iqa_stage);
         const realDispatch = sanitizeVal(app.dispatch_status) || sanitizeVal(pd.dispatch_status);
-        const realFinal = sanitizeVal(app.final_status) || sanitizeVal(pd.final_status) || sanitizeVal(app.status) || 'In Process';
+        const realFinal = sanitizeVal(app.final_status) || sanitizeVal(pd.final_status);
         const realAppFileGenerated = sanitizeVal(app.app_file_generated) || sanitizeVal(app.appfile_generated) || sanitizeVal(pd.app_file_generated) || sanitizeVal(pd.appfile_generated);
         const rawUserRem = sanitizeVal(app.user_remark) || sanitizeVal(app.notes) || sanitizeVal(pd.user_remark) || sanitizeVal(pd.notes) || sanitizeVal(app.remarks) || '';
         const realUserRemark = rawUserRem.trim();
@@ -919,7 +928,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         setDispatchStatus(realDispatch);
         setBankRemark(realBankRemark);
         setUserRemark(realUserRemark);
-        setFinalStatus(realFinal);
+        setFinalStatus(realFinal || 'None');
         setIpaStage(sanitizeVal(app.ipa_stage) || sanitizeVal(pd.ipa_stage) || 'None');
         setKycStage(sanitizeVal(app.kyc_stage) || sanitizeVal(pd.kyc_stage) || 'None');
         setIncomeDetails(sanitizeVal(app.income_details) || sanitizeVal(pd.income_details) || 'None');
@@ -1157,58 +1166,55 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           final_loan_disbursed: finalLoanDisbursed,
           final_loan_tenure: finalLoanTenure
         };
-        if (isCurableOperator) {
+        if (isCurableOperator && isBankInProcess) {
+          // Saved without a status: the bank is still deciding
+        } else if (isCurableOperator) {
           payload.status = 'approved';
           Object.assign(payload, finalStatusPayload('Approved'));
         } else if (isOpsOrAdmin && !isCardActivationOperator && !['approved', 'rejected', 'sanctioned'].includes(String(currentStatus).toLowerCase())) {
           payload.status = 'operational_verified';
         }
       } else if (formType === 'final') {
-        let targetStatus = currentStatus;
-        
-        // SBI-specific validation and logic
-        if (isSbi) {
-          if (appFileGenerated === 'Yes' || appFileGenerated === 'yes') {
-            targetStatus = 'approved';
-          } else if (appFileGenerated === 'No' || appFileGenerated === 'no') {
-            if (!declineReason?.trim()) {
-              alert('Rejection reason is required when App File Generated is set to No for SBI products.');
-              setActionLoading(false);
-              return;
-            }
-            targetStatus = 'rejected';
-          } else if (finalStatus && finalStatus.toLowerCase().includes('approve')) {
-            targetStatus = 'approved';
-          } else if (finalStatus && (finalStatus.toLowerCase().includes('decline') || finalStatus.toLowerCase().includes('reject'))) {
-            targetStatus = 'rejected';
-          } else if (finalStatus && finalStatus.toLowerCase().includes('process')) {
-            targetStatus = 'in_process';
-          } else if (finalStatus && finalStatus.toLowerCase().includes('error')) {
-            targetStatus = 'technical_error';
-          }
-        } else if (isLocOrEoc) {
-          // LOC and EOC specific status resolution based on Final Bank Stage
-          const stage = String(finalBankStage || '').toUpperCase();
-          if (stage === 'DISBURSEMENT') {
-            targetStatus = 'approved';
-          } else if (stage === 'DECLINE') {
-            targetStatus = 'rejected';
-          } else if (stage === 'IN PROCESS' || stage === 'DISBURSEMENT PENDING') {
-            targetStatus = 'in_process';
-          }
-        } else {
-          // Non-SBI logic (Uses digitalCardIssued or cardApprovalStage for card approval check)
-          if (digitalCardIssued === 'Yes' || digitalCardIssued === 'yes' || String(cardApprovalStage).toLowerCase().includes('approve')) {
-            targetStatus = 'approved';
-          } else if (digitalCardIssued === 'No' || digitalCardIssued === 'no' || String(cardApprovalStage).toLowerCase().includes('decline')) {
-            targetStatus = 'rejected';
-          } else if (finalStatus && (finalStatus.toLowerCase().includes('decline') || finalStatus.toLowerCase().includes('reject'))) {
-            targetStatus = 'rejected';
-          } else if (finalStatus && finalStatus.toLowerCase().includes('approve')) {
-            targetStatus = 'approved';
-          }
+        // LOC / EOC: the Final Bank Stage is the decision
+        const stageDecision = { DISBURSEMENT: 'Approved', DECLINE: 'Declined', 'DISBURSEMENT PENDING': 'Disbursement Pending', 'IN PROCESS': 'In Process' };
+        const finalDecision = isLocOrEoc
+          ? (stageDecision[String(finalBankStage || '').toUpperCase()] || finalBankStage || finalStatus)
+          : finalStatus;
+        const decision = normalizeFinalCardApprove(finalDecision);
+        const status = String(currentStatus || '').toLowerCase();
+        // A paid or sanctioned application keeps its own, later status
+        const approvedStatus = APPROVED_STATUSES.includes(status) ? currentStatus : 'approved';
+        const hasAppFile = String(appFileGenerated).toLowerCase() === 'yes';
+        const isAppFileYes = isSbi && hasAppFile;
+        const isAppFileNo = isSbi && String(appFileGenerated).toLowerCase() === 'no';
+        const digitalCard = String(digitalCardIssued || '').toLowerCase();
+        const cardApproval = String(cardApprovalStage || '').toLowerCase();
+
+        if (isAppFileNo && !declineReason?.trim()) {
+          alert('Rejection reason is required when App File Generated is set to No for SBI products.');
+          setActionLoading(false);
+          return;
         }
-        
+
+        // Tells the server that the user changed the bank decision here, instead of sending back the saved one
+        const decisionKey = (v) => String(toFinalStatusOption(v) || 'None').trim().toLowerCase().replace(/[_\s-]+/g, ' ');
+        const isDecisionChanged = canEditFinalCardApprove && decisionKey(finalDecision) !== decisionKey(realData.finalStatus);
+
+        // The Final Decision comes first. Digital Card Issued and Card Approval count only while there is none.
+        let targetStatus = currentStatus;
+        if (isAppFileYes) targetStatus = approvedStatus;
+        else if (isAppFileNo || decision === 'decline') targetStatus = 'rejected';
+        else if (decision === 'approve') targetStatus = approvedStatus;
+        else if (decision === 'in process') {
+          // Saving the form again never takes an approval back, and neither does App File = Yes or a processed commission
+          const keepsApproval = APPROVED_STATUSES.includes(status) && (!isDecisionChanged || hasAppFile || status.startsWith('commission_'));
+          targetStatus = keepsApproval ? currentStatus : 'operational_verified';
+        }
+        else if (!isSbi && !isLocOrEoc) {
+          if (digitalCard === 'yes' || cardApproval.includes('approve')) targetStatus = approvedStatus;
+          else if (digitalCard === 'no' || cardApproval.includes('decline')) targetStatus = 'rejected';
+        }
+
         // HDFC Bank Credit Card decline code validation
         if ((isHdfcBank || isTataCobrandHdfc) && isCreditCard && !isLocOrEoc) {
           const isDeclineSelected = String(finalStatus || '').toLowerCase().includes('decline') || 
@@ -1262,9 +1268,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
           backend_remark: backendRemark,
           notes: userRemarkToSave,
           operational_remarks: userRemarkToSave,
-          ...finalStatusPayload(isLocOrEoc
-            ? (String(finalBankStage || '').toUpperCase() === 'DISBURSEMENT' ? 'Approved' : String(finalBankStage || '').toUpperCase() === 'DECLINE' ? 'Declined' : String(finalBankStage || '').toUpperCase() === 'DISBURSEMENT PENDING' ? 'Disbursement Pending' : String(finalBankStage || '').toUpperCase() === 'IN PROCESS' ? 'In Process' : (finalBankStage || finalStatus)) 
-            : finalStatus),
+          ...finalStatusPayload(finalDecision),
+          ...(isDecisionChanged ? { final_decision_changed: true } : {}),
           final_bank_stage: finalBankStage,
           disbursement_completed: disbursementCompleted,
           disbursement_date: formatDateToYyyyMmDd(disbursementDateDisplay) || null,
@@ -1309,7 +1314,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
 
       const res = await api.put(`/applications/${application.id}/verification`, payload);
       if (res?.data?.success) {
-        if (isCurableOperator && formType === 'remark') {
+        if (isCurableOperator && !isBankInProcess && formType === 'remark') {
           setCurrentStatus('approved');
           if (canEditFinalCardApprove) setFinalStatus('Approved');
         }
@@ -1317,7 +1322,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
         try {
           await fetchData();
         } catch (_) {}
-        if (onRefresh) onRefresh(isCurableOperator && formType === 'remark' ? 'approved' : undefined);
+        if (onRefresh) onRefresh(isCurableOperator && !isBankInProcess && formType === 'remark' ? 'approved' : undefined);
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to update application details');
@@ -1507,7 +1512,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
 
             {(isOpsHead || isFinalStatusOperator || isSuperAdminOrAdmin) && currentStatus !== 'approved' && currentStatus !== 'super_admin_approved' && (
               <button
-                disabled={actionLoading}
+                disabled={actionLoading || isApproveBlocked}
+                title={isApproveBlocked ? BANK_IN_PROCESS_NOTE : undefined}
                 onClick={async () => {
                   setActionLoading(true);
                   try {
@@ -1538,7 +1544,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                   borderRadius: '8px',
                   fontSize: '12px',
                   fontWeight: 800,
-                  cursor: 'pointer',
+                  cursor: isApproveBlocked ? 'not-allowed' : 'pointer',
+                  opacity: isApproveBlocked ? 0.5 : 1,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -4662,7 +4669,8 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           const val = e.target.value;
                           setAppFileGenerated(val);
                           if (val === 'Yes') {
-                            setFinalStatus('Approved');
+                            // The bank's In Process stays: only the bank's approval changes it
+                            if (!isBankInProcess) setFinalStatus('Approved');
                           } else if (val === 'No') {
                             setFinalStatus('Decline');
                           }
@@ -5202,8 +5210,9 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                                 setActionLoading(false);
                               }
                             }}
-                            disabled={actionLoading}
-                            style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '12px 20px', borderRadius: '10px', fontWeight: 800, fontSize: '14px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                            disabled={actionLoading || isApproveBlocked}
+                            title={isApproveBlocked ? BANK_IN_PROCESS_NOTE : undefined}
+                            style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '12px 20px', borderRadius: '10px', fontWeight: 800, fontSize: '14px', cursor: isApproveBlocked ? 'not-allowed' : 'pointer', opacity: isApproveBlocked ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                           >
                             <CheckCircle size={16} /> Approve Application
                           </button>
@@ -5239,6 +5248,7 @@ const AdminDocumentVerificationModal = ({ application: rawApplication, app: rawA
                           >
                             <XCircle size={16} /> Decline Application
                           </button>
+                          {isApproveBlocked && <div style={{ flexBasis: '100%', fontSize: '12px', color: '#475569' }}>{BANK_IN_PROCESS_NOTE}</div>}
                         </>
                       )}
                     </div>

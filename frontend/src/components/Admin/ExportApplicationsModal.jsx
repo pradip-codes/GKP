@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getStatusGroup } from '../../utils/applicationStatus';
 import { useTheme } from '../../contexts/ThemeContext';
 import { isInsurance } from '../../utils/insuranceConfig';
 import { useAuthStore } from '../../app/store/authStore';
@@ -463,17 +464,7 @@ export default function ExportApplicationsModal({ isOpen, onClose, defaultApplic
       // Curable operators: GET /applications already returns exactly their panel's queue, with the panel's own
       // status buckets (cure progress, not the internal status), so the rows are not filtered again here.
       if (!isSelectionMode && !isHdfcCurableOperator && statusFilter !== 'all' && filtered.length > 0) {
-        filtered = (Array.isArray(filtered) ? filtered : []).filter(app => {
-          const stat = (app.status || '').toLowerCase();
-          if (statusFilter === 'approved') {
-            return ['approved', 'disbursed', 'commission_released', 'commission_received'].includes(stat);
-          } else if (statusFilter === 'pending') {
-            return ['pending', 'details_submitted', 'submitted', 'under_review', 'operational_verified'].includes(stat);
-          } else if (statusFilter === 'rejected') {
-            return ['rejected', 'cancelled', 'declined'].includes(stat);
-          }
-          return true;
-        });
+        filtered = (Array.isArray(filtered) ? filtered : []).filter(app => getStatusGroup(app) === statusFilter);
       }
 
       if (isCardActivationOperator && filtered.length > 0) {

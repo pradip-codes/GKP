@@ -2,6 +2,7 @@ const { query, getClient } = require('../../config/database');
 const { notify } = require('../notifications/service.js');
 const logger = require('../../config/logger');
 const { employeeApplicationSql, isEmployeeApplication, NO_COMMISSION_MESSAGE } = require('../../utils/helpers/employeeApplication');
+const { applicationDecisionSQL } = require('../../utils/helpers/applicationDecision');
 const { notifyLedgerEntry, notifyWithdrawal } = require('../whatsapp/whatsapp.payment.service');
 
 // users only has full_name; partner_profiles needs a first and a last name (both NOT NULL)
@@ -359,11 +360,12 @@ const creditHold = async (partnerId, amount, meta = {}, existingClient = null) =
         bankId = app.bank_id || bankId;
       }
 
-      // Automatically transition application status to approved when commission is added to wallet
+      // Automatically transition application status to approved when commission is added to wallet.
+      // The bank's own decision (final_status) is never replaced; "Commission Received" is our own text, not a decision.
       await client.query(`
-        UPDATE applications 
+        UPDATE applications a
         SET status = 'approved',
-            final_status = 'approved',
+            final_status = CASE WHEN ${applicationDecisionSQL('a')} IS NULL OR final_status IN ('Commission Received', 'Commission Released') THEN 'approved' ELSE final_status END,
             approved_at = COALESCE(approved_at, NOW()),
             commission_released = TRUE,
             updated_at = NOW()

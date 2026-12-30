@@ -20,6 +20,8 @@
  * Deliberately NOT updatable from a file: identity data (customer name, mobile, PAN, email,
  * address), product/bank, status and money fields (status, approved / commission amounts) —
  * those drive commission and wallet flows that must go through their own screens.
+ * One exception: an application approved here while the bank's decision is still In Process goes back to
+ * operational_verified (utils/helpers/inProcessApprovals.js), unless App File is Yes or money was already paid.
  */
 const { query, getClient } = require('../../config/database');
 const { success, error } = require('../../utils/response/response');
@@ -29,10 +31,14 @@ const { ensureBulkUploadAudit, recordBulkUpload } = require('./bulk-upload-audit
 const { invalidateApplicationsCache } = require('../../services/applicationCache.service');
 const { sbiBankConditionSql } = require('../../utils/helpers/sbiDump');
 const { axisBankConditionSql } = require('../../utils/helpers/axisDump');
+const { hdfcBankConditionSql } = require('../../utils/helpers/hdfcDump');
+const { getBankDecision, isApprovalStatus } = require('../../utils/helpers/applicationDecision');
+const { TARGET_STATUS, loadKeepReasons, moveBackInProcessApprovals } = require('../../utils/helpers/inProcessApprovals');
 const { realDeclineCode } = require('../../constants/hdfcDeclineCodes');
 
 const MAX_ROWS = 5000;
 const MAX_REPORT_ROWS = 2000;
+const STATUS_CHANGE_LABEL = 'Application Status (bank decision is In Process)';
 
 /**
  * After a bulk / Bank Dump upload has been committed: recalculate the employee card
@@ -304,6 +310,11 @@ const LOCKED_BANK_PROFILES = {
   }
 };
 
+// The HDFC dump updates HDFC and Tata Co-Brand HDFC applications only, of any product
+const TATA_HDFC_BANK_ID = '1eacfa67-1187-48c7-adde-8a6edcfe9969';
+const HDFC_DUMP_BANK_SQL = `(${hdfcBankConditionSql('COALESCE(a.bank_id, p.bank_id)', "COALESCE(b.name, a.metadata->>'bank_name')")}
+  OR COALESCE(a.bank_id, p.bank_id)::text = '${TATA_HDFC_BANK_ID}')`;
+
 // Make sure the dump-only columns exist (same as the boot migration), once per process.
 let dumpColumnsReady = null;
 const ensureDumpColumns = () => {
@@ -567,17 +578,18 @@ const bulkUploadApplications = async (req, res) => {
     const keys = [...new Set(parsed.filter(r => !r.idError).map(r => r.appId).filter(Boolean).map(s => s.toLowerCase()))];
     const appByKey = new Map();
     const ambiguousKeys = new Map(); // key -> number of applications sharing it
-    const wrongBankKeys = new Map(); // SBI / Axis: key -> bank name(s) of the other-bank application(s) holding it
+    const wrongBankKeys = new Map(); // bank dumps: key -> bank name(s) of the other-bank application(s) holding it
     const notCardKeys = new Set(); // SBI / Axis: key held only by that bank's non-credit-card applications
     const current = new Map();
-    if (keys.length && profile) {
+    const bankLabel = profile?.label || 'HDFC';
+    if (keys.length && isBankDump) {
       const { rows } = await query(
         `SELECT a.id,
                 COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, ''), a.id::text) AS display_id,
                 LOWER(TRIM(COALESCE(a.bank_application_number, ''))) AS k_bankapp,
                 LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) AS k_bankref,
-                COALESCE(${profile.bankConditionSql}, false) AS in_bank,
-                COALESCE(${CREDIT_CARD_APP_SQL}, false) AS is_credit_card,
+                COALESCE(${profile ? profile.bankConditionSql : HDFC_DUMP_BANK_SQL}, false) AS in_bank,
+                COALESCE(${profile ? CREDIT_CARD_APP_SQL : 'true'}, false) AS is_credit_card,
                 b.name AS bank_name,
                 to_jsonb(a) AS a_row,
                 to_jsonb(pad) AS pad_row
@@ -589,7 +601,7 @@ const bulkUploadApplications = async (req, res) => {
             OR LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) = ANY($1::text[])`,
         [keys]
       );
-      // Only the selected bank's credit card applications can be matched. bank_application_number
+      // Only the selected bank's applications can be matched (SBI / Axis: credit cards). bank_application_number
       // wins over bank_ref_number; a number shared by several applications is never guessed.
       const byBankApp = new Map();
       const byBankRef = new Map();
@@ -622,36 +634,6 @@ const bulkUploadApplications = async (req, res) => {
           wrongBankKeys.set(k, [...otherBank.get(k)].join(', '));
         }
       });
-    } else if (keys.length && isDump) {
-      const { rows } = await query(
-        `SELECT a.id,
-                COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, ''), a.id::text) AS display_id,
-                LOWER(TRIM(COALESCE(a.bank_application_number, ''))) AS k_bankapp,
-                LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) AS k_bankref,
-                to_jsonb(a) AS a_row,
-                to_jsonb(pad) AS pad_row
-         FROM applications a
-         LEFT JOIN physical_application_details pad ON pad.application_id = a.id
-         WHERE LOWER(TRIM(COALESCE(a.bank_application_number, ''))) = ANY($1::text[])
-            OR LOWER(TRIM(COALESCE(a.bank_ref_number, ''))) = ANY($1::text[])`,
-        [keys]
-      );
-      // bank_application_number wins over bank_ref_number; a number shared by
-      // several applications is never guessed.
-      const byBankApp = new Map();
-      const byBankRef = new Map();
-      const add = (map, k, r) => { if (!k) return; if (!map.has(k)) map.set(k, new Map()); map.get(k).set(r.id, r); };
-      rows.forEach(r => {
-        add(byBankApp, r.k_bankapp, r);
-        add(byBankRef, r.k_bankref, r);
-        current.set(r.id, r);
-      });
-      keys.forEach(k => {
-        const hits = byBankApp.get(k) || byBankRef.get(k);
-        if (!hits) return;
-        if (hits.size === 1) appByKey.set(k, [...hits.values()][0]);
-        else ambiguousKeys.set(k, hits.size);
-      });
     } else if (keys.length) {
       const { rows } = await query(
         `SELECT a.id,
@@ -674,11 +656,15 @@ const bulkUploadApplications = async (req, res) => {
       });
     }
 
+    // Approved applications that must stay approved even if the bank is still In Process
+    const keepReasons = await loadKeepReasons({ query }, [...current.values()].filter(r => isApprovalStatus(r.a_row?.status)).map(r => r.id));
+
     // ── Build the plan per row ──────────────────────────────────────────────
     const seen = new Map();
     const report = [];
     const counts = { total_rows: parsed.length, matched: 0, not_found: 0, missing_id: 0, duplicate: 0, ambiguous: 0, to_update: 0, no_change: 0, updated: 0, failed: 0 };
-    if (profile) Object.assign(counts, { wrong_bank: 0, not_credit_card: 0, invalid_id: 0 });
+    if (isBankDump) counts.wrong_bank = 0;
+    if (profile) Object.assign(counts, { not_credit_card: 0, invalid_id: 0 });
 
     for (const r of parsed) {
       const entry = { row: r.rowNumber, application_id: r.appId || '', status: '', changes: [], errors: [] };
@@ -701,7 +687,7 @@ const bulkUploadApplications = async (req, res) => {
       const wrongBank = wrongBankKeys.get(r.appId.toLowerCase());
       if (wrongBank) {
         entry.status = 'wrong_bank';
-        entry.errors.push(`This number belongs to a ${wrongBank} application, not an ${profile.label} application. Not updated.`);
+        entry.errors.push(`This number belongs to a ${wrongBank} application, not an ${bankLabel} application. Not updated.`);
         counts.wrong_bank++;
         continue;
       }
@@ -812,6 +798,20 @@ const bulkUploadApplications = async (req, res) => {
         }
       }
 
+      const isStillInProcess = isApprovalStatus(aRow.status) && getBankDecision(
+        { ...aRow, ...sets.applications }, padRow && { ...padRow, ...sets.physical_application_details }
+      ) === 'in_process';
+      if (isStillInProcess) {
+        const isAppFileYes = String(sets.applications.app_file_generated ?? '').trim().toLowerCase() === 'yes';
+        const keepReason = keepReasons.get(app.id) || (isAppFileYes && 'App File Generated is Yes');
+        if (keepReason) {
+          entry.errors.push(`Application Status stays "${aRow.status}" although the bank decision is In Process: ${keepReason}.`);
+        } else {
+          entry._moveBack = true;
+          entry.changes.push({ field: STATUS_CHANGE_LABEL, old: aRow.status, new: TARGET_STATUS });
+        }
+      }
+
       entry._sets = sets;
       entry._appId = app.id;
       if (entry.changes.length) { entry.status = 'update'; counts.to_update++; } else { entry.status = 'no_change'; counts.no_change++; }
@@ -838,6 +838,11 @@ const bulkUploadApplications = async (req, res) => {
               if (!assigns.length) continue;
               const where = table === 'applications' ? 'id = $1' : 'application_id = $1';
               await client.query(`UPDATE ${table} SET ${assigns.join(', ')} WHERE ${where}`, params);
+            }
+            if (entry._moveBack) {
+              const { moved } = await moveBackInProcessApprovals(client, { ids: [entry._appId], source: 'bank_dump_upload', userId: req.user?.id || null });
+              // Changed by somebody else since the file was read
+              if (!moved.length) entry.changes = entry.changes.filter(c => c.field !== STATUS_CHANGE_LABEL);
             }
             await client.query('RELEASE SAVEPOINT bulk_row');
             entry.status = 'updated';
@@ -879,14 +884,14 @@ const bulkUploadApplications = async (req, res) => {
       }
     }
 
-    report.forEach(e => { delete e._sets; delete e._appId; });
+    report.forEach(e => { delete e._sets; delete e._appId; delete e._moveBack; });
 
-    const sbiProblems = profile
+    const bankProblems = isBankDump
       ? `${counts.wrong_bank ? `, ${counts.wrong_bank} wrong bank` : ''}${counts.not_credit_card ? `, ${counts.not_credit_card} not a credit card` : ''}${counts.invalid_id ? `, ${counts.invalid_id} invalid number` : ''}`
       : '';
     const message = mode === 'apply'
-      ? `${counts.updated} application(s) updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.ambiguous ? `, ${counts.ambiguous} ambiguous` : ''}${sbiProblems}${counts.failed ? `, ${counts.failed} failed` : ''}.`
-      : `Preview: ${counts.to_update} application(s) will be updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.ambiguous ? `, ${counts.ambiguous} ambiguous` : ''}${sbiProblems}.`;
+      ? `${counts.updated} application(s) updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.ambiguous ? `, ${counts.ambiguous} ambiguous` : ''}${bankProblems}${counts.failed ? `, ${counts.failed} failed` : ''}.`
+      : `Preview: ${counts.to_update} application(s) will be updated, ${counts.no_change} unchanged, ${counts.not_found} not found${counts.ambiguous ? `, ${counts.ambiguous} ambiguous` : ''}${bankProblems}.`;
 
     return success(res, {
       mode,

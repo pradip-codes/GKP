@@ -3,6 +3,7 @@ const { success, created, error, paginate } = require('../../utils/response/resp
 const { getPaginationParams } = require('../../utils/helpers/helpers');
 const crypto = require('crypto');
 const { OTP_PEPPER } = require('../../config/jwt');
+const { isApprovalStatus, applicationDecisionSQL, appFileYesSQL, BANK_IN_PROCESS_MESSAGE } = require('../../utils/helpers/applicationDecision');
 const { sendSmsOtp } = require('../../services/otp/msg91.service');
 const logger = require('../../config/logger');
 
@@ -518,6 +519,17 @@ const updateApplicationStatus = async (req, res, next) => {
     if (!status && !notes && !remarks) return error(res, 'Status or update fields required', 400);
 
     const targetStatus = status ? status.trim() : 'verified';
+
+    // The same application in the main list (matched as in the update below) may still be In Process at the bank
+    if (isApprovalStatus(targetStatus)) {
+      const { rows: [card] } = await query('SELECT * FROM direct_card_applications WHERE id::text = $1', [id]);
+      const { rows: undecided } = await query(
+        `SELECT a.id FROM applications a
+         WHERE (a.id::text = $1 OR (a.customer_name = $2 AND a.customer_mobile = $3)) AND ${applicationDecisionSQL('a')} = 'in_process' AND NOT ${appFileYesSQL('a')} LIMIT 1`,
+        [id, customer_name || card?.customer_name || null, mobile || card?.mobile || null]
+      );
+      if (undecided.length) return error(res, BANK_IN_PROCESS_MESSAGE, 400);
+    }
 
     const { rows: [application] } = await query(
       `UPDATE direct_card_applications SET status = $1 WHERE id::text = $2 RETURNING *`,

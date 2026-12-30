@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { STATUS_GROUP_LABELS, getStatusGroup, isApprovalBlocked, BANK_IN_PROCESS_NOTE } from '../../../utils/applicationStatus';
 import api from '../../../services/api';
 import { useTheme, makeS } from '../../../contexts/ThemeContext';
 import { Icons } from '../../../components/Icon/PartnerIcons';
@@ -376,12 +377,13 @@ export default function ManageApplications() {
   };
 
   // KPI Metrics Calculation from backend DB stats or fallback
+  const countGroup = (list, group) => (Array.isArray(list) ? list : []).filter(a => getStatusGroup(a) === group).length;
   const kpis = {
     total: statusCounts?.all ?? globalStats?.total ?? totalCount ?? applications.length,
-    pending: statusCounts?.pending ?? globalStats?.pending ?? (Array.isArray(applications) ? applications : []).filter(a => ['submitted', 'pending', 'lead_created', 'created', 'initiated', 'new', 'draft'].includes((a.status || '').toLowerCase())).length,
-    operationalVerified: statusCounts?.operational_verified ?? globalStats?.operational_verified ?? (Array.isArray(applications) ? applications : []).filter(a => ['operational_verified', 'under_review', 'under review', 'verification', 'in_progress', 'bank_verification'].includes((a.status || '').toLowerCase())).length,
-    approved: statusCounts?.approved ?? globalStats?.approved ?? (Array.isArray(applications) ? applications : []).filter(a => ['approved', 'super_admin_approved', 'sanctioned', 'disbursed'].includes((a.status || '').toLowerCase())).length,
-    rejected: statusCounts?.rejected ?? globalStats?.rejected ?? (Array.isArray(applications) ? applications : []).filter(a => ['rejected', 'declined', 'cancelled'].includes((a.status || '').toLowerCase())).length
+    pending: statusCounts?.pending ?? globalStats?.pending ?? countGroup(applications, 'pending'),
+    operationalVerified: statusCounts?.operational_verified ?? globalStats?.operational_verified ?? countGroup(applications, 'operational_verified'),
+    approved: statusCounts?.approved ?? globalStats?.approved ?? countGroup(applications, 'approved'),
+    rejected: statusCounts?.rejected ?? globalStats?.rejected ?? countGroup(applications, 'rejected')
   };
 
   // Today's Activity Stats
@@ -389,9 +391,9 @@ export default function ManageApplications() {
   const todayApps = (Array.isArray(applications) ? applications : []).filter(a => (a.created_at || '').startsWith(todayStr));
   const todayStats = {
     newLeads: globalStats?.today ?? todayApps.length,
-    operationalVerified: (Array.isArray(todayApps) ? todayApps : []).filter(a => (a.status || '').toLowerCase().includes('verified') || (a.status || '').toLowerCase().includes('review')).length,
-    approved: (Array.isArray(todayApps) ? todayApps : []).filter(a => (a.status || '').toLowerCase().includes('approved')).length,
-    rejected: (Array.isArray(todayApps) ? todayApps : []).filter(a => (a.status || '').toLowerCase().includes('reject')).length
+    operationalVerified: countGroup(todayApps, 'operational_verified'),
+    approved: countGroup(todayApps, 'approved'),
+    rejected: countGroup(todayApps, 'rejected')
   };
 
   const selectedBank = banksList.find(b => b.id === bankFilter);
@@ -712,36 +714,20 @@ export default function ManageApplications() {
   };
 
   // Badge Color & Label Helpers
-  const renderAppStatusBadge = (status) => {
-    const st = (status || 'submitted').toLowerCase();
-    if (st.includes('approved') || st.includes('verified')) {
-      return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, background: '#eff6ff', color: '#2563eb', border: '1px solid #bfdbfe' }}>
-          <span>🟢</span>
-          <span>{st === 'operational_verified' ? 'Operational Verified' : 'Approved'}</span>
-        </span>
-      );
-    }
-    if (st.includes('review') || st.includes('verification')) {
-      return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, background: '#FEF3C7', color: '#D97706', border: '1px solid #FDE68A' }}>
-          <span>🟡</span>
-          <span>Under Review</span>
-        </span>
-      );
-    }
-    if (st.includes('reject') || st.includes('decline') || st.includes('cancel')) {
-      return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, background: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }}>
-          <span>🔴</span>
-          <span>Rejected</span>
-        </span>
-      );
-    }
+  const APP_STATUS_STYLES = {
+    approved: ['🟢', '#eff6ff', '#2563eb', '#bfdbfe'],
+    operational_verified: ['🟣', '#F5F3FF', '#7C3AED', '#DDD6FE'],
+    pending: ['🟠', '#FEF3C7', '#B45309', '#FDE68A'],
+    rejected: ['🔴', '#FEE2E2', '#DC2626', '#FECACA'],
+    cancelled: ['⚪', '#F1F5F9', '#475569', '#CBD5E1']
+  };
+  const renderAppStatusBadge = (app) => {
+    const group = getStatusGroup(app);
+    const [dot, background, color, border] = APP_STATUS_STYLES[group] || APP_STATUS_STYLES.pending;
     return (
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, background: '#EFF6FF', color: '#2563EB', border: '1px solid #BFDBFE' }}>
-        <span>🟠</span>
-        <span>Details Submitted</span>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '3px 8px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, background, color, border: `1px solid ${border}` }}>
+        <span>{dot}</span>
+        <span>{STATUS_GROUP_LABELS[group] || group}</span>
       </span>
     );
   };
@@ -1224,12 +1210,7 @@ export default function ManageApplications() {
                 <label style={{ fontSize: '11px', fontWeight: 800, color: C.textLight, display: 'block', marginBottom: '4px' }}>Application Status</label>
                 <select style={{ ...S.input, height: '36px', fontSize: '12.5px' }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                   <option value="all">All Statuses</option>
-                  <option value="pending">Pending</option>
-                  <option value="submitted">Details Submitted</option>
-                  <option value="under_review">Under Review</option>
-                  <option value="operational_verified">Operational Verified</option>
-                  <option value="approved">Approved</option>
-                  <option value="rejected">Rejected</option>
+                  {Object.entries(STATUS_GROUP_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </div>
 
@@ -1414,7 +1395,7 @@ export default function ManageApplications() {
                           {!isPanCheckerUser && (
                             <td style={{ padding: '14px 16px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                <div>{renderAppStatusBadge(app.status)}</div>
+                                <div>{renderAppStatusBadge(app)}</div>
                                 <div style={{ fontSize: '11px', color: C.textLight, fontWeight: 700 }}>
                                   {earning.label}: <span style={{ color: earning.settled ? '#2563eb' : C.textMid }}>₹{earning.amount}{earning.note && ` (${earning.note})`}</span>
                                 </div>
@@ -1722,7 +1703,7 @@ export default function ManageApplications() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '12px', color: C.textLight }}>Application Status:</span>
-                        {renderAppStatusBadge(selectedApp.status)}
+                        {renderAppStatusBadge(selectedApp)}
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <span style={{ fontSize: '12px', color: C.textLight }}>{selectedEarning.label}{selectedEarning.label === 'Commission' ? ' Amount' : ''}:</span>
@@ -1795,6 +1776,9 @@ export default function ManageApplications() {
 
             {/* ── MODAL BOTTOM ACTIONS (PROCESS-AWARE - MAX 3 BUTTONS PER ROW) ── */}
             <div style={{ padding: '16px', borderTop: `1px solid ${C.border}`, background: C.bgSecondary }}>
+              {isApprovalBlocked(selectedApp) && (
+                <div style={{ fontSize: '12px', color: C.textMid, marginBottom: '10px' }}>{BANK_IN_PROCESS_NOTE}</div>
+              )}
               {(() => {
                 const pStr = String(selectedApp.process_type || selectedApp.process_by || '').toLowerCase();
                 const isDigital = pStr.includes('linked_share') || pStr.includes('direct') || pStr.includes('share') || pStr.includes('link');
@@ -1831,7 +1815,9 @@ export default function ManageApplications() {
                     {/* Button 3: Approve App */}
                     <button
                       onClick={() => handleUpdateStatus(selectedApp.id, 'approved')}
-                      style={{ padding: '8px 4px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontSize: '11px', fontWeight: 800, border: 'none', cursor: 'pointer', textAlign: 'center' }}
+                      disabled={isApprovalBlocked(selectedApp)}
+                      title={isApprovalBlocked(selectedApp) ? BANK_IN_PROCESS_NOTE : undefined}
+                      style={{ padding: '8px 4px', borderRadius: '8px', background: '#2563eb', color: '#fff', fontSize: '11px', fontWeight: 800, border: 'none', cursor: isApprovalBlocked(selectedApp) ? 'not-allowed' : 'pointer', opacity: isApprovalBlocked(selectedApp) ? 0.5 : 1, textAlign: 'center' }}
                     >
                       Approve App
                     </button>

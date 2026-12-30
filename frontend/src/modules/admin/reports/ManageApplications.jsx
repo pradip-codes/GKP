@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { STATUS_GROUP_LABELS, getStatusGroup, isApprovalBlocked, BANK_IN_PROCESS_NOTE } from '../../../utils/applicationStatus';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import api from "../../../services/api";
 import { useTheme, makeS } from "../../../contexts/ThemeContext";
@@ -563,7 +564,7 @@ export default function ManageApplications() {
     { id: 'approved', label: 'Cured & Approved', color: '#10b981', bg: '#10b98115' },
   ] : [
     { id: '', label: 'All Applications', color: C.primary, bg: `${C.primary}15` },
-    { id: 'pending', label: 'Pending', color: '#f59e0b', bg: '#f59e0b15' },
+    { id: 'pending', label: STATUS_GROUP_LABELS.pending, color: '#f59e0b', bg: '#f59e0b15' },
     { id: 'details_submitted', label: 'Details Submitted', color: '#3b82f6', bg: '#3b82f615' },
     { id: 'operational_verified', label: 'Operational Verified', color: '#8b5cf6', bg: '#8b5cf615' },
     { id: 'approved', label: 'Approved', color: '#10b981', bg: '#10b98115' },
@@ -574,30 +575,14 @@ export default function ManageApplications() {
 
   // Calculate status counts
   const statusCounts = (Array.isArray(apps) ? apps : []).reduce((acc, app) => {
-    let s = String(app?.status || '').toLowerCase();
-    let fs = String(app?.final_status || '').toLowerCase();
-    if (s === 'commission_released') s = 'commission_received';
-    if (s === 'approved' || fs === 'approved') {
-      acc['approved'] = (acc['approved'] || 0) + 1;
-    } else {
-      if (s.includes('reject') || fs.includes('reject') || s.includes('decline') || fs.includes('decline')) {
-        acc['rejected'] = (acc['rejected'] || 0) + 1;
-      }
-      if (s.includes('decline') || fs.includes('decline')) {
-        acc['declined'] = (acc['declined'] || 0) + 1;
-      }
-      if (s.includes('cancel') || fs.includes('cancel')) {
-        acc['cancelled'] = (acc['cancelled'] || 0) + 1;
-      }
-    }
-    acc[s] = (acc[s] || 0) + 1;
+    new Set([getStatusGroup(app), app?.status_bucket].filter(Boolean)).forEach((key) => { acc[key] = (acc[key] || 0) + 1; });
     return acc;
   }, {});
 
   const getStatusBadgeStyle = (st) => {
     const s = String(st || '').toLowerCase();
     switch (s) {
-      case 'pending': return { bg: '#f59e0b15', color: '#f59e0b', border: '#f59e0b40', label: 'Pending' };
+      case 'pending': return { bg: '#f59e0b15', color: '#f59e0b', border: '#f59e0b40', label: STATUS_GROUP_LABELS.pending };
       case 'details_submitted': return { bg: '#3b82f615', color: '#3b82f6', border: '#3b82f640', label: 'Details Submitted' };
       case 'operational_verified': return { bg: '#8b5cf615', color: '#8b5cf6', border: '#8b5cf640', label: 'Operational Verified' };
       case 'approved': return { bg: '#10b98115', color: '#10b981', border: '#10b98140', label: 'Approved' };
@@ -709,10 +694,10 @@ export default function ManageApplications() {
 
   const kpis = {
     total: backendStatusCounts?.all || total || apps.length,
-    pending: backendStatusCounts?.pending ?? (Array.isArray(apps) ? apps : []).filter(a => ['submitted', 'pending', 'lead_created', 'created'].includes((a.status || '').toLowerCase())).length,
-    operationalVerified: backendStatusCounts?.operational_verified ?? backendStatusCounts?.under_review ?? (Array.isArray(apps) ? apps : []).filter(a => ['operational_verified', 'under_review', 'verification', 'in_progress', 'details_submitted'].includes((a.status || '').toLowerCase())).length,
-    approved: backendStatusCounts?.approved ?? (Array.isArray(apps) ? apps : []).filter(a => ['approved', 'super_admin_approved'].includes((a.status || '').toLowerCase())).length,
-    rejected: backendStatusCounts?.rejected ?? (Array.isArray(apps) ? apps : []).filter(a => ['rejected', 'declined', 'decline', 'technical_error'].includes((a.status || '').toLowerCase()) || String(a.final_status || '').toLowerCase().includes('reject') || String(a.final_status || '').toLowerCase().includes('decline')).length
+    pending: backendStatusCounts?.pending ?? (statusCounts.pending || 0),
+    operationalVerified: backendStatusCounts?.operational_verified ?? (statusCounts.operational_verified || 0),
+    approved: backendStatusCounts?.approved ?? (statusCounts.approved || 0),
+    rejected: backendStatusCounts?.rejected ?? (statusCounts.rejected || 0)
   };
 
   const totalPages = Math.ceil((total || 1) / limit);
@@ -1372,7 +1357,7 @@ export default function ManageApplications() {
               </thead>
               <tbody style={{ fontSize: '13px', color: C.text }}>
                 {apps.map((app) => {
-                  const badge = getStatusBadgeStyle(isCardActivationUser && !isInsurance(app) ? 'approved' : app.status);
+                  const badge = getStatusBadgeStyle(isCardActivationUser && !isInsurance(app) ? 'approved' : getStatusGroup(app));
                   const formattedDate = app.created_at ? new Date(app.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
                   const custName = app.customer_name || app.full_name || 'Customer';
                   const isClaimedByCurrentUser = Boolean(app.sales_claimed_by && String(app.sales_claimed_by) === String(user?.id));
@@ -1822,11 +1807,11 @@ export default function ManageApplications() {
                     </div>
                     <span style={{
                       fontSize: '11px', fontWeight: 800, padding: '3px 10px', borderRadius: '12px',
-                      background: (appDetail.status === 'approved' || appDetail.status === 'operational_verified') ? '#dcfce7' : '#ffedd5',
-                      color: (appDetail.status === 'approved' || appDetail.status === 'operational_verified') ? '#15803d' : '#c2410c',
+                      background: ['approved', 'operational_verified'].includes(getStatusGroup(appDetail)) ? '#dcfce7' : '#ffedd5',
+                      color: ['approved', 'operational_verified'].includes(getStatusGroup(appDetail)) ? '#15803d' : '#c2410c',
                       textTransform: 'uppercase'
                     }}>
-                      Current Status: {(appDetail.status || 'pending').replace(/_/g, ' ')}
+                      Current Status: {STATUS_GROUP_LABELS[getStatusGroup(appDetail)]}
                     </span>
                   </div>
 
@@ -1851,9 +1836,10 @@ export default function ManageApplications() {
                     </button>
                     {isOpsHead && (
                       <button
-                        disabled={submittingApprove}
+                        disabled={submittingApprove || isApprovalBlocked(appDetail)}
+                        title={isApprovalBlocked(appDetail) ? BANK_IN_PROCESS_NOTE : undefined}
                         onClick={() => handleApproveApplication(appDetail?.app_number || appDetail?.real_id || appDetail?.id)}
-                        style={{ background: '#16a34a', color: '#ffffff', border: 'none', padding: '8px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                        style={{ background: '#16a34a', color: '#ffffff', border: 'none', padding: '8px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: 800, cursor: isApprovalBlocked(appDetail) ? 'not-allowed' : 'pointer', opacity: isApprovalBlocked(appDetail) ? 0.5 : 1, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                       >
                         <CheckCircle2 size={16} /> {submittingApprove ? 'Approving...' : 'Approve (Super Admin Approved)'}
                       </button>
@@ -1884,6 +1870,9 @@ export default function ManageApplications() {
                       );
                     })()}
                   </div>
+                  {isOpsHead && isApprovalBlocked(appDetail) && (
+                    <div style={{ fontSize: '12px', color: C.textLight }}>{BANK_IN_PROCESS_NOTE}</div>
+                  )}
                 </div>
 
                 {/* What the customer asked for: Loan on Credit Card and Smart EMI leads */}

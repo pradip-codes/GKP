@@ -1,6 +1,7 @@
 const path = require('path');
 const { query } = require('../../config/database');
 const insurance = require('../crm/insurance.service');
+const { applicationBucketSQL } = require('../../utils/helpers/applicationDecision');
 const { httpError } = require('./whatsapp.compliance.service');
 const { uploadToS3, getSignedDownloadUrl } = require('../../services/aws/s3.service');
 
@@ -78,23 +79,8 @@ function describeAttachment({ key, link, name, extension }) {
 
 // ── Report definitions ─────────────────────────────────────────────────────
 
-// The same rules as the status buckets on the Applications page (APP_STATUS_BUCKET_SQL in
-// application.controller.js), so report totals agree with it.
-const appText = (column) => `LOWER(TRIM(COALESCE(to_jsonb(a)->>'${column}', '')))`;
-const STATUS_BUCKET_SQL = `(CASE
-  WHEN ${appText('status')} IN ('cancelled', 'cancel', 'canceled')
-    OR ${appText('final_status')} LIKE '%cancel%' OR ${appText('bank_current_lead_status')} LIKE '%cancel%' THEN 'cancelled'
-  WHEN ${appText('status')} IN ('commission_received', 'commission_released', 'released', 'credited', 'paid') THEN 'commission_received'
-  WHEN ${appText('status')} IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed')
-    OR ${appText('final_status')} IN ('approve', 'approved') THEN 'approved'
-  WHEN ${appText('status')} = 'technical_error' OR ${appText('final_status')} = 'technical_error'
-    OR ${appText('status')} ~ 'decline|reject' OR ${appText('final_status')} ~ 'decline|reject'
-    OR ${appText('bank_current_lead_status')} ~ 'decline|reject' OR ${appText('decline_code')} NOT IN ('', 'none') THEN 'rejected'
-  WHEN ${appText('status')} IN ('pending', 'lead_created', 'new', 'draft', 'initiated', 'link_sent', 'confirmed', 'link_pending') THEN 'pending'
-  WHEN ${appText('status')} IN ('details_submitted', 'submitted', 'bank_form_submitted') THEN 'details_submitted'
-  WHEN ${appText('status')} IN ('operational_verified', 'under_review', 'under review', 'verification', 'in_process', 'in_progress', 'vkyc_pending', 'vkyc_completed') THEN 'operational_verified'
-  ELSE 'other'
-END)`;
+// The same rule as the Applications page (utils/helpers/applicationDecision.js), so report totals agree with it
+const STATUS_BUCKET_SQL = applicationBucketSQL('a');
 const STATUS = {
   APPROVED: ['approved', 'commission_received'],
   DECLINED: ['rejected'],

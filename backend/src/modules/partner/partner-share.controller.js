@@ -6,6 +6,7 @@ const { isInsuranceProduct } = require('../crm/insurance.service');
 const { ensureApplicationCommission } = require('./commission.service');
 const logger = require('../../config/logger');
 const { loadUsesFinalCardApprove } = require('../../utils/helpers/cardApprovalAccess');
+const { classifyDecision, loadBankDecision } = require('../../utils/helpers/applicationDecision');
 
 /**
  * Partner Share Link Tracking Controller
@@ -1223,7 +1224,7 @@ const updatePostApplyDetails = async (req, res, next) => {
     // and Administrative Operator can, from the Remark / Final form. SBI / LOC / EOC final status is unaffected.
     const isFinalCardApproveApp = await loadUsesFinalCardApprove(query, { product_id: shareData.product_id });
     const cleanFinalStatus = ((isFinalCardApproveApp ? '' : final_status) || status || '').toString().trim();
-    const finalStatusToSave = isFinalCardApproveApp ? '' : cleanFinalStatus;
+    let finalStatusToSave = isFinalCardApproveApp ? '' : cleanFinalStatus;
     const cleanDeclineReason = (decline_reason || '').toString().trim();
     const cleanEligibleReqd = (eligible_reqd || '').toString().trim();
     const cleanOperationalRemarks = (operational_remarks || remarks || notes || '').toString().trim();
@@ -1238,6 +1239,18 @@ const updatePostApplyDetails = async (req, res, next) => {
       else if (lower.includes('decline') || lower.includes('reject')) mappedAppEnumStatus = 'rejected';
       else if (lower.includes('process')) mappedAppEnumStatus = 'in_process';
       else mappedAppEnumStatus = 'submitted';
+    }
+
+    // The link has no login: it never replaces a bank decision with an approval or with one of our workflow words
+    if (cleanFinalStatus && (shareData.application_id || shareData.lead_id)) {
+      const { rows: [linkApp] } = await query(
+        'SELECT * FROM applications WHERE id = $1 OR (lead_id IS NOT NULL AND lead_id = $2) ORDER BY (id = $1) DESC NULLS LAST LIMIT 1',
+        [shareData.application_id || null, shareData.lead_id || null]
+      );
+      const bankDecision = await loadBankDecision(query, linkApp);
+      const sentDecision = classifyDecision(cleanFinalStatus);
+      if (bankDecision && (sentDecision === null || sentDecision === 'approved')) finalStatusToSave = '';
+      if (bankDecision === 'in_process' && mappedAppEnumStatus === 'approved') mappedAppEnumStatus = null;
     }
 
 

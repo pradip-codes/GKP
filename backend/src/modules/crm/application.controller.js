@@ -27,6 +27,11 @@ const { isEmployeeApplication, isCommissionStatus, NO_COMMISSION_MESSAGE } = req
 const insurance = require('./insurance.service');
 const { hasTitle, getStatusAccessLevel, SALES_EXEC_TITLES, HDFC_ONLY_TITLES } = require('../../utils/helpers/operatorAccess');
 const {
+  bankDecisionSQL, statusBucketSQL, applicationDecisionSQL, groupOfBucket, describeApplicationStatus, classifyDecision,
+  isApprovalStatus, appFileYesSQL, loadBankState, loadBankDecision, BANK_IN_PROCESS_MESSAGE
+} = require('../../utils/helpers/applicationDecision');
+const { loadKeepReasons } = require('../../utils/helpers/inProcessApprovals');
+const {
   DEFAULT_APPLICATIONS_CACHE_TTL,
   buildApplicationListCacheKey,
   getCachedApplicationList,
@@ -51,35 +56,28 @@ const FINAL_CARD_APPROVED_SQL = `(CASE
   ELSE LOWER(TRIM(COALESCE(combined.final_card_approve_status, '')))
 END IN ('approve', 'approved'))`;
 
-// ── Status buckets shared by the KPI counts and the status filter ──────────────
-// Every application falls in exactly one bucket, so a KPI number always equals the records
-// shown when it is clicked. An approved application stays "approved" even if it still carries
-// an old decline code from before it was approved.
+// ── Status buckets shared by the KPI counts, the status filter and the badges ──
+// Every application falls in exactly one bucket, so a KPI number always equals the records shown when it is
+// clicked. The rule (bank decision first, then our status) is in utils/helpers/applicationDecision.js.
 const APP_DECLINED_SQL = `(
   combined.status IN ('declined', 'decline')
   OR LOWER(COALESCE(combined.status, '')) LIKE '%decline%'
   OR LOWER(COALESCE(combined.final_status, '')) LIKE '%decline%'
   OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%decline%'
 )`;
-const APP_STATUS_BUCKET_SQL = `(CASE
-  WHEN LOWER(COALESCE(combined.status, '')) IN ('cancelled', 'cancel', 'canceled')
-    OR LOWER(COALESCE(combined.final_status, '')) LIKE '%cancel%'
-    OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%cancel%' THEN 'cancelled'
-  WHEN combined.status IN ('commission_received', 'commission_released', 'released', 'credited', 'paid') THEN 'commission_received'
-  WHEN combined.status IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed')
-    OR LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('approve', 'approved') THEN 'approved'
-  WHEN ${APP_DECLINED_SQL}
-    OR combined.status IN ('rejected', 'technical_error')
-    OR LOWER(COALESCE(combined.status, '')) LIKE '%reject%'
-    OR LOWER(COALESCE(combined.final_status, '')) LIKE '%reject%'
-    OR LOWER(TRIM(COALESCE(combined.final_status, ''))) = 'technical_error'
-    OR LOWER(COALESCE(combined.bank_current_lead_status, '')) LIKE '%reject%'
-    OR UPPER(TRIM(COALESCE(combined.decline_code, ''))) NOT IN ('', 'NONE') THEN 'rejected'
-  WHEN combined.status IN ('pending', 'lead_created', 'new', 'draft', 'initiated', 'link_sent', 'confirmed', 'link_pending') THEN 'pending'
-  WHEN combined.status IN ('details_submitted', 'submitted', 'bank_form_submitted') THEN 'details_submitted'
-  WHEN combined.status IN ('operational_verified', 'under_review', 'under review', 'verification', 'in_process', 'in_progress', 'vkyc_pending', 'vkyc_completed') THEN 'operational_verified'
-  ELSE 'other'
-END)`;
+// Selected as "bank_decision" in every inner query below ("a" = application, "pad" = physical form)
+const BANK_DECISION_COLUMN_SQL = `${bankDecisionSQL({
+  final: 'a.final_status', form: 'pad.final_status', axis: 'a.bank_final_status', sbi: 'a.bank_application_status'
+})} as bank_decision`;
+const APP_STATUS_BUCKET_SQL = statusBucketSQL('combined.bank_decision', 'combined.status');
+// A lead without an application, in application status words ("pl" = lead)
+const LEAD_AS_APPLICATION_STATUS_SQL = `CASE
+      WHEN LOWER(pl.status::text) IN ('rejected', 'declined') THEN 'rejected'
+      WHEN LOWER(pl.status::text) IN ('cancelled', 'canceled') THEN 'cancelled'
+      WHEN LOWER(pl.status::text) IN ('approved', 'disbursed') THEN 'approved'
+      WHEN LOWER(pl.status::text) IN ('details_submitted', 'submitted', 'confirmed') THEN 'details_submitted'
+      ELSE 'pending'
+    END`;
 // The rows a partner may see, found through indexes ($1 = partner profile id, $6 = user id, as in listApplications).
 // Without it the list builds the full detail row of every application in the system before the scope filter runs.
 // ANY(ARRAY(...)) makes PostgreSQL find these ids first; with IN it merges them into the big query and gains nothing.
@@ -128,13 +126,7 @@ const PARTNER_APPLICATIONS_WITH_LEADS_SQL = `(
     'process_type', pl.process_type,
     'process_by', pl.process_by,
     'source', pl.source,
-    'status', CASE
-      WHEN LOWER(pl.status::text) IN ('rejected', 'declined') THEN 'rejected'
-      WHEN LOWER(pl.status::text) IN ('cancelled', 'canceled') THEN 'cancelled'
-      WHEN LOWER(pl.status::text) IN ('approved', 'disbursed') THEN 'approved'
-      WHEN LOWER(pl.status::text) IN ('details_submitted', 'submitted', 'confirmed') THEN 'details_submitted'
-      ELSE 'pending'
-    END,
+    'status', ${LEAD_AS_APPLICATION_STATUS_SQL},
     'commission_status', 'pending',
     'created_at', pl.created_at,
     'updated_at', pl.updated_at
@@ -468,6 +460,26 @@ const getStatusChangeError = (user, currentStatus, targetStatus) => {
   }
   return isDecided || !OWN_SCOPE_STATUSES.includes(targetStatus)
     ? 'You are not authorized to verify, approve or reject applications.' : null;
+};
+
+/**
+ * May this save approve the application while the bank's decision is still In Process?
+ * Only when it carries the bank's new decision (the Final form sends final_decision_changed) or App File Generated is Yes (sent now, or saved before).
+ * @returns {{ error?: string, keepDecision?: boolean }} keepDecision: the sent final_status is only one of our own
+ *          workflow words, or belongs to an App File save, and must not replace the bank's decision
+ */
+const getApprovalBlock = async (runQuery, app, { status, finalStatus, decisionChanged, appFile }) => {
+  const { decision: stored, isAppFileYes: isAppFileSaved } = await loadBankState(runQuery, app);
+  const sentAppFile = String(appFile || '').trim().toLowerCase();
+  const isAppFileYes = sentAppFile === 'yes' || (isAppFileSaved && sentAppFile !== 'no');
+  if (!stored) return {};
+  const sent = classifyDecision(finalStatus);
+  const isWorkflowWord = !decisionChanged && sent === null;
+  if (stored !== 'in_process' || decisionChanged) return { keepDecision: isWorkflowWord };
+  if (isAppFileYes) return { keepDecision: isWorkflowWord || sent === 'approved' };
+  const target = normalizeApplicationStatus(status);
+  if (isApprovalStatus(target) && (sent === 'approved' || target !== normalizeApplicationStatus(app.status))) return { error: BANK_IN_PROCESS_MESSAGE };
+  return { keepDecision: isWorkflowWord };
 };
 
 /**
@@ -1131,10 +1143,11 @@ const getApplicationsDashboard = async (req, res, next) => {
       SELECT 
         COUNT(*) as total,
         COUNT(*) FILTER (WHERE DATE(created_at) = CURRENT_DATE) as today,
-        COUNT(*) FILTER (WHERE status IN ('submitted', 'pending', 'applied', 'lead_created', 'new', 'draft')) as pending,
-        COUNT(*) FILTER (WHERE status IN ('approved', 'disbursed', 'confirmed', 'sanctioned')) as approved,
-        COUNT(*) FILTER (WHERE status IN ('rejected', 'declined', 'cancelled')) as rejected,
-        COUNT(*) FILTER (WHERE status IN ('under_review', 'under review', 'verification', 'in_progress', 'bank_verification')) as under_review,
+        -- same groups as the applications list
+        COUNT(*) FILTER (WHERE status_bucket IN ('pending', 'details_submitted')) as pending,
+        COUNT(*) FILTER (WHERE status_bucket IN ('approved', 'commission_received')) as approved,
+        COUNT(*) FILTER (WHERE status_bucket = 'rejected') as rejected,
+        COUNT(*) FILTER (WHERE status_bucket = 'operational_verified') as under_review,
         COUNT(*) FILTER (WHERE commission_status = 'pending') as comm_pending,
         COUNT(*) FILTER (WHERE commission_status = 'approved') as comm_approved,
         COUNT(*) FILTER (WHERE commission_status = 'processed') as comm_paid,
@@ -1143,13 +1156,17 @@ const getApplicationsDashboard = async (req, res, next) => {
         COUNT(*) FILTER (WHERE commission_status IN ('released', 'credited', 'paid', 'approved', 'commission_released')) as commission_received,
         COALESCE(SUM(commission_amount) FILTER (WHERE commission_status = 'processed'), 0) as total_earnings
       FROM (
-        SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, a.status::text, a.commission_status::text, a.commission_amount, a.created_at FROM applications a
-        UNION ALL
-        SELECT l.id, l.partner_id, COALESCE(l.created_by, c.created_by) as submitted_by, NULL::uuid as employee_id, l.status::text, 'pending'::text as commission_status, p.commission_value as commission_amount, l.created_at
-        FROM leads l
-        LEFT JOIN customers c ON c.mobile = l.mobile
-        LEFT JOIN products p ON p.id = l.product_id
-        WHERE l.id NOT IN (SELECT lead_id FROM applications WHERE lead_id IS NOT NULL)
+        SELECT x.*, ${statusBucketSQL('x.bank_decision', 'x.status')} as status_bucket FROM (
+          SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, a.status::text, a.commission_status::text, a.commission_amount, a.created_at, ${BANK_DECISION_COLUMN_SQL}
+          FROM applications a
+          LEFT JOIN physical_application_details pad ON pad.application_id = a.id
+          UNION ALL
+          SELECT pl.id, pl.partner_id, COALESCE(pl.created_by, c.created_by) as submitted_by, NULL::uuid as employee_id, ${LEAD_AS_APPLICATION_STATUS_SQL} as status, 'pending'::text as commission_status, p.commission_value as commission_amount, pl.created_at, NULL::text as bank_decision
+          FROM leads pl
+          LEFT JOIN customers c ON c.mobile = pl.mobile
+          LEFT JOIN products p ON p.id = pl.product_id
+          WHERE pl.id NOT IN (SELECT lead_id FROM applications WHERE lead_id IS NOT NULL)
+        ) x
       ) combined
       ${scopeWhere}
     `, [partnerId, userId, validScope]);
@@ -1188,6 +1205,7 @@ const getApplicationsDashboard = async (req, res, next) => {
         approved: parseInt(stats?.approved || 0),
         rejected: parseInt(stats?.rejected || 0),
         under_review: parseInt(stats?.under_review || 0),
+        operational_verified: parseInt(stats?.under_review || 0),
         comm_pending: parseInt(stats?.comm_pending || 0),
         comm_approved: parseInt(stats?.comm_approved || 0),
         comm_paid: parseInt(stats?.comm_paid || 0),
@@ -1687,6 +1705,12 @@ const updateStatus = async (req, res, next) => {
       return error(res, NO_COMMISSION_MESSAGE, 400);
     }
 
+    const { decision: bankDecision, isAppFileYes: isAppFileSaved } = await loadBankState((q, p) => client.query(q, p), app);
+    if (bankDecision === 'in_process' && isApprovalStatus(targetStatus) && !isAppFileYes && !isAppFileSaved) {
+      await client.query('ROLLBACK');
+      return error(res, BANK_IN_PROCESS_MESSAGE, 400);
+    }
+
     const isNewApproval = targetStatus === 'approved' && !app.approved_at;
     if (isNewApproval) await ensureApplicationCommission(app, client);
 
@@ -1706,9 +1730,11 @@ const updateStatus = async (req, res, next) => {
         commission_status = CASE WHEN $5::boolean THEN 'cancelled' ELSE commission_status END,
         status_history = status_history || $3::jsonb,
         app_file_generated = COALESCE($6, app_file_generated),
+        final_status = CASE WHEN $8::boolean THEN 'Rejected' ELSE final_status END,
         updated_at = NOW()
       WHERE id = $4
-    `, [targetStatus, approvedAt, historyEntry, app.id, isRejected, appFileGenVal || null, req.user.id]);
+    `, [targetStatus, approvedAt, historyEntry, app.id, isRejected, appFileGenVal || null, req.user.id,
+      targetStatus === 'rejected' && bankDecision === 'in_process']); // our rejection is the final decision, until a new dump says otherwise
 
     // Add the partner's commission to their wallet (on hold until it is released)
     if (isNewApproval && app.partner_id && !isEmployeeApp && parseFloat(app.commission_amount || 0) > 0
@@ -2090,6 +2116,12 @@ const approveApplication = async (req, res, next) => {
       return notFound(res, 'Application or Lead record not found');
     }
 
+    const bankState = await loadBankState((q, p) => client.query(q, p), app);
+    if (bankState.decision === 'in_process' && !bankState.isAppFileYes) {
+      await client.query('ROLLBACK');
+      return error(res, BANK_IN_PROCESS_MESSAGE, 400);
+    }
+
     await ensureApplicationCommission(app, client);
     // An employee's application earns an incentive, never a partner commission as well
     const isEmployeeApp = await isEmployeeApplication(app, (q, p) => client.query(q, p));
@@ -2167,8 +2199,9 @@ const rejectApplication = async (req, res, next) => {
     }
 
     await client.query(`
-      UPDATE applications SET status='rejected', commission_status='cancelled', rejection_reason=$1, updated_at=NOW() WHERE id=$2
-    `, [reason || 'Rejected by super admin', app.id]);
+      UPDATE applications SET status='rejected', commission_status='cancelled', rejection_reason=$1,
+        final_status=CASE WHEN $3::boolean THEN 'Rejected' ELSE final_status END, updated_at=NOW() WHERE id=$2
+    `, [reason || 'Rejected by super admin', app.id, await loadBankDecision((q, p) => client.query(q, p), app) === 'in_process']);
 
     await logTimeline(client, id, 'rejected', 'Application Rejected', reason || 'Rejected by super admin', req.user.id);
     await logAction(req, 'SUPER_ADMIN_REJECT_APPLICATION', id, { reason });
@@ -2962,15 +2995,17 @@ const listApplications = async (req, res, next) => {
       : isCurableOperatorUser ? CURABLE_STATUS_BUCKET_SQL
       : APP_STATUS_BUCKET_SQL;
     // Insurance applications in those queues keep their real status
-    const statusBucketSQL = showsInsurance && queueStatusBucketSQL !== APP_STATUS_BUCKET_SQL
+    const listBucketSQL = showsInsurance && queueStatusBucketSQL !== APP_STATUS_BUCKET_SQL
       ? `(CASE WHEN ${insurance.INSURANCE_APP_SQL} THEN ${APP_STATUS_BUCKET_SQL} ELSE ${queueStatusBucketSQL} END)`
       : queueStatusBucketSQL;
     const statusFilterBlockSQL = `(
       $2::text IS NULL
       OR $2::text = ''
       OR $2::text = 'all'
-      OR ($2::text IN ('pending', 'details_submitted', 'operational_verified', 'approved', 'commission_received', 'rejected', 'cancelled') AND ${statusBucketSQL} = $2::text)
-      OR ($2::text = 'declined' AND ${statusBucketSQL} = 'rejected' AND ${APP_DECLINED_SQL})
+      OR ($2::text IN ('details_submitted', 'operational_verified', 'commission_received', 'rejected', 'cancelled') AND ${listBucketSQL} = $2::text)
+      OR ($2::text = 'pending' AND ${listBucketSQL} IN ('pending', 'details_submitted'))
+      OR ($2::text = 'approved' AND ${listBucketSQL} IN ('approved', 'commission_received'))
+      OR ($2::text = 'declined' AND ${listBucketSQL} = 'rejected' AND ${APP_DECLINED_SQL})
       OR ($2::text NOT IN ('pending', 'details_submitted', 'operational_verified', 'approved', 'commission_received', 'rejected', 'cancelled', 'declined') AND combined.status = $2::text)
     )`;
 
@@ -2980,6 +3015,7 @@ const listApplications = async (req, res, next) => {
           a.id,
           COALESCE(NULLIF(a.app_number, ''), NULLIF(a.application_number, '')) as app_number,
           a.status::text,
+          ${BANK_DECISION_COLUMN_SQL},
           a.loan_amount,
           a.approved_amount,
           a.commission_amount,
@@ -3262,6 +3298,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, ${countCategorySQL} as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
+        ${BANK_DECISION_COLUMN_SQL},
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
         COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, '')) as in_process_stage,
@@ -3345,7 +3382,7 @@ const listApplications = async (req, res, next) => {
 
     // Compute canonical status counts scoped to user role & bank filters
     const statusCountsSQL = `
-      SELECT ${statusBucketSQL} as bucket, COUNT(*)::int as count, COUNT(*) FILTER (WHERE ${APP_DECLINED_SQL})::int as declined_count FROM (
+      SELECT ${listBucketSQL} as bucket, COUNT(*)::int as count, COUNT(*) FILTER (WHERE ${APP_DECLINED_SQL})::int as declined_count FROM (
         SELECT a.id, a.partner_id, a.submitted_by, a.employee_id, COALESCE(
           NULLIF(to_jsonb(a)->>'assigned_to', ''),
           NULLIF(to_jsonb(pad)->>'assigned_to', ''),
@@ -3356,6 +3393,7 @@ const listApplications = async (req, res, next) => {
         ${validSearch ? "COALESCE(NULLIF(l.customer_name, ''), NULLIF(c.full_name, ''), NULLIF(a.customer_name, ''), 'Customer')" : "COALESCE(NULLIF(a.customer_name, ''), 'Customer')"} as customer_name,
         ${validSearch ? "COALESCE(NULLIF(l.mobile, ''), NULLIF(l.customer_mobile, ''), c.mobile)" : "a.customer_mobile"} as customer_mobile,
         COALESCE(a.process_type, a.source, 'lead_punching') as process_by, COALESCE(p.operation_head_id, b.operation_head_id) as operation_head_id, p.name as product_name, ${countCategorySQL} as category, COALESCE(p.sub_category, (a.metadata->>'product_type')) as sub_category, a.created_at, COALESCE(NULLIF(b.short_code, ''), NULLIF(a.metadata->>'bank_code', ''), NULLIF(a.metadata->>'bankCode', '')) as bank_code, COALESCE(NULLIF(b.name, ''), NULLIF(a.metadata->>'bank_name', ''), NULLIF(a.metadata->>'bankName', '')) as bank_name, a.bank_remark, COALESCE(NULLIF(a.pan_check, ''), NULLIF(pad.pan_check, ''), 'no') as pan_check, COALESCE(NULLIF(a.bank_current_lead_status, ''), NULLIF(pad.bank_current_lead_status, ''), 'None') as bank_current_lead_status, COALESCE(NULLIF(a.requery_date::text, ''), NULLIF(pad.requery_date::text, '')) as requery_date,
+        ${BANK_DECISION_COLUMN_SQL},
         COALESCE(NULLIF(a.final_status, ''), NULLIF(pad.final_status, '')) as final_status,
         CASE WHEN LOWER(TRIM(COALESCE(pad.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN pad.final_status WHEN LOWER(TRIM(COALESCE(a.final_status, ''))) NOT IN ('', 'none', 'na', 'n/a', 'null') THEN a.final_status ELSE '' END as final_card_approve_status,
         COALESCE(NULLIF(a.in_process_stage, ''), NULLIF(pad.in_process_stage, '')) as in_process_stage,
@@ -3450,7 +3488,7 @@ const listApplications = async (req, res, next) => {
       const pageParams = [...queryParams, pageIds.map(r => r.id)];
       pageParams[15] = 0; // $16: the ids are already the requested page
       return query(
-        buildListSQL('*', `(SELECT * FROM ${applicationsSourceSQL} src WHERE src.id = ANY($${pageParams.length}::uuid[]))`),
+        buildListSQL(`*, ${APP_STATUS_BUCKET_SQL} as status_bucket`, `(SELECT * FROM ${applicationsSourceSQL} src WHERE src.id = ANY($${pageParams.length}::uuid[]))`),
         pageParams
       );
     };
@@ -3466,6 +3504,7 @@ const listApplications = async (req, res, next) => {
 
     const rows = listResult.rows;
     if (isCurableOperatorUser) rows.forEach((r) => { delete r.curable_queue_code; }); // filter key only
+    rows.forEach((r) => { r.status_group = groupOfBucket(r.status_bucket); }); // what the badge shows
     // SBI bank-dump data is internal: never sent to external partners.
     if (userRole === 'PARTNER') rows.forEach((r) => { delete r.sbi_dump; delete r.axis_dump; });
     // Insurance exports are masked for every role; other rows are left to the caller's own rules.
@@ -3515,6 +3554,9 @@ const listApplications = async (req, res, next) => {
       if (r.bucket === 'rejected') statusCountsObj.declined += parseInt(r.declined_count, 10) || 0;
     }
     statusCountsObj.all = allStatusesCount;
+    // Whole groups, as the filter lists them; details_submitted and commission_received also stay as their own numbers
+    statusCountsObj.pending += statusCountsObj.details_submitted;
+    statusCountsObj.approved += statusCountsObj.commission_received;
 
     const responsePayload = {
       success: true,
@@ -3888,6 +3930,7 @@ const getApplication = async (req, res, next) => {
     const pdIds = (isValidIdUuid && String(id).toLowerCase() !== String(app.id).toLowerCase()) ? [app.id, id] : [app.id];
     const { rows: [pd] } = await query(`SELECT * FROM physical_application_details WHERE application_id = ANY($1::uuid[]) LIMIT 1`, [pdIds]);
     app.physical_details = pd || {};
+    Object.assign(app, describeApplicationStatus(app, pd));
 
     // VKYC Link (Remark form) and Capture Link (bulk upload) are one link: same
     // precedence as kycLinkValueSQL, so the form shows what the list shows.
@@ -3932,7 +3975,6 @@ const getApplication = async (req, res, next) => {
       const effUser = (app.user_remark && String(app.user_remark).trim() !== '' && String(app.user_remark).toUpperCase() !== 'NA' && String(app.user_remark).toUpperCase() !== 'N/A') ? String(app.user_remark).trim() : '';
       const effBank = (app.bank_remark && String(app.bank_remark).trim() !== '' && String(app.bank_remark).toUpperCase() !== 'NA' && String(app.bank_remark).toUpperCase() !== 'N/A') ? String(app.bank_remark).trim() : ((pd.bank_remark && String(pd.bank_remark).trim() !== '' && String(pd.bank_remark).toUpperCase() !== 'NA' && String(pd.bank_remark).toUpperCase() !== 'N/A') ? String(pd.bank_remark).trim() : '');
       app.bank_remark = effUser || effBank || 'NA';
-      if (!app.final_status && app.status) app.final_status = app.status;
       if (!app.bank_ref_number && pd.bank_application_number) app.bank_ref_number = pd.bank_application_number;
       if (!app.bank_application_number && pd.bank_application_number) app.bank_application_number = pd.bank_application_number;
       if (!app.dob && pd.dob) app.dob = pd.dob;
@@ -4327,6 +4369,11 @@ const updateBankProcessingStatus = async (req, res, next) => {
       if (statusError) return forbidden(res, statusError);
       if (isCommissionStatus(currentStatus) && !isCommissionStatus(appRes.rows[0].status) && await isEmployeeApplication(appRes.rows[0])) return error(res, NO_COMMISSION_MESSAGE, 400);
       await dropRestrictedApprovals(appRes.rows[0]);
+      const blocked = await getApprovalBlock(query, appRes.rows[0], {
+        status: currentStatus, finalStatus: final_status, decisionChanged: req.body.final_decision_changed === true, appFile: appFileGenVal
+      });
+      if (blocked.error) return error(res, blocked.error, 400);
+      if (blocked.keepDecision) final_status = undefined;
     }
 
     if (appRes.rows.length === 0) {
@@ -5163,6 +5210,15 @@ const bulkUpdateStatus = async (req, res, next) => {
       await client.query('ROLLBACK');
       return forbidden(res, statusError);
     }
+    const { rows: undecided } = await client.query(
+      `SELECT a.id, a.app_number, ${appFileYesSQL('a')} AS app_file_yes FROM applications a WHERE a.id = ANY($1::uuid[]) AND ${applicationDecisionSQL('a')} = 'in_process'`, [ids]
+    );
+    const waiting = undecided.filter(a => !a.app_file_yes);
+    if (waiting.length && isApprovalStatus(normalizedStatus)) {
+      await client.query('ROLLBACK');
+      return error(res, `Nothing was changed. The bank decision is still In Process for ${waiting.length} of the selected applications (${
+        waiting.slice(0, 5).map(a => a.app_number || a.id).join(', ')}${waiting.length > 5 ? ', ...' : ''}), so they cannot be approved yet.`, 400);
+    }
     if (isCommissionStatus(normalizedStatus)) {
       for (const a of currentApps) {
         if (await isEmployeeApplication(a, (q, p) => client.query(q, p))) {
@@ -5178,10 +5234,11 @@ const bulkUpdateStatus = async (req, res, next) => {
        SET status = $1, 
            updated_at = NOW(),
            approved_at = CASE WHEN $1 = 'approved' THEN COALESCE(approved_at, NOW()) ELSE approved_at END,
+           final_status = CASE WHEN id = ANY($4::uuid[]) THEN 'Rejected' ELSE final_status END,
            status_history = status_history || $2::jsonb
        WHERE id = ANY($3::uuid[])
        RETURNING id, status, employee_id, product_id, app_file_generated`,
-      [normalizedStatus, historyEntry, ids]
+      [normalizedStatus, historyEntry, ids, normalizedStatus === 'rejected' ? undecided.map(a => a.id) : []]
     );
 
     // Sync incentives and log timeline for each application
@@ -6204,6 +6261,21 @@ const updateApplicationDetails = async (req, res, next) => {
         delete req.body.final_status;
       }
     }
+    const requestedAppFile = app_file_generated || appfile_generated || req.body.app_file_generated || req.body.appfile_generated;
+    if (!isLeadOnly) {
+      const blocked = await getApprovalBlock((q, p) => client.query(q, p), app, {
+        status, finalStatus: final_status, decisionChanged: req.body.final_decision_changed === true,
+        appFile: requestedAppFile
+      });
+      if (blocked.error) {
+        await client.query('ROLLBACK');
+        return error(res, blocked.error, 400);
+      }
+      if (blocked.keepDecision) {
+        final_status = undefined;
+        delete req.body.final_status;
+      }
+    }
     const isPanCheckerUser = ['PAN CHECKER', 'PAN_CHECKER'].includes(userDesignation) || ['PAN CHECKER', 'PAN_CHECKER'].includes(userRole);
     const isOpsOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATIVE_OPERATOR', 'ADMINISTRATIVE OPERATOR', 'OPERATIONS_HEAD', 'OPERATIONAL_HEAD', 'EMPLOYEE', 'TELECALLER', 'SALES_EXECUTIVE', 'MANAGER', 'TEAM_LEADER', 'FIELD_OPERATOR', 'PARTNER'].includes(userRole) || ['ADMINISTRATIVE OPERATOR', 'ADMINISTRATIVE_OPERATOR'].includes(userDesignation) || !!req.user;
 
@@ -7180,9 +7252,19 @@ const updateApplicationDetails = async (req, res, next) => {
       await ensureApplicationCommission(app, client);
     }
 
+    // No commission while the bank is still deciding, also when an older approval is still saved here
+    const bankState = await loadBankState((q, p) => client.query(q, p), updatedApp);
+    const isWaitingForBank = bankState.decision === 'in_process' && !isAppFileYes && (isAppFileNo || !bankState.isAppFileYes);
+    if (isWaitingForBank && isApprovalStatus(app.status) && !isApprovalStatus(updatedApp.status)
+      && !(await loadKeepReasons(client, [app.id])).size) {
+      // Taken back before anything was paid: the real approval gets its own date
+      await client.query('UPDATE applications SET approved_at = NULL, approved_by = NULL WHERE id = $1', [app.id]);
+      updatedApp.approved_at = null;
+    }
+
     if (isCardActivationUserLocal) {
       // This role cannot change the status (checked above), so its saves never touch commission or incentive
-    } else if ((isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase())) && app.commission_amount > 0 && app.partner_id) {
+    } else if (!isWaitingForBank && (isAppFileYes || ['approved', 'super_admin_approved'].includes(String(finalTargetStatus).toLowerCase())) && app.commission_amount > 0 && app.partner_id) {
       if (await isEmployeeApplication(app, (q, p) => client.query(q, p))) {
         // An employee's application earns an incentive, never a partner commission as well
         await client.query(`UPDATE applications SET approved_at = COALESCE(approved_at, NOW()) WHERE id = $1`, [app.id]);
@@ -7914,7 +7996,11 @@ const submitPhysicalApplicationByToken = async (req, res, next) => {
     // Public link (no login): it can never change Final Card Approve. SBI / LOC / EOC are unaffected.
     if (finalStatusVal) {
       const { rows: [linkApp] } = await client.query(`SELECT * FROM applications WHERE id = $1`, [appId]);
+      const isBankInProcess = await loadBankDecision((q, p) => client.query(q, p), linkApp) === 'in_process';
       if (await loadUsesFinalCardApprove((q, p) => client.query(q, p), linkApp)) finalStatusVal = null;
+      // App File Generated = Yes does not replace the bank's own decision, and a decision that is not saved approves nothing
+      if (isBankInProcess && isAppFileYes && classifyDecision(final_status) !== 'approved') finalStatusVal = null;
+      if (isBankInProcess && !isAppFileYes && !finalStatusVal && mainStatus === 'approved') mainStatus = null;
     }
 
     // Sync to applications table
@@ -8031,7 +8117,7 @@ const releaseCommission = async (req, res, next) => {
 
     // 1. Update application status to commission_received & commission_status to released
     await client.query(
-      `UPDATE applications SET status = 'commission_received', final_status = 'Commission Received', approved_at = COALESCE(approved_at, NOW()), commission_status = 'released', commission_released = TRUE, updated_at = NOW() WHERE id = $1`,
+      `UPDATE applications a SET status = 'commission_received', final_status = CASE WHEN ${applicationDecisionSQL('a')} IS NULL THEN 'Commission Received' ELSE final_status END, approved_at = COALESCE(approved_at, NOW()), commission_status = 'released', commission_released = TRUE, updated_at = NOW() WHERE id = $1`,
       [id]
     );
 
@@ -8138,7 +8224,7 @@ const holdCommission = async (req, res, next) => {
     }
 
     await query(
-      `UPDATE applications SET status = 'commission_released', final_status = 'Commission Released', commission_status = 'on_hold', updated_at = NOW() WHERE id = $1`,
+      `UPDATE applications a SET status = 'commission_released', final_status = CASE WHEN ${applicationDecisionSQL('a')} IS NULL THEN 'Commission Released' ELSE final_status END, commission_status = 'on_hold', updated_at = NOW() WHERE id = $1`,
       [app.id]
     );
 

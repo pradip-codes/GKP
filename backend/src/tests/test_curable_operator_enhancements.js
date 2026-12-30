@@ -35,7 +35,8 @@ assert.ok(modalContent.includes("address_type: addressType || 'Current Address'"
 
 // 1.3 Save Remarks & Stage moves to Cured & Approved
 assert.ok(modalContent.includes("payload.status = 'approved'"), 'Must set status to approved for curable operator');
-assert.ok(modalContent.includes("payload.final_status = 'Approved'"), 'Must set final_status to Approved');
+assert.ok(modalContent.includes("Object.assign(payload, finalStatusPayload('Approved'))"), 'Must set final_status to Approved');
+assert.ok(modalContent.includes('isCurableOperator && isBankInProcess'), 'Must not approve while the bank decision is In Process');
 
 // 1.4 Digital Journey Button available for PHYSICAL and NOT REQUIRED
 assert.ok(modalContent.includes("'physical'"), 'Must allow physical in digital journey condition');
@@ -49,8 +50,10 @@ const controllerPath = path.resolve(__dirname, '../modules/crm/application.contr
 const controllerContent = fs.readFileSync(controllerPath, 'utf8');
 
 // Status filter excludes approved from rejected tab
-assert.ok(controllerContent.includes("combined.status IN ('approved', 'sanctioned', 'super_admin_approved', 'disbursed')"), 'statusFilterBlockSQL must exclude approved from rejected tab');
-assert.ok(controllerContent.includes("LOWER(TRIM(COALESCE(combined.final_status, ''))) IN ('approve', 'approved')"), 'statusFilterBlockSQL must handle final_status approved');
+const { getStatusBucket, classifyDecision } = require('../utils/helpers/applicationDecision');
+assert.ok(controllerContent.includes("statusBucketSQL('combined.bank_decision', 'combined.status')"), 'statusFilterBlockSQL must use the shared status rule');
+assert.strictEqual(getStatusBucket(null, 'approved'), 'approved', 'approved must not appear in the rejected tab');
+assert.strictEqual(getStatusBucket(classifyDecision('approve'), 'operational_verified'), 'approved', 'final_status approve must count as approved');
 
 // Selects address_type and curing_address_type
 assert.ok(controllerContent.includes('as address_type'), 'listApplications must select address_type');
@@ -68,7 +71,7 @@ console.log('Test 3: Verify ManageApplications.jsx statusCounts & onRefresh');
 const managePath = path.resolve(__dirname, '../../../frontend/src/modules/admin/reports/ManageApplications.jsx');
 const manageContent = fs.readFileSync(managePath, 'utf8');
 
-assert.ok(manageContent.includes("acc['approved'] = (acc['approved'] || 0) + 1"), 'Must accurately count approved');
+assert.ok(manageContent.includes('new Set([getStatusGroup(app), app?.status_bucket]'), 'Must count each application in the group its badge shows');
 assert.ok(manageContent.includes("setStatus('approved')"), 'Must switch to approved tab on modal refresh for curable operator');
 
 console.log('✓ ManageApplications.jsx checks passed.');

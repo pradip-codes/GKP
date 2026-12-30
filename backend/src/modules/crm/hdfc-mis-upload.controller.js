@@ -2,6 +2,8 @@ const ExcelJS = require('exceljs');
 const { query, getClient } = require('../../config/database');
 const { success, error } = require('../../utils/response/response');
 const logger = require('../../config/logger');
+const { classifyDecision, isApprovalStatus } = require('../../utils/helpers/applicationDecision');
+const { TARGET_STATUS, loadKeepReasons, moveBackInProcessApprovals } = require('../../utils/helpers/inProcessApprovals');
 
 const HDFC_BANK_ID = 'f0b5742d-f04d-4a91-b162-6009ddf6e345';
 
@@ -178,16 +180,17 @@ function rowsToObjects(matrix) {
   return { headers, records, normToHeader };
 }
 
-// ── Status mapping (existing lowercase conventions) ──────────────────────────
+// ── Final Decision Status → our status and the Final form's "Final Card Approve" value ──
+const MIS_DECISIONS = {
+  approved: { status: 'approved', finalStatus: 'approve' },
+  rejected: { status: 'rejected', finalStatus: 'decline' },
+  in_process: { status: TARGET_STATUS, finalStatus: 'in process' }
+};
 function mapDecisionStatus(raw) {
-  const v = String(raw || '').trim().toUpperCase();
-  if (!v) return null;
-  if (/APPROV/.test(v)) return 'approved';
-  if (/DECLIN|REJECT/.test(v)) return 'declined';
-  if (/HOLD/.test(v)) return 'pending';
-  if (/PROGRESS|PROCESS|REVIEW|VERIF/.test(v)) return 'in_progress';
-  if (/PEND/.test(v)) return 'pending';
-  return null;
+  const kind = classifyDecision(raw);
+  if (kind === 'approved' || kind === 'rejected') return MIS_DECISIONS[kind];
+  // Only texts known to mean "still open"; any other text changes nothing
+  return /HOLD|PROGRESS|PROCESS|REVIEW|VERIF|PEND/i.test(String(raw || '')) ? MIS_DECISIONS.in_process : null;
 }
 
 // ── Controller ───────────────────────────────────────────────────────────────
@@ -238,9 +241,10 @@ const bulkUploadHdfcMis = async (req, res, next) => {
 
     // Batch-match HDFC applications only
     const appMap = new Map();
+    const statusById = new Map();
     if (appNos.length) {
       const { rows } = await query(
-        `SELECT a.id,
+        `SELECT a.id, a.status::text AS status,
                 LOWER(TRIM(a.app_number)) AS k_app,
                 LOWER(TRIM(COALESCE(a.application_number, ''))) AS k_appnum,
                 LOWER(TRIM(COALESCE(a.bank_application_number, ''))) AS k_bankapp,
@@ -262,6 +266,7 @@ const bulkUploadHdfcMis = async (req, res, next) => {
         [appNos, HDFC_BANK_ID]
       );
       for (const r of rows) {
+        statusById.set(r.id, r.status);
         for (const k of [r.k_app, r.k_appnum, r.k_bankapp, r.k_bankref]) {
           if (k) appMap.set(k, r.id);
         }
@@ -271,10 +276,12 @@ const bulkUploadHdfcMis = async (req, res, next) => {
     const client = await getClient();
     let matched = 0;
     let skipped = 0;
+    let failed = 0;
     const skippedSamples = [];
 
     try {
       await client.query('BEGIN');
+      const keepReasons = await loadKeepReasons(client, [...statusById.keys()]);
 
       for (const { appNo, mis } of parsedRows) {
         const key = appNo ? appNo.toLowerCase() : null;
@@ -290,7 +297,11 @@ const bulkUploadHdfcMis = async (req, res, next) => {
         if (!hasData) { skipped++; continue; }
 
         const misPayload = { ...mis, last_mis_upload_at: new Date().toISOString() };
-        const newStatus = mapDecisionStatus(mis.final_decision_status);
+        const decision = mapDecisionStatus(mis.final_decision_status);
+        // The bank's decision is always saved. Our own status stays when it is already approved and the bank still is
+        // deciding (moved back below where that is allowed) or approves too, and when App File is Yes or money was paid.
+        const newStatus = decision && !keepReasons.has(applicationId)
+          && !(isApprovalStatus(statusById.get(applicationId)) && decision.status !== 'rejected') ? decision.status : null;
         const arnNo = mis.arn_number || null;
         const commText = mis.communication_text || null;
         const declineCat = mis.decline_category || null;
@@ -307,6 +318,10 @@ const bulkUploadHdfcMis = async (req, res, next) => {
         if (arnNo) {
           sets.push(`bank_ref_number = $${idx++}`);
           params.push(arnNo.slice(0, 100));
+        }
+        if (decision) {
+          sets.push(`final_status = $${idx++}`);
+          params.push(decision.finalStatus);
         }
         if (newStatus) {
           sets.push(`status = $${idx++}`);
@@ -331,11 +346,27 @@ const bulkUploadHdfcMis = async (req, res, next) => {
           params.push(declineCat.slice(0, 255));
         }
 
-        await client.query(
-          `UPDATE applications SET ${sets.join(', ')} WHERE id = $1`,
-          params
-        );
-        matched++;
+        // One savepoint per row: a row that cannot be saved never cancels the others
+        await client.query('SAVEPOINT mis_row');
+        try {
+          await client.query(
+            `UPDATE applications SET ${sets.join(', ')} WHERE id = $1`,
+            params
+          );
+          if (decision) {
+            await client.query('UPDATE physical_application_details SET final_status = $2 WHERE application_id = $1', [applicationId, decision.finalStatus]);
+            if (decision === MIS_DECISIONS.in_process) {
+              await moveBackInProcessApprovals(client, { ids: [applicationId], source: 'hdfc_mis', userId: req.user?.id || null });
+            }
+            statusById.set(applicationId, newStatus || statusById.get(applicationId));
+          }
+          await client.query('RELEASE SAVEPOINT mis_row');
+          matched++;
+        } catch (rowErr) {
+          await client.query('ROLLBACK TO SAVEPOINT mis_row');
+          failed++;
+          logger.warn('[HDFC MIS UPLOAD] Row not saved:', rowErr.message);
+        }
       }
 
       await client.query('COMMIT');
@@ -350,8 +381,9 @@ const bulkUploadHdfcMis = async (req, res, next) => {
       total_rows: parsedRows.length,
       matched_updated: matched,
       unmatched_or_non_hdfc_skipped: skipped,
+      failed,
       skipped_app_numbers: skippedSamples
-    }, `HDFC MIS upload complete: ${matched} application(s) updated, ${skipped} row(s) skipped.`);
+    }, `HDFC MIS upload complete: ${matched} application(s) updated, ${skipped} row(s) skipped${failed ? `, ${failed} row(s) could not be saved` : ''}.`);
   } catch (err) {
     logger.error('[HDFC MIS UPLOAD] Error:', err);
     return error(res, err.message || 'Bulk HDFC MIS upload failed', 500);
