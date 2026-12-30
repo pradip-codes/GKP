@@ -322,6 +322,55 @@ const DECISIONS = {
     });
   }
 
+  await check('Direct Card Leads: a lead changes only the application created from it', async () => {
+    await clear();
+    await run(`CREATE TABLE IF NOT EXISTS direct_card_applications (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), created_at timestamptz DEFAULT now());
+      ALTER TABLE direct_card_applications ADD COLUMN IF NOT EXISTS customer_name text, ADD COLUMN IF NOT EXISTS mobile text, ADD COLUMN IF NOT EXISTS bank_name text,
+        ADD COLUMN IF NOT EXISTS card_name text, ADD COLUMN IF NOT EXISTS category text, ADD COLUMN IF NOT EXISTS status text;
+      ALTER TABLE applications ALTER COLUMN id SET DEFAULT uuid_generate_v4();
+      CREATE UNIQUE INDEX IF NOT EXISTS app_number_unique ON applications (app_number);`);
+    const same = { customer_name: 'Asha Rao', customer_mobile: '9876543210' };
+    const other = await addApp({ ...same, status: 'operational_verified' }); // the same customer's own card application
+    const submitLead = async (customerName = same.customer_name) => (await call(cardCtrl.submitApplication, { body: { customerName, mobile: same.customer_mobile, bankName: 'HDFC', cardName: 'Regalia' } })).body.data;
+    const setStatus = (id, status, body) => call(cardCtrl.updateApplicationStatus, { params: { id }, body: { status, customer_name: same.customer_name, mobile: same.customer_mobile, ...body } });
+    const appOf = async (lead) => (await query(`SELECT * FROM applications WHERE metadata->>'direct_lead_id' = $1`, [lead.id])).rows[0];
+    const [first, second] = [await submitLead(), await submitLead()];
+    assert.ok(await appOf(first) && await appOf(second), 'website leads are linked to their application');
+    assert.strictEqual((await setStatus(first.id, 'rejected')).status, 200);
+    assert.deepStrictEqual([(await appOf(first)).status, (await appOf(second)).status, (await get(other.id)).status], ['rejected', 'details_submitted', 'operational_verified']);
+    assert.deepStrictEqual((await query('SELECT id, status FROM direct_card_applications WHERE status = $1', ['rejected'])).rows.map((r) => r.id), [first.id]);
+
+    // The bank's In Process on another application of the customer does not block this lead, on its own one it does
+    await query(`UPDATE applications SET final_status = 'In Process' WHERE id = $1`, [other.id]);
+    assert.strictEqual((await setStatus(second.id, 'approved')).status, 200);
+    assert.deepStrictEqual([(await appOf(second)).status, (await get(other.id)).status], ['approved', 'operational_verified']);
+    await query(`UPDATE applications SET final_status = 'In Process' WHERE id = $1`, [(await appOf(first)).id]);
+    assert.strictEqual((await setStatus(first.id, 'approved')).status, 400);
+
+    // Leads saved before the link existed, and leads entered by employees: only the application saved right after them
+    const oldLead = async (at) => (await query(`INSERT INTO direct_card_applications (customer_name, mobile, status, created_at) VALUES ($1, $2, 'verified', $3) RETURNING *`, [same.customer_name, same.customer_mobile, at])).rows[0];
+    const at = (s) => new Date(Date.UTC(2026, 0, 5, 10, 0, s)).toISOString();
+    const [l1, l2, l3] = [await oldLead(at(0)), await oldLead(at(10)), await oldLead(at(300))];
+    const a1 = await addApp({ ...same, source: 'direct_card_applications', source_type: null, created_at: at(1) });
+    const a2 = await addApp({ ...same, customer_name: ' Asha Rao', source: 'partner_portal', source_type: 'EMPLOYEE', created_at: at(11) });
+    const near = await addApp({ ...same, source: 'partner_portal', source_type: null, created_at: at(301) }); // a partner's application
+    const late = await addApp({ ...same, source: 'direct_card_applications', source_type: null, created_at: at(900) });
+    const now = async () => { const out = []; for (const a of [a1, a2, near, late]) out.push((await get(a.id)).status); return out; };
+    await setStatus(l2.id, 'rejected');
+    assert.deepStrictEqual(await now(), ['details_submitted', 'rejected', 'details_submitted', 'details_submitted']);
+    await setStatus(l1.id, 'approved');
+    assert.deepStrictEqual(await now(), ['approved', 'rejected', 'details_submitted', 'details_submitted']);
+    assert.strictEqual((await setStatus(l3.id, 'rejected')).status, 200); // its application was never saved
+    assert.deepStrictEqual(await now(), ['approved', 'rejected', 'details_submitted', 'details_submitted']);
+    // A row that is an application itself, as on Loan Applications
+    await setStatus(near.id, 'approved', { notes: 'ok' });
+    assert.deepStrictEqual([(await get(near.id)).status, (await get(near.id)).notes, (await get(other.id)).status], ['approved', 'ok', 'operational_verified']);
+    // An id that is neither: nothing else changes
+    await setStatus(uid(9999), 'rejected');
+    assert.deepStrictEqual([...await now(), (await get(other.id)).status], ['approved', 'rejected', 'approved', 'details_submitted', 'operational_verified']);
+    await clear();
+  });
+
   await check('App File Generated = Yes is accepted, and the card stays Operational Verified', async () => {
     const a = await addApp({ bank: 'SBI', status: 'operational_verified', final: 'In Process' });
     const r = await call(ctrl.updateApplicationDetails, { params: { id: a.id }, body: { status: 'approved', final_status: 'Approved', app_file_generated: 'Yes' } });

@@ -130,10 +130,10 @@ const submitApplication = async (req, res, next) => {
       const appNum = `DIR${Date.now().toString().slice(-6)}${Math.floor(100 + Math.random() * 900)}`;
 
       await query(
-        `INSERT INTO applications (app_number, lead_id, bank_id, product_id, status, process_type, source, customer_name, customer_mobile)
-         VALUES ($1, $2, $3, $4, 'details_submitted', 'direct_lead', 'direct_card_applications', $5, $6)
+        `INSERT INTO applications (app_number, lead_id, bank_id, product_id, status, process_type, source, customer_name, customer_mobile, metadata)
+         VALUES ($1, $2, $3, $4, 'details_submitted', 'direct_lead', 'direct_card_applications', $5, $6, $7::jsonb)
          ON CONFLICT (app_number) DO NOTHING`,
-        [appNum, lead.id, bankId, productId, customerName.trim(), mobile.trim()]
+        [appNum, lead.id, bankId, productId, customerName.trim(), mobile.trim(), JSON.stringify({ direct_lead_id: application.id })]
       );
     } catch (syncErr) {
       // Non-blocking sync error logging
@@ -510,23 +510,52 @@ const listApplications = async (req, res, next) => {
   }
 };
 
+/**
+ * The one application a row of the direct leads list stands for: the application created from the lead, or the
+ * application itself when the row is one. Never another application of the same customer.
+ * Leads saved without a link (older ones, and those entered by employees) match only the application that was saved
+ * right after them for the same person, before that person's next lead.
+ */
+const findLinkedApplicationId = async (id) => {
+  const { rows: [lead] } = await query('SELECT id FROM direct_card_applications WHERE id::text = $1', [id]);
+  if (!lead) return id;
+  const { rows: [app] } = await query(
+    `SELECT a.id::text AS id
+     FROM direct_card_applications d
+     JOIN applications a ON a.metadata->>'direct_lead_id' = d.id::text
+       OR (a.metadata->>'direct_lead_id' IS NULL
+         AND (a.source = 'direct_card_applications' OR a.source_type = 'EMPLOYEE')
+         AND TRIM(a.customer_name) = d.customer_name AND TRIM(a.customer_mobile) = d.mobile
+         AND a.created_at >= d.created_at AND a.created_at < d.created_at + INTERVAL '1 minute'
+         AND NOT EXISTS (
+           SELECT 1 FROM direct_card_applications d2
+           WHERE d2.customer_name = d.customer_name AND d2.mobile = d.mobile AND d2.created_at > d.created_at AND d2.created_at <= a.created_at
+         ))
+     WHERE d.id::text = $1
+     ORDER BY (a.metadata->>'direct_lead_id' IS NOT NULL) DESC, a.created_at
+     LIMIT 1`,
+    [id]
+  );
+  return app?.id || null;
+};
+
 // Admin route to update direct lead status & loan workflow details
 const updateApplicationStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status, notes, remarks, loan_amount, sanctioned_loan_amount, customer_name, mobile } = req.body;
+    const { status, notes, remarks, loan_amount, sanctioned_loan_amount } = req.body;
 
     if (!status && !notes && !remarks) return error(res, 'Status or update fields required', 400);
 
     const targetStatus = status ? status.trim() : 'verified';
+    const applicationId = await findLinkedApplicationId(id);
 
-    // The same application in the main list (matched as in the update below) may still be In Process at the bank
-    if (isApprovalStatus(targetStatus)) {
-      const { rows: [card] } = await query('SELECT * FROM direct_card_applications WHERE id::text = $1', [id]);
+    // The same application in the main list may still be In Process at the bank
+    if (applicationId && isApprovalStatus(targetStatus)) {
       const { rows: undecided } = await query(
         `SELECT a.id FROM applications a
-         WHERE (a.id::text = $1 OR (a.customer_name = $2 AND a.customer_mobile = $3)) AND ${applicationDecisionSQL('a')} = 'in_process' AND NOT ${appFileYesSQL('a')} LIMIT 1`,
-        [id, customer_name || card?.customer_name || null, mobile || card?.mobile || null]
+         WHERE a.id::text = $1 AND ${applicationDecisionSQL('a')} = 'in_process' AND NOT ${appFileYesSQL('a')} LIMIT 1`,
+        [applicationId]
       );
       if (undecided.length) return error(res, BANK_IN_PROCESS_MESSAGE, 400);
     }
@@ -536,8 +565,8 @@ const updateApplicationStatus = async (req, res, next) => {
       [targetStatus, id]
     );
 
-    // Also update main applications table if matching record exists
-    try {
+    // Also update the application created from this lead, and no other application of the customer
+    if (applicationId) try {
       const parsedAmount = parseFloat(sanctioned_loan_amount || loan_amount || 0);
       await query(
         `UPDATE applications 
@@ -546,15 +575,13 @@ const updateApplicationStatus = async (req, res, next) => {
              remarks = COALESCE($3, remarks), 
              loan_amount = CASE WHEN $4::numeric > 0 THEN $4::numeric ELSE loan_amount END,
              updated_at = NOW() 
-         WHERE id::text = $5 OR (customer_name = $6 AND customer_mobile = $7)`,
+         WHERE id::text = $5`,
         [
-          targetStatus, 
-          notes || null, 
-          remarks || null, 
-          parsedAmount > 0 ? parsedAmount : null, 
-          id, 
-          customer_name || application?.customer_name || null, 
-          mobile || application?.mobile || null
+          targetStatus,
+          notes || null,
+          remarks || null,
+          parsedAmount > 0 ? parsedAmount : null,
+          applicationId
         ]
       );
     } catch (_) {}
