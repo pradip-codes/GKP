@@ -432,11 +432,11 @@ async function resolveEmployee(req, res, next) {
         `INSERT INTO employees (
           employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
           designation, department, joining_date, employment_type, offered_salary,
-          employee_status, activation_status, activated_at, branch_office
+          employee_status, activation_status, activated_at, branch_office, gender
         ) VALUES (
           $1, $2, $3, $4, $5, $6,
           $7, 'Sales & Support', CURRENT_DATE, 'Full-time', $11,
-          $8, $9, $10, $12
+          $8, $9, $10, $12, $13
         ) ON CONFLICT (mobile_number) DO UPDATE SET
           user_id = COALESCE(employees.user_id, EXCLUDED.user_id),
           employee_status = CASE WHEN EXCLUDED.employee_status = 'ACTIVE' THEN 'ACTIVE' ELSE employees.employee_status END,
@@ -447,7 +447,7 @@ async function resolveEmployee(req, res, next) {
           empCode, req.user?.id || null, cand.id || null, req.user?.full_name || cand.full_name || 'Employee',
           effectiveMobile, effectiveEmail,
           cand.target_role || (isStaffUser ? (userRole === 'HR' || userRole.startsWith('HR_') ? 'HR Manager' : 'Administrator') : 'TC'),
-          empStatus, actStatus, isStaffUser ? new Date() : null, Number(cand.offered_salary) || 18000, cand.branch_office || null
+          empStatus, actStatus, isStaffUser ? new Date() : null, Number(cand.offered_salary) || 18000, cand.branch_office || null, cand.gender || null
         ]
       ).catch(e => {
         logger.warn('[EMPLOYEE ROUTE] Auto-create employee fallback notice:', e.message);
@@ -1004,7 +1004,7 @@ router.post('/joining-form', checkEmployeeIdentity, async (req, res, next) => {
         updated_at = NOW()
       RETURNING *`,
       [
-        empId, full_name || req.employee.full_name, mobile_number || req.employee.mobile_number, whatsapp_number || null, email_id || req.employee.email_id, date_of_birth || req.employee.date_of_birth || '1995-01-01', gender || 'Other',
+        empId, full_name || req.employee.full_name, mobile_number || req.employee.mobile_number, whatsapp_number || null, email_id || req.employee.email_id, date_of_birth || req.employee.date_of_birth || '1995-01-01', gender || req.employee.gender || 'Other',
         current_address || req.employee.current_address || 'Address', permanent_address || null, emergency_contact_name || 'Emergency Contact', emergency_contact_number || req.employee.mobile_number,
         designation || req.employee.designation, department || req.employee.department, validJoiningDate, work_location || 'Office', reporting_manager || null,
         employment_type || req.employee.employment_type || 'Full-time', highest_qualification || 'Graduate', safeParseInt(passing_year, null), experience_type || 'Fresher',

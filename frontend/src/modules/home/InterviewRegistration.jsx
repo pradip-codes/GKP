@@ -45,6 +45,7 @@ export default function InterviewRegistration() {
     first_name: '',
     middle_name: '',
     last_name: '',
+    gender: '',
     mobile_number: '',
     email_id: '',
     date_of_birth: '',
@@ -657,6 +658,11 @@ export default function InterviewRegistration() {
       return;
     }
 
+    if (!formData.gender) {
+      setError('Please select your Gender.');
+      return;
+    }
+
     if (!formData.mobile_number || formData.mobile_number.length !== 10) {
       setError('Please enter a valid 10-digit mobile number.');
       return;
@@ -811,6 +817,7 @@ export default function InterviewRegistration() {
       first_name: formData.first_name,
       middle_name: formData.middle_name,
       last_name: formData.last_name,
+      gender: formData.gender,
       mobile_number: formData.mobile_number,
       email_id: formData.email_id,
       date_of_birth: formData.date_of_birth,
@@ -1170,6 +1177,24 @@ export default function InterviewRegistration() {
                   onChange={handleInputChange}
                   style={{ width: '100%', padding: '10px 14px', border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, boxSizing: 'border-box' }}
                  />
+              </div>
+
+              {/* Gender */}
+              <div style={{ gridColumn: '1 / -1' }}>
+                <label htmlFor="candidate-gender" style={{ display: 'block', fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>Gender *</label>
+                <select
+                  id="candidate-gender"
+                  name="gender"
+                  required
+                  value={formData.gender}
+                  onChange={handleInputChange}
+                  style={{ width: '100%', padding: '10px 14px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '10px', color: C.text, boxSizing: 'border-box' }}
+                >
+                  <option value="">-- Select Gender --</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
               </div>
 
               {/* Mobile Number & Inline OTP */}

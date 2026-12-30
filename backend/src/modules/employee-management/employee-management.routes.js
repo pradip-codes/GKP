@@ -35,6 +35,7 @@ const { sendBirthdays } = require('./birthday.service');
 const { afterSalaryChange } = require('../payroll/payroll.service');
 const { ensureSalaryCtcColumns, saveSalaryStructure, saveSalaryCopies, backfillOfferedSalaries } = require('../../utils/helpers/salaryProfile');
 const { normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
+const { normalizeGender } = require('../../constants/gender');
 
 // Branch chosen by a Super Admin: an active branch, the one already saved (it may be inactive), or empty to clear it
 const readBranchChoice = (value, saved) => {
@@ -317,13 +318,13 @@ async function syncAndSeedEmployees() {
       INSERT INTO employees (
         employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
         date_of_birth, current_address, designation, department, joining_date,
-        employment_type, offered_salary, recruitment_source, employee_status, activation_status, branch_office
+        employment_type, offered_salary, recruitment_source, employee_status, activation_status, branch_office, gender
       )
       SELECT 
         COALESCE(c.reference_code, c.employee_id, u.employee_id, 'CAND' || FLOOR(10000 + RANDOM() * 90000)::text), u.id, c.id, c.full_name, TRIM(c.mobile_number), LOWER(TRIM(c.email_id)),
         c.date_of_birth, c.current_address, COALESCE(c.offered_designation, c.target_role, 'TC'), 'Sales & Support', CURRENT_DATE,
         COALESCE(c.experience_type, 'Full-time'), COALESCE(NULLIF(c.offered_salary, 0), NULLIF(c.expected_salary, 0), 18000), COALESCE(c.how_did_you_hear, 'Career Portal'),
-        'ONBOARDING', 'PENDING', ${cleanBranchSql('c.branch_office')}
+        'ONBOARDING', 'PENDING', ${cleanBranchSql('c.branch_office')}, c.gender
       FROM employee_candidates c
       LEFT JOIN users u ON (
         u.mobile = TRIM(c.mobile_number)
@@ -341,6 +342,15 @@ async function syncAndSeedEmployees() {
       )
       ON CONFLICT (mobile_number) DO UPDATE SET user_id = COALESCE(employees.user_id, EXCLUDED.user_id)
     `).catch(e => logger.warn(`Employee candidate sync note: ${e.message}`));
+
+    // An employee without a gender gets the one chosen on the candidate form (a gender already set is kept)
+    await query(`
+      UPDATE employees e
+      SET gender = c.gender
+      FROM employee_candidates c
+      WHERE (c.id = e.candidate_id OR (e.candidate_id IS NULL AND c.reference_code = e.employee_id))
+        AND NULLIF(TRIM(e.gender), '') IS NULL AND c.gender IS NOT NULL
+    `).catch(e => logger.warn(`Gender sync note: ${e.message}`));
 
     // A login that existed before the sync gets the branch of its employee record (a branch already set is kept)
     await query(`
@@ -1079,6 +1089,7 @@ router.get('/:id', async (req, res, next) => {
         ${SAVED_BRANCH_SQL} AS branch_office,
         c.resume_url,
         c.date_of_birth as candidate_dob,
+        c.gender as candidate_gender,
         c.current_address as candidate_address,
         c.highest_qualification as candidate_qualification,
         c.total_experience_years as candidate_exp_years,
@@ -1104,7 +1115,8 @@ router.get('/:id', async (req, res, next) => {
 
     // Enrich employee with joining details and candidate details fallback
     employee.date_of_birth = employee.date_of_birth || joiningData.date_of_birth || employee.candidate_dob || null;
-    employee.gender = employee.gender || joiningData.gender || null;
+    // The joining form does not ask for the gender: 'Other' there only fills a required column
+    employee.gender = employee.gender || employee.candidate_gender || (joiningData.gender !== 'Other' && joiningData.gender) || null;
     employee.current_address = employee.current_address || joiningData.current_address || employee.candidate_address || null;
     employee.permanent_address = employee.permanent_address || joiningData.permanent_address || null;
     employee.emergency_contact_name = employee.emergency_contact_name || joiningData.emergency_contact_name || null;
@@ -1476,8 +1488,6 @@ router.put('/:id', async (req, res, next) => {
       manager_name,
       reporting_manager,
       work_location,
-      date_of_birth,
-      gender,
       whatsapp_number,
       offered_salary,
       annual_ctc,
@@ -1511,6 +1521,10 @@ router.put('/:id', async (req, res, next) => {
     const branchSent = req.body.branch_office !== undefined; // not sent: the saved branch stays
     const { branch, error: branchError } = readBranchChoice(req.body.branch_office, before.branch_office);
     if (branchError) return res.status(400).json({ success: false, message: branchError });
+    // Empty values are not sent to the database: '' is not a date, and would erase the gender
+    const date_of_birth = given(req.body.date_of_birth) ? req.body.date_of_birth : null;
+    const gender = normalizeGender(req.body.gender);
+    if (given(req.body.gender) && !gender) return res.status(400).json({ success: false, message: 'Please select a valid Gender' });
     await ensureSalaryCtcColumns();
 
     const emailVal = email_id || email;

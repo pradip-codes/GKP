@@ -31,7 +31,7 @@ export default function FullEmployeeProfileView({ employeeId = null, isSuperAdmi
     department: 'Sales & Distribution',
     work_location: 'Main Office',
     date_of_birth: '',
-    gender: 'Male',
+    gender: '',
     emergency_contact_name: '',
     emergency_contact_number: ''
   });
@@ -79,7 +79,7 @@ export default function FullEmployeeProfileView({ employeeId = null, isSuperAdmi
         department: jDetails.department || emp.department || 'Sales & Distribution',
         work_location: jDetails.work_location || emp.work_location || 'Main Office',
         date_of_birth: jDetails.date_of_birth || '',
-        gender: jDetails.gender || 'Male',
+        gender: emp.gender || jDetails.gender || '',
         emergency_contact_name: jDetails.emergency_contact_name || '',
         emergency_contact_number: jDetails.emergency_contact_number || ''
       });
@@ -432,7 +432,7 @@ Generated On  : ${new Date().toLocaleString()}
           </div>
           <div>
             <span style={{ opacity: 0.7, textTransform: 'uppercase', fontSize: '10.5px', fontWeight: 700, display: 'block' }}>DOB / Gender</span>
-            <strong style={{ color: '#FFF', fontSize: '13px' }}>{jDetails.date_of_birth || emp.date_of_birth || 'N/A'} ({jDetails.gender || emp.gender || 'N/A'})</strong>
+            <strong style={{ color: '#FFF', fontSize: '13px' }}>{jDetails.date_of_birth || emp.date_of_birth || 'N/A'} ({emp.gender || jDetails.gender || 'N/A'})</strong>
           </div>
         </div>
 
@@ -601,7 +601,7 @@ Generated On  : ${new Date().toLocaleString()}
             </div>
             <div>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Gender</span>
-              <strong style={{ display: 'block', marginTop: '2px' }}>{jDetails.gender || emp.gender || 'N/A'}</strong>
+              <strong style={{ display: 'block', marginTop: '2px' }}>{emp.gender || jDetails.gender || 'N/A'}</strong>
             </div>
             <div>
               <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 800, textTransform: 'uppercase' }}>Mobile Phone</span>
@@ -955,6 +955,7 @@ Generated On  : ${new Date().toLocaleString()}
                     onChange={(e) => setEditFormData(p => ({ ...p, gender: e.target.value }))}
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${C.border}`, background: C.bgSecondary, color: C.text, fontWeight: 700, fontSize: '13px' }}
                   >
+                    {!editFormData.gender && <option value="">Not set</option>}
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>

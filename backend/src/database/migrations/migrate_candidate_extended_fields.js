@@ -16,6 +16,7 @@ async function migrateCandidateExtendedFields() {
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS middle_name VARCHAR(100)`,
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS last_name VARCHAR(100)`,
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS age INTEGER`,
+      `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS gender VARCHAR(10)`,
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS address_flat_no VARCHAR(255)`,
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS address_society VARCHAR(255)`,
       `ALTER TABLE employee_candidates ADD COLUMN IF NOT EXISTS address_area VARCHAR(255)`,

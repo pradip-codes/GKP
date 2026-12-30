@@ -829,12 +829,12 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         date_of_birth, current_address, designation, department, joining_date,
         employment_type, offered_salary, annual_ctc, recruitment_source, interviewer_id,
         interview_feedback, interview_result, employee_status, activation_status, activated_at, created_by,
-        fluent_languages, branch_office
+        fluent_languages, branch_office, gender
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11,
         $12, $13, $20, $14, $15,
-        $16, 'SELECTED', 'ONBOARDING', 'PENDING', NULL, $17, $18, $19
+        $16, 'SELECTED', 'ONBOARDING', 'PENDING', NULL, $17, $18, $19, $21
       ) ON CONFLICT (user_id) DO UPDATE SET
           designation = EXCLUDED.designation,
           offered_salary = EXCLUDED.offered_salary,
@@ -853,6 +853,7 @@ router.post('/candidates/:id/select', async (req, res, next) => {
              AND UPPER(COALESCE(employees.activation_status, '')) = 'APPROVED'
             THEN employees.activation_status ELSE 'PENDING' END,
           branch_office = COALESCE(EXCLUDED.branch_office, employees.branch_office),
+          gender = COALESCE(NULLIF(employees.gender, ''), EXCLUDED.gender),
           updated_at = NOW()
         RETURNING *`,
       [
@@ -860,7 +861,7 @@ router.post('/candidates/:id/select', async (req, res, next) => {
         candidate.date_of_birth, candidate.current_address, offered_designation, offered_department, expected_joining_date || new Date(),
         employment_type, offered_salary, candidate.how_did_you_hear || 'Career Portal', req.user.id,
         candidate.interview_feedback, req.user.id, candidate.fluent_languages || null,
-        normalizeBranchOffice(candidate.branch_office), annual_ctc
+        normalizeBranchOffice(candidate.branch_office), annual_ctc, candidate.gender || null
       ]
     );
 

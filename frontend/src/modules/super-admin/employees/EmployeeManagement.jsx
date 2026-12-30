@@ -82,12 +82,11 @@ export default function EmployeeManagement() {
     email_id: '',
     designation: '',
     department: '',
-    work_location: '',
     employment_type: 'Full-time',
     offered_salary: '',
     manager_name: '',
     date_of_birth: '',
-    gender: 'Male',
+    gender: '',
     emergency_contact_name: '',
     emergency_contact_number: '',
     current_address: '',
@@ -348,13 +347,12 @@ export default function EmployeeManagement() {
         email_id: drawerEmp.email_id || drawerEmp.email || '',
         designation: drawerEmp.designation || '',
         department: drawerEmp.department || '',
-        work_location: drawerEmp.work_location || '',
         employment_type: drawerEmp.employment_type || 'Full-time',
         offered_salary: drawerEmp.offered_salary || '',
         joining_date: toDateInput(drawerEmp.joining_date),
         manager_name: drawerEmp.manager_name || drawerEmp.reporting_manager || drawerEmp.team_leader_name || '',
         date_of_birth: drawerEmp.date_of_birth ? String(drawerEmp.date_of_birth).split('T')[0] : '',
-        gender: drawerEmp.gender || 'Male',
+        gender: drawerEmp.gender || '',
         emergency_contact_name: drawerEmp.emergency_contact_name || '',
         emergency_contact_number: drawerEmp.emergency_contact_number || '',
         current_address: drawerEmp.current_address || '',
@@ -741,12 +739,11 @@ Generated On        : ${new Date().toLocaleString()}
         department: editEmpForm.department,
         manager_name: editEmpForm.manager_name,
         whatsapp_number: editEmpForm.whatsapp_number,
-        work_location: editEmpForm.work_location,
         employment_type: editEmpForm.employment_type,
         offered_salary: saved.data?.data?.offered_salary ?? editEmpForm.offered_salary,
         joining_date: dateChanged ? joiningDate : drawerEmp.joining_date,
         date_of_birth: editEmpForm.date_of_birth,
-        gender: editEmpForm.gender,
+        gender: editEmpForm.gender || drawerEmp.gender,
         emergency_contact_name: editEmpForm.emergency_contact_name,
         emergency_contact_number: editEmpForm.emergency_contact_number,
         current_address: editEmpForm.current_address,
@@ -844,7 +841,6 @@ Generated On        : ${new Date().toLocaleString()}
     designation: 'TC',
     hierarchy_level: 'TC',
     offered_salary: '25000',
-    work_location: 'Head Office',
     branch_office: '',
     department: 'Sales & Distribution',
     branch_head_id: '',
@@ -867,7 +863,6 @@ Generated On        : ${new Date().toLocaleString()}
           designation: 'TC',
           hierarchy_level: 'TC',
           offered_salary: '25000',
-          work_location: 'Head Office',
           branch_office: '',
           department: 'Sales & Distribution',
           branch_head_id: '',
@@ -2373,7 +2368,6 @@ Generated On        : ${new Date().toLocaleString()}
                     const email = (emp.email_id || '').toLowerCase();
                     const desg = (emp.designation || '').toLowerCase();
                     const dept = (emp.department || '').toLowerCase();
-                    const loc = (emp.work_location || '').toLowerCase();
 
                     return tokens.every(token => {
                       const tokenDigits = token.replace(/[^0-9]/g, '');
@@ -2383,7 +2377,6 @@ Generated On        : ${new Date().toLocaleString()}
                         email.includes(token) ||
                         desg.includes(token) ||
                         dept.includes(token) ||
-                        loc.includes(token) ||
                         (tokenDigits.length >= 3 && mobile.includes(tokenDigits))
                       );
                     });
@@ -4386,8 +4379,8 @@ Generated On        : ${new Date().toLocaleString()}
                       <div style={{ fontSize: '14px', fontWeight: 800 }}>{emp360Data.employee.department || 'N/A'}</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Work Location</div>
-                      <div style={{ fontSize: '14px', fontWeight: 800 }}>{emp360Data.employee.work_location || emp360Data.joining_details?.work_location || 'N/A'}</div>
+                      <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Office Branch</div>
+                      <div style={{ fontSize: '14px', fontWeight: 800 }}>{emp360Data.employee.branch_office || 'Not set'}</div>
                     </div>
                     <div>
                       <div style={{ fontSize: '11px', color: C.textMid, fontWeight: 700 }}>Employment Type</div>
@@ -4492,9 +4485,8 @@ Generated On        : ${new Date().toLocaleString()}
                         </div>
 
                         <div style={{ background: C.bgSecondary, padding: '12px', borderRadius: '10px', border: `1px solid ${C.border}` }}>
-                          <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 700, display: 'block' }}>5. Work Location & Type</span>
-                          <strong>{emp360Data.joining_details.work_location || 'N/A'}</strong>
-                          <div style={{ fontSize: '12px', color: C.textMid }}>{emp360Data.joining_details.employment_type || 'N/A'}</div>
+                          <span style={{ fontSize: '11px', color: C.textMid, fontWeight: 700, display: 'block' }}>5. Employment Type</span>
+                          <strong>{emp360Data.joining_details.employment_type || 'N/A'}</strong>
                         </div>
 
                         <div style={{ background: C.bgSecondary, padding: '12px', borderRadius: '10px', border: `1px solid ${C.border}` }}>
@@ -6101,8 +6093,8 @@ Generated On        : ${new Date().toLocaleString()}
                           </div>
 
                           <div>
-                            <span style={{ color: C.textMid, fontSize: '11px', display: 'block', marginBottom: '2px' }}>Work Location</span>
-                            <strong style={{ color: C.text }}>{drawerEmp.work_location || 'Not Specified'}</strong>
+                            <span style={{ color: C.textMid, fontSize: '11px', display: 'block', marginBottom: '2px' }}>Office Branch</span>
+                            <strong style={{ color: C.text }}>{drawerEmp.branch_office || 'Not set'}</strong>
                           </div>
                           <div>
                             <span style={{ color: C.textMid, fontSize: '11px', display: 'block', marginBottom: '2px' }}>Employment Type</span>
@@ -6453,17 +6445,6 @@ Generated On        : ${new Date().toLocaleString()}
                           </div>
 
                           <div>
-                            <label style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Work Location</label>
-                            <input 
-                              type="text" 
-                              placeholder="e.g. Pune Head Office, Mumbai Branch"
-                              value={editEmpForm.work_location || ''} 
-                              onChange={(e) => setEditEmpForm({ ...editEmpForm, work_location: e.target.value })}
-                              style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }} 
-                            />
-                          </div>
-
-                          <div>
                             <label htmlFor="edit-office-branch" style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Office Branch</label>
                             <select
                               id="edit-office-branch"
@@ -6553,12 +6534,14 @@ Generated On        : ${new Date().toLocaleString()}
                           </div>
 
                           <div>
-                            <label style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }}>Gender</label>
-                            <select 
-                              value={editEmpForm.gender || 'Male'} 
+                            <label style={{ fontSize: '11px', fontWeight: 800, color: C.textMid, display: 'block', marginBottom: '4px' }} htmlFor="edit-gender">Gender</label>
+                            <select
+                              id="edit-gender"
+                              value={editEmpForm.gender || drawerEmp.gender || ''}
                               onChange={(e) => setEditEmpForm({ ...editEmpForm, gender: e.target.value })}
                               style={{ width: '100%', padding: '7px 10px', background: C.bgSecondary, border: `1px solid ${C.border}`, borderRadius: '6px', color: C.text, fontSize: '12.5px', fontWeight: 700 }}
                             >
+                              {!editEmpForm.gender && !drawerEmp.gender && <option value="">Not set</option>}
                               <option value="Male">Male</option>
                               <option value="Female">Female</option>
                               <option value="Other">Other</option>

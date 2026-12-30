@@ -1,5 +1,6 @@
 /**
- * Office branch on real SQL: candidate registration, automatic sync, selection, Super Admin create/edit, HR account edit and the employee report.
+ * Office branch and gender on real SQL: candidate registration, automatic sync, selection, activation, Super Admin create/edit, HR account edit,
+ * the employee report, the attendance report and the Senior HR screens.
  * The database is an in-process Postgres (PGlite) that exists only in memory. Your own database is never opened, no email is sent.
  * Setup of PGlite: see the top of test_salary_incentive_flow.js.
  */
@@ -42,7 +43,12 @@ stub('../services/aws/s3.service.js', silent());
 stub('../modules/notifications/service.js', silent());
 stub('../modules/admin/audit.service.js', silent());
 stub('../modules/public/candidate-assessment.service.js', silent());
-stub('../middleware/authentication/jwtAuth.middleware.js', (req, res, next) => next());
+const pass = (req, res, next) => next();
+stub('../middleware/authentication/jwtAuth.middleware.js', pass);
+stub('../middleware/authorization/candidateOnboarding.middleware.js', pass);
+stub('../middleware/attendance/requireDayUnlocked.middleware.js', pass);
+stub('../modules/verification/identity-check.service.js', { requireValidIdentity: () => pass });
+stub('../services/cache.service.js', silent());
 
 const PUNE = 'PUNE - MAHARASHTRA';
 const PATNA = 'PATNA - BIHAR';
@@ -64,24 +70,36 @@ const SCHEMA = `
     education_stream TEXT, education_detail TEXT, pursuing_year TEXT, passing_year INTEGER, experience_type TEXT, total_experience_years NUMERIC, current_company TEXT, current_designation TEXT, last_salary_ctc NUMERIC,
     expected_salary NUMERIC, previous_salary NUMERIC, immediate_joining BOOLEAN, notice_period_days INTEGER, comfortable_with_location BOOLEAN, relevant_experience BOOLEAN, how_did_you_hear TEXT, referred_by_employee_id UUID,
     resume_url TEXT, resume_file_name TEXT, target_role TEXT, hr_name TEXT, selected_hr TEXT, hr_reference TEXT, assigned_hr_id UUID, assigned_hr_name TEXT, mobile_verified BOOLEAN, email_verified BOOLEAN, otp_verified BOOLEAN,
-    interview_status TEXT, fluent_languages TEXT, branch_office VARCHAR(100), created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ, offered_salary NUMERIC, annual_ctc NUMERIC, offered_designation TEXT,
+    interview_status TEXT, fluent_languages TEXT, branch_office VARCHAR(100), gender VARCHAR(10), created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ, offered_salary NUMERIC, annual_ctc NUMERIC, offered_designation TEXT,
     offered_department TEXT, expected_joining_date DATE, employee_id TEXT, interview_feedback TEXT, converted_to_employee_id UUID, conversion_date TIMESTAMPTZ);
   CREATE TABLE employees (id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), user_id UUID UNIQUE REFERENCES users(id), candidate_id UUID, employee_id VARCHAR(50) UNIQUE, full_name TEXT, mobile_number VARCHAR(15) UNIQUE NOT NULL,
-    email_id TEXT, designation TEXT, department TEXT, work_location TEXT, whatsapp_number TEXT, date_of_birth DATE, gender TEXT, offered_salary NUMERIC, annual_ctc NUMERIC, employment_type TEXT, emergency_contact_name TEXT,
+    email_id TEXT, designation TEXT, department TEXT, work_location TEXT, whatsapp_number TEXT, date_of_birth DATE, gender VARCHAR(10), offered_salary NUMERIC, annual_ctc NUMERIC, employment_type TEXT, emergency_contact_name TEXT,
     emergency_contact_number TEXT, current_address TEXT, permanent_address TEXT, company_name TEXT, joining_date DATE, branch_office VARCHAR(100), employee_status TEXT, activation_status TEXT, activated_at TIMESTAMPTZ,
     recruitment_source TEXT, interviewer_id UUID, interview_feedback TEXT, interview_result TEXT, fluent_languages TEXT, created_by UUID, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ);
-  CREATE TABLE employee_hierarchy (employee_id UUID, team_leader_id UUID, manager_id UUID, senior_manager_id UUID, branch_head_id UUID, hierarchy_level TEXT, assigned_by UUID, is_active BOOLEAN);
-  CREATE TABLE employee_onboarding_checklist (employee_id UUID UNIQUE, interview_completed BOOLEAN, interview_completed_at TIMESTAMPTZ, employee_created BOOLEAN, employee_created_at TIMESTAMPTZ, joining_form_completed BOOLEAN,
-    kyc_submitted BOOLEAN, kyc_verified BOOLEAN, terms_completed BOOLEAN, activated BOOLEAN, overall_progress INTEGER, current_stage TEXT);
+  CREATE TABLE employee_hierarchy (employee_id UUID, team_leader_id UUID, manager_id UUID, senior_manager_id UUID, branch_head_id UUID, hierarchy_level TEXT, assigned_by UUID, is_active BOOLEAN, created_at TIMESTAMPTZ DEFAULT NOW());
+  CREATE TABLE employee_onboarding_checklist (employee_id UUID UNIQUE, interview_completed BOOLEAN, interview_completed_at TIMESTAMPTZ, employee_created BOOLEAN, employee_created_at TIMESTAMPTZ, joining_form_completed BOOLEAN, joining_form_completed_at TIMESTAMPTZ,
+    kyc_submitted BOOLEAN, kyc_verified BOOLEAN, kyc_verified_at TIMESTAMPTZ, terms_completed BOOLEAN, activated BOOLEAN, activated_at TIMESTAMPTZ, overall_progress INTEGER, current_stage TEXT);
   CREATE TABLE partner_profiles (id UUID, user_id UUID, partner_code TEXT);
   CREATE TABLE banks (id UUID PRIMARY KEY);
   CREATE TABLE products (id UUID PRIMARY KEY, bank_id UUID, name TEXT, category TEXT, logo TEXT);
   ALTER TABLE banks ADD name TEXT;
   CREATE TABLE employee_product_links (employee_id UUID, product_id UUID, status TEXT);
-  CREATE TABLE employee_joining_details (employee_id UUID, created_at TIMESTAMPTZ);
-  CREATE TABLE employee_kyc (employee_id UUID UNIQUE, created_at TIMESTAMPTZ);
-  CREATE TABLE employee_documents (employee_id UUID, created_at TIMESTAMPTZ);
-  CREATE TABLE employee_terms_acceptance (employee_id UUID, accepted_at TIMESTAMPTZ);
+  CREATE TABLE employee_joining_details (employee_id UUID UNIQUE, full_name TEXT, mobile_number TEXT, whatsapp_number TEXT, email_id TEXT, date_of_birth DATE, gender VARCHAR(10) NOT NULL, current_address TEXT, permanent_address TEXT,
+    emergency_contact_name TEXT, emergency_contact_number TEXT, designation TEXT, department TEXT, joining_date DATE, work_location TEXT, reporting_manager TEXT, employment_type TEXT, highest_qualification TEXT, passing_year INTEGER,
+    experience_type TEXT, previous_company TEXT, previous_designation TEXT, total_experience_years NUMERIC, offered_salary NUMERIC, annual_ctc NUMERIC, incentive_structure TEXT, target_applicable TEXT, notice_period_days INTEGER,
+    referred_by TEXT, recruitment_source TEXT, bank_account_holder_name TEXT, bank_account_number TEXT, ifsc_code TEXT, pan_number TEXT, aadhaar_number TEXT, declaration_accepted BOOLEAN, declaration_date DATE,
+    signature_ip_address TEXT, form_status TEXT, submitted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ);
+  CREATE TABLE employee_kyc (employee_id UUID UNIQUE, pan_number TEXT, aadhaar_number TEXT, bank_account_number TEXT, pan_document_url TEXT, aadhaar_document_url TEXT, bank_document_url TEXT, pan_status TEXT, pan_verified BOOLEAN,
+    pan_rejection_reason TEXT, aadhaar_status TEXT, aadhaar_verified BOOLEAN, aadhaar_rejection_reason TEXT, bank_status TEXT, bank_verified BOOLEAN, bank_rejection_reason TEXT, kyc_status TEXT, reviewed_by UUID, reviewed_at TIMESTAMPTZ,
+    review_notes TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ);
+  CREATE TABLE employee_documents (employee_id UUID, document_type TEXT, verification_status TEXT, rejection_reason TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
+  CREATE TABLE employee_terms_acceptance (employee_id UUID UNIQUE, terms_version TEXT, terms_content TEXT, accepted BOOLEAN, accepted_at TIMESTAMPTZ, verification_status TEXT, verification_notes TEXT, video_url TEXT, verified_by UUID,
+    verified_at TIMESTAMPTZ, updated_at TIMESTAMPTZ);
+  CREATE TABLE employee_attendance (id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), employee_id UUID, attendance_date DATE, status TEXT, check_in_time TIMESTAMPTZ, check_out_time TIMESTAMPTZ, attendance_type TEXT, is_re_attendance BOOLEAN,
+    source TEXT, verification_status TEXT, verification_reference TEXT, matched_environment_code TEXT, liveness_status TEXT, face_status TEXT, environment_status TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
+  CREATE TABLE employee_tasks (employee_id UUID, task_date DATE, status TEXT, task_type TEXT, carried_from_date DATE, carry_count INTEGER);
+  CREATE TABLE admin_working_hour_policies (is_enabled BOOLEAN, scope_type TEXT, user_id UUID, user_ids UUID[], designations TEXT[], roles TEXT[], schedule_config JSONB, priority INTEGER, created_at TIMESTAMPTZ);
+  CREATE TABLE admin_working_hour_holidays (is_active BOOLEAN, holiday_date DATE, scope_type TEXT, user_id UUID, designations TEXT[], roles TEXT[]);
   CREATE TABLE employee_incentive_transactions (employee_id UUID, amount NUMERIC, status TEXT);
   CREATE TABLE customers (id UUID, created_by UUID);
   CREATE TABLE applications (id UUID, employee_id UUID, submitted_by UUID, partner_id UUID, status TEXT, final_status TEXT, approved_amount NUMERIC, loan_amount NUMERIC, commission_amount NUMERIC);
@@ -118,10 +136,11 @@ const test = async (name, work) => {
   const { getEmployeeReportData } = require('../modules/reports/reportQueries');
   const app = express();
   app.use(express.json());
-  app.use((req, res, next) => { req.user = { id: ADMIN, role: 'SUPER_ADMIN' }; next(); });
+  app.use((req, res, next) => { one(`SELECT id, role, email, mobile, full_name FROM users WHERE id = $1`, [req.headers['x-employee'] || ADMIN]).then((user) => { req.user = user; next(); }, next); });
   app.use('/careers', require('../modules/public/public.routes'));
   app.use('/employees', require('../modules/employee-management/employee-management.routes'));
   app.put('/admins/:id', updateAdmin);
+  app.use('/employee', require('../modules/employee/employee.routes'));
   const auth = require('../middleware/authentication/auth.middleware');
   auth.authenticate = (req, res, next) => next();
   auth.syncUser = (req, res, next) => next();
@@ -129,14 +148,17 @@ const test = async (name, work) => {
   app.use((err, req, res, next) => res.status(err.statusCode || 500).json({ success: false, message: err.message })); // eslint-disable-line no-unused-vars
   const server = http.createServer(app);
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
-  const call = async (method, url, body) => {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const call = async (method, url, body, employee) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, { method, headers: { 'Content-Type': 'application/json', ...(employee && { 'x-employee': employee }) }, body: body && JSON.stringify(body) });
     return { status: res.status, body: await res.json() };
   };
   const good = async (...args) => { const res = await call(...args); assert.ok(res.status < 300, JSON.stringify(res.body)); return res.body; };
-  const register = (mobile, branch) => call('POST', '/careers/register', {
-    full_name: `Candidate ${mobile}`, mobile_number: mobile, email_id: `c${mobile}@mail.test`, highest_qualification: 'Graduate', branch_office: branch, selected_hr: 'Other'
+  const register = (mobile, branch, gender = 'Female') => call('POST', '/careers/register', {
+    full_name: `Candidate ${mobile}`, mobile_number: mobile, email_id: `c${mobile}@mail.test`, highest_qualification: 'Graduate', branch_office: branch, selected_hr: 'Other', gender
   });
+  const person = (mobile) => one(`SELECT id, user_id, candidate_id, gender, employee_status FROM employees WHERE mobile_number = $1`, [mobile]);
+  /** Gender in Super Admin > Employee Details. */
+  const shown = async (mobile) => (await good('GET', `/employees/${(await person(mobile)).id}`)).data.employee.gender;
 
   await test('registration still lists every branch, active and inactive', async () => {
     const list = (await good('GET', '/careers/branches')).data;
@@ -174,6 +196,60 @@ const test = async (name, work) => {
     const cand = await one(`INSERT INTO employee_candidates (reference_code, full_name, mobile_number, email_id, branch_office) VALUES ('CAND301', 'Selected', '9300000001', 'sel@mail.test', '${MUMBAI}') RETURNING id`);
     await good('POST', `/hr/candidates/${cand.id}/select`, { offered_salary: 20000 });
     assert.deepStrictEqual(await branches('9300000001'), [MUMBAI, MUMBAI]);
+  });
+
+  await test('gender: required on registration, saved on the candidate and the employee, and shown in Employee Details', async () => {
+    for (const gender of [undefined, '', 'Unknown']) {
+      const refused = await call('POST', '/careers/register', { full_name: 'X', mobile_number: '9500000009', email_id: 'x9@mail.test', highest_qualification: '12th', branch_office: PUNE, gender });
+      assert.deepStrictEqual([refused.status, refused.body.message], [400, 'Please select your Gender']);
+    }
+    for (const [mobile, gender] of [['9500000001', 'Female'], ['9500000002', 'Other'], ['9500000003', 'Male']]) {
+      const res = await register(mobile, PUNE, gender);
+      assert.strictEqual(res.status, 201, JSON.stringify(res.body));
+      assert.strictEqual((await one(`SELECT gender FROM employee_candidates WHERE mobile_number = $1`, [mobile])).gender, gender);
+      assert.strictEqual((await until(() => person(mobile))).gender, gender);
+      assert.strictEqual(await shown(mobile), gender);
+    }
+  });
+
+  await test('gender: stays the same through selection, the joining form, activation and a save by the Super Admin', async () => {
+    const mobile = '9500000001';
+    const { id: employee, user_id: login, candidate_id: candidate } = await person(mobile);
+    await good('POST', `/hr/candidates/${candidate}/select`, { offered_salary: 20000 });
+    assert.strictEqual(await shown(mobile), 'Female');
+    assert.strictEqual((await good('POST', '/employee/joining-form', { full_name: 'Joined' }, login)).data.gender, 'Female', 'the joining form does not send a gender');
+    await good('POST', `/employees/${employee}/kyc-verify`, { pan_action: 'VERIFIED', aadhaar_action: 'VERIFIED', bank_action: 'VERIFIED', video_action: 'VERIFIED' });
+    assert.deepStrictEqual([(await person(mobile)).employee_status, await shown(mobile)], ['ACTIVE', 'Female']);
+    assert.deepStrictEqual(await branches(mobile), [PUNE, PUNE]);
+    for (const gender of [undefined, '']) await good('PUT', `/employees/${employee}`, { full_name: 'Saved', gender });
+    assert.strictEqual(await shown(mobile), 'Female', 'a save without a gender keeps it');
+    assert.strictEqual((await call('PUT', `/employees/${employee}`, { gender: 'Unknown' })).status, 400);
+    await good('PUT', `/employees/${employee}`, { gender: 'Other' });
+    await good('POST', `/hr/candidates/${candidate}/select`, { offered_salary: 20000 });
+    assert.strictEqual(await shown(mobile), 'Other', 'a correction by the Super Admin is not undone by selecting again');
+  });
+
+  await test('gender: selection creates an employee with it, and an employee record made at login gets it too', async () => {
+    const add = (code, mobile, gender) => one(`INSERT INTO employee_candidates (reference_code, full_name, mobile_number, email_id, gender) VALUES ($1, $1, $2, $1 || '@mail.test', $3) RETURNING id`, [code, mobile, gender]);
+    await good('POST', `/hr/candidates/${(await add('CAND501', '9500000011', 'Female')).id}/select`, { offered_salary: 20000 });
+    assert.strictEqual(await shown('9500000011'), 'Female');
+    await add('CAND502', '9500000012', 'Female');
+    const login = await one(`INSERT INTO users (email, mobile, role, status, full_name) VALUES ('login502@mail.test', '9500000012', 'EMPLOYEE', 'active', 'Login first') RETURNING id`);
+    await call('POST', '/employee/joining-form', {}, login.id);
+    assert.strictEqual((await person('9500000012'))?.gender, 'Female', logged.slice(-4).join('\n'));
+  });
+
+  await test('gender: the automatic sync copies it, fills an empty one and keeps one already set', async () => {
+    await query(`INSERT INTO employee_candidates (reference_code, full_name, mobile_number, email_id, gender) VALUES
+      ('CAND511', 'New', '9500000021', 'g1@mail.test', 'Female'), ('CAND512', 'Empty', '9500000022', 'g2@mail.test', 'Other'), ('CAND513', 'Set', '9500000023', 'g3@mail.test', 'Female'), ('CAND514', 'Before', '9500000024', 'g4@mail.test', NULL)`);
+    await query(`INSERT INTO employees (employee_id, full_name, mobile_number, email_id, designation, gender) VALUES ('CAND512', 'Empty', '9500000022', 'g2@mail.test', 'TC', ''), ('CAND513', 'Set', '9500000023', 'g3@mail.test', 'TC', 'Male')`);
+    const realNow = Date.now; // the sync runs at most once a minute
+    Date.now = () => realNow() + 120000;
+    try { await good('GET', '/employees?lite=true&limit=100'); } finally { Date.now = realNow; }
+    const genders = await Promise.all(['9500000021', '9500000022', '9500000023', '9500000024'].map(async (m) => (await person(m)).gender));
+    assert.deepStrictEqual(genders, ['Female', 'Other', 'Male', null], logged.slice(-4).join('\n'));
+    await query(`INSERT INTO employee_joining_details (employee_id, gender) VALUES ($1, 'Other')`, [(await person('9500000024')).id]);
+    assert.strictEqual(await shown('9500000024'), null, 'the placeholder of the joining form is not shown as a choice');
   });
 
   let id;
@@ -219,6 +295,35 @@ const test = async (name, work) => {
     const inactive = await one(`SELECT id FROM employees WHERE mobile_number = '9100000002'`);
     assert.strictEqual((await edit(MUMBAI, inactive.id)).status, 200, 'an inactive branch already saved can stay');
     assert.deepStrictEqual(await branches('9100000002'), [MUMBAI, MUMBAI]);
+  });
+
+  await test('edit: an employee without a date of birth or gender can be saved, and the saved work location stays', async () => {
+    await query(`UPDATE employees SET work_location = 'Old office', date_of_birth = NULL, gender = NULL WHERE id = $1`, [id]);
+    await good('PUT', `/employees/${id}`, { full_name: 'No birth date', date_of_birth: '', gender: '', branch_office: PATNA });
+    assert.deepStrictEqual(await branches('9400000001'), [PATNA, PATNA]);
+    assert.deepStrictEqual(await one(`SELECT work_location, date_of_birth, gender FROM employees WHERE id = $1`, [id]), { work_location: 'Old office', date_of_birth: null, gender: null });
+  });
+
+  await test('attendance report and Senior HR screens show the branch that was saved, active, inactive or none', async () => {
+    const seniorHr = require('../modules/senior-hr/senior-hr.service');
+    const { getAttendanceReports } = require('../modules/attendance-reports/attendance-reports.service');
+    const inactive = await one(`SELECT id FROM employees WHERE mobile_number = '9100000002'`);
+    await query(`UPDATE employees SET employee_status = 'ACTIVE' WHERE id = $1`, [inactive.id]);
+    await query(`INSERT INTO employee_attendance (employee_id, attendance_date, status, check_in_time) SELECT e, (NOW() AT TIME ZONE 'Asia/Kolkata')::date, 'PRESENT', NOW() FROM UNNEST($1::uuid[]) e`, [[id, inactive.id]]);
+    const seen = async (employee, filter) => {
+      const list = (await seniorHr.listEmployees({ branch: filter, limit: 100 })).rows.find((r) => r.id === employee);
+      const report = (await getAttendanceReports({ branch: filter, limit: 100 })).data.find((r) => r.employee_id === employee);
+      return [list?.branch, (await seniorHr.getEmployee(employee)).branch, report?.branch_office];
+    };
+    for (const branch of [PUNE, PATNA]) {
+      await good('PUT', `/employees/${id}`, { branch_office: branch });
+      assert.deepStrictEqual(await seen(id, branch), [branch, branch, branch]);
+    }
+    await good('PUT', `/employees/${id}`, { branch_office: '' });
+    assert.deepStrictEqual(await seen(id, 'NOT_SET'), [null, null, null]);
+    assert.deepStrictEqual(await seen(inactive.id, MUMBAI), [MUMBAI, MUMBAI, MUMBAI]);
+    const { gender } = await person('9100000002');
+    assert.deepStrictEqual([gender, (await seniorHr.getEmployee(inactive.id)).gender], ['Female', 'Female']);
   });
 
   await test('edit: when the login cannot be saved, the employee is not changed and the real error is sent', async () => {

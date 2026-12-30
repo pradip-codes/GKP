@@ -7,6 +7,7 @@ const { sendOtpEmail, sendCandidateAssignedToHrEmail, sendCandidateRegistrationS
 const { uploadToS3 } = require('../../services/aws/s3.service');
 const { listActiveHrAccounts, resolveActiveHr } = require('../../services/hrDirectory.service');
 const { getAllBranches, normalizeBranchOffice, isValidBranchOffice } = require('../../constants/branches');
+const { normalizeGender } = require('../../constants/gender');
 const { assignCandidateAssessments } = require('./candidate-assessment.service');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -304,11 +305,16 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
       current_company, current_designation, last_salary_ctc, expected_salary, previous_salary,
       immediate_joining, notice_period_days, comfortable_with_location,
       relevant_experience, how_did_you_hear, referred_by_employee_id,
-      target_role, hr_name, selected_hr, hr_reference, hr_id, assigned_hr_id, fluent_languages, branch_office
+      target_role, hr_name, selected_hr, hr_reference, hr_id, assigned_hr_id, fluent_languages, branch_office, gender
     } = req.body;
 
     if (!full_name || !mobile_number || !email_id || !highest_qualification) {
       return res.status(400).json({ success: false, message: 'Full name, mobile number, email and qualification are required' });
+    }
+
+    const cleanGender = normalizeGender(gender);
+    if (!cleanGender) {
+      return res.status(400).json({ success: false, message: 'Please select your Gender' });
     }
 
     const normalizedBranch = normalizeBranchOffice(branch_office);
@@ -381,7 +387,7 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
         resume_url, resume_file_name, target_role, hr_name, selected_hr, hr_reference,
         assigned_hr_id, assigned_hr_name,
         mobile_verified, email_verified, otp_verified,
-        interview_status, fluent_languages, branch_office
+        interview_status, fluent_languages, branch_office, gender
       ) VALUES (
         $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10,
@@ -394,7 +400,7 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
         $36, $37, $38, $39, $40, $41,
         $42, $43,
         true, true, true,
-        'REGISTERED', $44, $45
+        'REGISTERED', $44, $45, $46
       ) RETURNING id, reference_code, interview_status, branch_office, created_at
     `;
 
@@ -548,7 +554,8 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
       Array.isArray(fluent_languages)
         ? fluent_languages.map(l => String(l).trim()).filter(Boolean).join(', ') || null
         : cleanStr(fluent_languages),
-      normalizedBranch
+      normalizedBranch,
+      cleanGender
     ];
 
     const { rows } = await query(insertQuery, values);
@@ -579,16 +586,17 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
               employee_id, user_id, candidate_id, full_name, mobile_number, email_id,
               date_of_birth, current_address, designation, department, joining_date,
               employment_type, offered_salary, recruitment_source, employee_status, activation_status,
-              fluent_languages, branch_office
+              fluent_languages, branch_office, gender
             ) VALUES (
               $1, $2, $3, $4, $5, $6,
               $7, $8, $9, 'Sales & Support', CURRENT_DATE,
               $10, $11, $12, 'ONBOARDING', 'PENDING',
-              $13, $14
+              $13, $14, $15
             ) ON CONFLICT (mobile_number) DO UPDATE SET
               candidate_id = COALESCE(employees.candidate_id, EXCLUDED.candidate_id),
               user_id = COALESCE(employees.user_id, EXCLUDED.user_id),
               branch_office = COALESCE(employees.branch_office, EXCLUDED.branch_office),
+              gender = COALESCE(NULLIF(employees.gender, ''), EXCLUDED.gender),
               updated_at = NOW()
             RETURNING id`,
             [
@@ -598,7 +606,7 @@ router.post('/register', upload.single('resume'), async (req, res, next) => {
               Array.isArray(fluent_languages)
                 ? fluent_languages.map(l => String(l).trim()).filter(Boolean).join(', ') || null
                 : cleanStr(fluent_languages),
-              normalizedBranch
+              normalizedBranch, cleanGender
             ]
           );
           const eId = empRes.rows[0]?.id;
