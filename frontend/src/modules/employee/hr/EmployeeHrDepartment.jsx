@@ -3,19 +3,29 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext';
 import {
   FaBuilding, FaArrowRight, FaArrowLeft, FaExternalLinkAlt,
-  FaGift, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaChartBar
+  FaGift, FaRupeeSign, FaFileInvoiceDollar, FaFolderOpen, FaChartBar, FaAward
 } from 'react-icons/fa';
 import LoadingLogo from '../../../components/Loader/LoadingLogo';
 
-// Lazy load the 5 HR modules
+// Lazy load the HR modules
+const PromotionRequestPage = React.lazy(() => import('../../promotions/PromotionRequestPage'));
 const MyIncentives = React.lazy(() => import('../incentives/MyIncentives'));
 const EmployeeMySalary = React.lazy(() => import('../payroll/EmployeeMySalary'));
 const EmployeePayslip = React.lazy(() => import('../payroll/EmployeePayslip'));
 const EmployeeDocumentsReports = React.lazy(() => import('../payroll/EmployeeDocumentsReports'));
 const EmployeeSalesReports = React.lazy(() => import('../reports/EmployeeSalesReports'));
 
-// 5 HR Department Modules
+// HR Department Modules
 const hrDepartmentModules = [
+  {
+    id: 'promotion',
+    title: 'Promotion Request',
+    desc: 'Promotion rule, your eligibility, new requests & their status',
+    icon: FaAward,
+    color: '#0D9488',
+    bg: '#CCFBF1',
+    route: '/employee/hr/promotions'
+  },
   {
     id: 'incentive',
     title: 'My Incentive',
@@ -123,7 +133,7 @@ export default function EmployeeHrDepartment() {
             HR Department
           </h1>
           <p style={{ color: C.textMid, margin: 0, fontSize: '13px' }}>
-            Incentives, salary, payslips, documents &amp; reports — all 5 modules in one place.
+            Promotion requests, incentives, salary, payslips, documents &amp; reports — all {hrDepartmentModules.length} modules in one place.
           </p>
         </div>
       </header>
@@ -135,7 +145,7 @@ export default function EmployeeHrDepartment() {
         padding: isMobile ? '18px 14px' : '26px 28px',
         boxShadow: '0 4px 14px rgba(16, 24, 40, 0.04)'
       }}>
-        {/* Tab Navigation across the 5 modules */}
+        {/* Tab Navigation across the modules */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -165,7 +175,7 @@ export default function EmployeeHrDepartment() {
             }}
           >
             <FaBuilding size={13} />
-            <span>All 5 Modules</span>
+            <span>All {hrDepartmentModules.length} Modules</span>
           </button>
 
           {hrDepartmentModules.map((mod) => {
@@ -358,6 +368,7 @@ export default function EmployeeHrDepartment() {
                 <LoadingLogo size={80} />
               </div>
             }>
+              {activeHrModule === 'promotion' && <PromotionRequestPage />}
               {activeHrModule === 'incentive' && <MyIncentives />}
               {activeHrModule === 'salary' && <EmployeeMySalary />}
               {activeHrModule === 'payslip' && <EmployeePayslip />}

@@ -2457,7 +2457,7 @@ export default function EmployeeDashboardRedesigned() {
                 color: '#008A60', 
                 bg: '#E6F4EA', 
                 title: 'HR Department', 
-                desc: 'Incentives, salary, payslips, documents & reports',
+                desc: 'Promotion request, incentives, salary, payslips, documents & reports',
                 route: '/employee/hr-department'
               },
               { 

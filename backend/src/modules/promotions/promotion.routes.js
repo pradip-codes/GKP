@@ -36,5 +36,7 @@ router.get('/pending-count', send(async () => ({ pending: await service.countPen
 router.post('/direct', denySubAdmin, requireIds, send((req) => service.promoteDirectly(req.user, req.body)));
 router.post('/:id/approve', denySubAdmin, requireIds, send((req) => service.approve(req.user, req.params.id, req.body)));
 router.post('/:id/reject', denySubAdmin, requireIds, send((req) => service.reject(req.user, req.params.id, req.body)));
+router.post('/:id/revoke', denySubAdmin, requireIds, send((req) => service.revoke(req.user, req.params.id, req.body)));
+router.delete('/:id', denySubAdmin, requireIds, send((req) => service.remove(req.user, req.params.id)));
 
 module.exports = router;

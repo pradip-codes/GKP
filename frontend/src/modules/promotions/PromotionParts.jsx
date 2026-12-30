@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useTheme } from '../../contexts/ThemeContext';
-import { STATUS_COLORS, STATUS_LABELS } from './promotionUtils';
+import { STATUS_COLORS, STATUS_LABELS, formatDay, rupees } from './promotionUtils';
 
 /** Dialog on top of the page. onClose null: it cannot be closed right now (saving). */
 export function Dialog({ title, onClose, children, width = 640 }) {
@@ -71,6 +71,25 @@ export function Note({ tone = 'info', children, ...props }) {
     <div {...props} style={{ padding: '10px 12px', borderRadius: '8px', border: `1px solid ${tone === 'info' ? C.border : `${color}55`}`, background: tone === 'info' ? C.bgSecondary : `${color}14`, color: tone === 'info' ? C.text : color, fontSize: '13px', lineHeight: 1.5, overflowWrap: 'anywhere' }}>
       {children}
     </div>
+  );
+}
+
+/** Requests with their status. withName: of different employees. */
+export function History({ rows, withName = false }) {
+  const { C } = useTheme();
+  return (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '6px' }}>
+      {rows.map((r) => (
+        <li key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '9px 11px', border: `1px solid ${C.border}`, borderRadius: '8px', fontSize: '12.5px' }}>
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            {withName && <strong>{r.full_name} ({r.code}): </strong>}
+            {r.old_designation || 'Not set'} → {r.new_designation}{r.hike_amount > 0 ? `, ${rupees(r.new_salary)}` : ''}
+            <span style={{ display: 'block', color: C.textMid }}>{formatDay(r.created_at)}{r.revoke_reason || r.review_remark ? ` · ${r.revoke_reason || r.review_remark}` : ''}</span>
+          </span>
+          <span><StatusBadge status={r.status} /></span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

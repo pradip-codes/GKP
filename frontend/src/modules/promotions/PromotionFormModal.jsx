@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
-import { Button, Dialog, Facts, Note, StatusBadge } from './PromotionParts';
+import { Button, Dialog, Facts, History, Note, StatusBadge } from './PromotionParts';
 import { POLICY, calculateHike, formatDay, hikeText, messageOf, rupees, todayInIndia } from './promotionUtils';
 
 const KEEP = '__keep__';
@@ -81,24 +81,6 @@ function EmployeePicker({ inputStyle, onPick, showRaised }) {
         </div>
       )}
     </>
-  );
-}
-
-function History({ rows, withName = false }) {
-  const { C } = useTheme();
-  return (
-    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '6px' }}>
-      {rows.map((r) => (
-        <li key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '9px 11px', border: `1px solid ${C.border}`, borderRadius: '8px', fontSize: '12.5px' }}>
-          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-            {withName && <strong>{r.full_name} ({r.code}): </strong>}
-            {r.old_designation || 'Not set'} → {r.new_designation}{r.hike_amount > 0 ? `, ${rupees(r.new_salary)}` : ''}
-            <span style={{ display: 'block', color: C.textMid }}>{formatDay(r.created_at)}{r.review_remark ? ` · ${r.review_remark}` : ''}</span>
-          </span>
-          <span><StatusBadge status={r.status} /></span>
-        </li>
-      ))}
-    </ul>
   );
 }
 

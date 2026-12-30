@@ -1,7 +1,7 @@
 /**
  * Promotion requests and direct promotions.
  *  - An employee can ask for themselves after 90 days of service. A Senior Manager (own team), HR and Senior HR can ask for others at any time.
- *  - Only a Super Admin (not a Sub Admin) approves, rejects or promotes directly.
+ *  - Only a Super Admin (not a Sub Admin) approves, rejects, revokes, deletes or promotes directly.
  *  - One person has at most one pending request. A person with two employee profiles counts as one, the profile that gets the salary is used.
  *  - Approval saves designation, salary and reporting line together or not at all. Afterwards the pending payrolls are calculated again and the
  *    email is sent; a problem there does not undo the promotion.
@@ -14,7 +14,7 @@ const { logAction } = require('../admin/audit.service');
 const { lockSalary } = require('../incentives/designation-incentive.service');
 const { designationCode, isDay } = require('../../utils/helpers/designationIncentiveCalc');
 const { resolveLinkedIncentiveEmployeeIds } = require('../../utils/helpers/employeeIncentiveRules');
-const { PAYROLL_TARGETS_SQL, OFFERED_SALARY_SQL, payrollProfile, ensureSalaryCtcColumns, saveSalaryStructure, saveSalaryCopies } = require('../../utils/helpers/salaryProfile');
+const { PAYROLL_TARGETS_SQL, OFFERED_SALARY_SQL, payrollProfile, ensureSalaryCtcColumns, saveSalaryStructure, saveSalaryCopies, salaryOfPayroll } = require('../../utils/helpers/salaryProfile');
 const { PERSON_KEY_SQL } = require('../../utils/helpers/attendanceSql');
 const { applicationBucketSQL, GROUP_BUCKETS } = require('../../utils/helpers/applicationDecision');
 const { sendPromotionEmail } = require('./promotion.email');
@@ -25,7 +25,7 @@ const MAX_SALARY = 99999999;
 const PAGE_SIZE = 20;
 const PEOPLE_LIMIT = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const STATUSES = ['PENDING', 'APPROVED', 'REJECTED'];
+const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'];
 const ALREADY_PENDING = 'This employee already has a pending promotion request. It must be approved or rejected first.';
 
 // The sales hierarchy, lowest first: level, designation as saved by the Team Hierarchy screen, column of employee_hierarchy
@@ -106,8 +106,8 @@ const ownEmployeeId = async (user) => (await query(`
 `, [user.id])).rows[0]?.id || null;
 
 /** Everybody below a supervisor, at any level. */
-const loadDownline = async (supervisorIds) => {
-  const { rows } = await query(`
+const loadDownline = async (supervisorIds, db = query) => {
+  const { rows } = await db(`
     WITH RECURSIVE down AS (
       SELECT h.employee_id FROM employee_hierarchy h
       WHERE h.is_active = true AND ARRAY[h.branch_head_id, h.senior_manager_id, h.manager_id, h.team_leader_id] && $1::uuid[]
@@ -125,7 +125,9 @@ const loadRequester = async (user) => {
   const own = ownId ? await loadPerson(ownId) : null;
   const role = String(user.role || '').toUpperCase();
   if (user.is_sub_admin !== true && ['SUPER_ADMIN', 'HR', 'SENIOR_HR'].includes(role)) return { role, ownIds: own?.ids || [], teamIds: null };
-  if (role === 'EMPLOYEE' && own?.status === 'ACTIVE' && levelOf(own.designation, own.hierarchy?.hierarchy_level) === 'SENIOR_MANAGER') {
+  // Same people as the Senior Manager view of My Team
+  const isSeniorManager = own && (levelOf(own.designation, own.hierarchy?.hierarchy_level) === 'SENIOR_MANAGER' || String(own.hierarchy?.hierarchy_level || '').toUpperCase() === 'SENIOR_MANAGER' || /senior[ _]manager/i.test(own.designation || ''));
+  if (role === 'EMPLOYEE' && own?.status === 'ACTIVE' && isSeniorManager) {
     return { role: 'SENIOR_MANAGER', ownIds: own.ids, teamIds: await loadDownline(own.ids) };
   }
   throw fail('Only a Senior Manager, HR, Senior HR or the Super Admin can do this', 403);
@@ -177,11 +179,12 @@ const PROMOTIONS_SQL = `
   SELECT p.id, p.employee_id, e.full_name, e.employee_id AS code, e.department, p.requester_role, r.full_name AS requested_by, p.old_designation, p.new_designation,
     p.old_salary::float AS old_salary, p.new_salary::float AS new_salary, p.hike_amount::float AS hike_amount, p.hike_percentage::float AS hike_percentage,
     om.full_name AS old_manager, nm.full_name AS new_manager, TO_CHAR(p.effective_date, 'YYYY-MM-DD') AS effective_date, p.justification, p.status,
-    v.full_name AS reviewed_by, p.reviewed_at, p.review_remark, p.email_sent_at, p.created_at, p.profile_ids
+    v.full_name AS reviewed_by, p.reviewed_at, p.review_remark, p.email_sent_at, p.created_at, p.profile_ids, k.full_name AS revoked_by, p.revoked_at, p.revoke_reason
   FROM employee_promotions p
   JOIN employees e ON e.id = p.employee_id
   LEFT JOIN users r ON r.id = p.requested_by_user_id
   LEFT JOIN users v ON v.id = p.reviewed_by
+  LEFT JOIN users k ON k.id = p.revoked_by
   LEFT JOIN employees om ON om.id = p.old_manager_id
   LEFT JOIN employees nm ON nm.id = p.new_manager_id`;
 const publicRow = ({ profile_ids, ...row }) => row; // eslint-disable-line no-unused-vars
@@ -212,7 +215,8 @@ const requireOwn = async (user) => {
 
 const getOwn = async (user) => {
   const person = await requireOwn(user);
-  return { ...(await describePerson(person)), eligibility: getEligibility(person.joining_date) };
+  const requester = await loadRequester(user).catch((err) => { if (err.statusCode === 403) return null; throw err; });
+  return { ...(await describePerson(person)), eligibility: getEligibility(person.joining_date), can_request_team: Boolean(requester && requester.role !== 'SUPER_ADMIN') };
 };
 
 /** Active staff the requester can promote, one entry per person. */
@@ -269,7 +273,10 @@ const listAll = async ({ status = '', search = '', page = 1 } = {}) => {
   const { rows } = await query(`${PROMOTIONS_SQL} ${where}${wanted ? ` AND p.status = $${params.push(wanted)}` : ''}
     ORDER BY (p.status = 'PENDING') DESC, p.created_at DESC, p.id LIMIT ${PAGE_SIZE} OFFSET ${(current - 1) * PAGE_SIZE}`, params);
   const performance = await loadPerformance(rows.map((r) => ({ key: r.id, ids: r.profile_ids.length ? r.profile_ids : [r.employee_id] })));
-  return { rows: rows.map((r) => ({ ...publicRow(r), performance: performance.get(r.id) })), counts, page: current, total, total_pages: totalPages };
+  // What a revocation would change now; a correction after the promotion is possible
+  const { rows: now } = await query(`SELECT e.id, e.designation, ${OFFERED_SALARY_SQL}::float AS salary FROM employees e WHERE e.id = ANY($1::uuid[])`, [rows.map((r) => r.employee_id)]);
+  const savedNow = new Map(now.map((e) => [e.id, { current_designation: e.designation, current_salary: e.salary }]));
+  return { rows: rows.map((r) => ({ ...publicRow(r), ...savedNow.get(r.employee_id), performance: performance.get(r.id) })), counts, page: current, total, total_pages: totalPages };
 };
 
 // ── Requests ──────────────────────────────────────────────────────────────────
@@ -356,22 +363,52 @@ const requestForOther = async (user, body = {}) => {
 
 // ── Approval ──────────────────────────────────────────────────────────────────
 
+/** Saves the designation everywhere it is shown. */
+const saveDesignation = async (db, ids, from, to) => {
+  await db(`UPDATE employees SET designation = $2, updated_at = NOW() WHERE id = ANY($1::uuid[])`, [ids, to]);
+  await db(`UPDATE employee_joining_details SET designation = $2, updated_at = NOW() WHERE employee_id = ANY($1::uuid[])`, [ids, to]); // shown first in the profile
+  // The login only has a designation for some staff. It decides what they may open, so it follows only when it was the same.
+  await db(`
+    UPDATE users u SET designation = $2 FROM employees e
+    WHERE e.id = ANY($1::uuid[]) AND u.id = e.user_id AND LOWER(TRIM(u.designation)) = LOWER(TRIM($3::text))
+  `, [ids, to, from || '']);
+};
+
+/** Saves the monthly salary and all its copies. 0: no salary, as before a promotion that set the first one. */
+const saveSalary = async (db, employeeId, salary, actor) => {
+  const value = salary > 0 ? salary : null;
+  await db(`UPDATE employees SET offered_salary = $2, annual_ctc = $3, updated_at = NOW() WHERE id = $1`, [employeeId, value, value && Math.round(value * 12)]);
+  if (value) await saveSalaryStructure(db, employeeId, value, actor.id);
+  else await db(`UPDATE employee_salary_structures SET is_active = false, updated_at = NOW() WHERE employee_id = $1 AND is_active = true`, [employeeId]);
+  await saveSalaryCopies(db, employeeId, value);
+};
+
+const newLevelOf = (designation, hierarchy) => levelOf(designation) || hierarchy?.hierarchy_level || 'STAFF';
+/** A promotion moves the person in the hierarchy: another level, or a new manager. */
+const movesInHierarchy = (hierarchy, newDesignation, hasManager) => Boolean(hasManager || (hierarchy && newLevelOf(newDesignation, hierarchy) !== hierarchy.hierarchy_level));
+
+/** One active row with these supervisors, null: none. The old row stays as history. */
+const replaceHierarchy = async (db, person, h, actor) => {
+  await db(`UPDATE employee_hierarchy SET is_active = false WHERE employee_id = ANY($1::uuid[]) AND is_active = true`, [person.ids]);
+  if (!h) return;
+  await db(`
+    INSERT INTO employee_hierarchy (employee_id, branch_head_id, senior_manager_id, manager_id, team_leader_id, hierarchy_level, assigned_by, is_active)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+  `, [person.id, h.branch_head_id || null, h.senior_manager_id || null, h.manager_id || null, h.team_leader_id || null, h.hierarchy_level, actor.id]);
+};
+
 /** Saves level and supervisors as the new active row; the old row stays as history. Nothing to do: no new manager and the same level. */
 const saveHierarchy = async (db, person, newDesignation, manager, actor) => {
   const current = person.hierarchy;
-  const level = levelOf(newDesignation) || current?.hierarchy_level || 'STAFF';
-  if (!manager && (!current || level === current.hierarchy_level)) return;
+  const level = newLevelOf(newDesignation, current);
+  if (!movesInHierarchy(current, newDesignation, manager)) return;
   const above = { ...(manager ? manager.hierarchy : current) };
   LEVELS.forEach(({ level: l, column }, rank) => {
     if (!column) return;
     if (manager && l === manager.level) above[column] = manager.id;
     else if (rank <= rankOf(level) || (manager && rank < rankOf(manager.level))) above[column] = null; // nobody reports to the own or a lower level
   });
-  await db(`UPDATE employee_hierarchy SET is_active = false WHERE employee_id = ANY($1::uuid[]) AND is_active = true`, [person.ids]);
-  await db(`
-    INSERT INTO employee_hierarchy (employee_id, branch_head_id, senior_manager_id, manager_id, team_leader_id, hierarchy_level, assigned_by, is_active)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, true)
-  `, [person.id, above.branch_head_id || null, above.senior_manager_id || null, above.manager_id || null, above.team_leader_id || null, level, actor.id]);
+  await replaceHierarchy(db, person, { ...above, hierarchy_level: level }, actor);
 };
 
 /** Saves an approved promotion inside the caller's transaction. promotionId: a PENDING row locked or created in it. */
@@ -389,20 +426,10 @@ const applyPromotion = async (db, promotionId, person, actor, remark) => {
   if (later?.day) throw fail(`${person.full_name} already has a promotion effective ${later.day}. The new one cannot be earlier.`, 409);
   const manager = await loadNewManager(p.new_manager_id, person, p.new_designation, db);
 
-  await db(`UPDATE employees SET designation = $2, updated_at = NOW() WHERE id = ANY($1::uuid[])`, [person.ids, p.new_designation]);
-  await db(`UPDATE employee_joining_details SET designation = $2, updated_at = NOW() WHERE employee_id = ANY($1::uuid[])`, [person.ids, p.new_designation]); // shown first in the profile
-  // The login only has a designation for some staff. It decides what they may open, so it follows only when it was the same.
-  await db(`
-    UPDATE users u SET designation = $2 FROM employees e
-    WHERE e.id = ANY($1::uuid[]) AND u.id = e.user_id AND LOWER(TRIM(u.designation)) = LOWER(TRIM($3::text))
-  `, [person.ids, p.new_designation, person.designation || '']);
+  await saveDesignation(db, person.ids, person.designation, p.new_designation);
 
   const hike = calculateHike(person.salary, newSalary);
-  if (hike.amount >= 0.01) {
-    await db(`UPDATE employees SET offered_salary = $2, annual_ctc = $3, updated_at = NOW() WHERE id = $1`, [person.id, newSalary, Math.round(newSalary * 12)]);
-    await saveSalaryStructure(db, person.id, newSalary, actor.id);
-    await saveSalaryCopies(db, person.id, newSalary);
-  }
+  if (hike.amount >= 0.01) await saveSalary(db, person.id, newSalary, actor);
   await saveHierarchy(db, person, p.new_designation, manager, actor);
 
   // The figures of the moment of approval, so the record, the email and the old payrolls agree
@@ -442,21 +469,30 @@ const lockPerson = async (db, employeeId) => {
   return loadPerson(employeeId, db);
 };
 
+/** After designation and salary changed: everything calculated from them, from the effective month on. Returns notes for the screen. */
+const recalculate = async (person, effectiveDate) => {
+  const notes = [];
+  await Promise.all(person.ids.map((id) => cache.del(`employee:profile:${id}`))).catch(() => {});
+  // The incentive job calculates finished months again in the background
+  await query(`UPDATE incentive_month_settlements SET dirty_at = NOW() WHERE incentive_month >= DATE_TRUNC('month', $1::date)::date`, [effectiveDate])
+    .catch((err) => logger.warn(`[PROMOTION] incentive months were not marked: ${err.message}`));
+  try {
+    const { recalculated, failed } = await payroll.recalculatePendingPayrolls(person.ids, { from: effectiveDate });
+    if (recalculated) notes.push(`Pending payrolls calculated again: ${recalculated}.`);
+    if (failed) notes.push(`Payrolls not calculated: ${failed}. Please generate them again.`);
+  } catch (err) {
+    logger.error(`[PROMOTION] pending payrolls of ${person.code} were not calculated again: ${err.message}`);
+    notes.push('The pending payrolls could not be calculated again. Please generate them again.');
+  }
+  return notes;
+};
+
 /** After the promotion is saved: payrolls and email. Returns the message for the screen. */
 const finish = async (person, saved, actor, action) => {
   await logAction(actor, action, saved.id, {
     employee_code: saved.code, old_designation: saved.old_designation, new_designation: saved.new_designation, old_salary: saved.old_salary, new_salary: saved.new_salary, effective_date: saved.effective_date
   });
-  const notes = [`${saved.full_name} is now ${saved.new_designation}.`];
-  await Promise.all(person.ids.map((id) => cache.del(`employee:profile:${id}`))).catch(() => {});
-  try {
-    const { recalculated, failed } = await payroll.recalculatePendingPayrolls(person.ids, { from: saved.effective_date });
-    if (recalculated) notes.push(`Pending payrolls calculated again: ${recalculated}.`);
-    if (failed) notes.push(`Payrolls not calculated: ${failed}. Please generate them again.`);
-  } catch (err) {
-    logger.error(`[PROMOTION] pending payrolls of ${saved.code} were not calculated again: ${err.message}`);
-    notes.push('The pending payrolls could not be calculated again. Please generate them again.');
-  }
+  const notes = [`${saved.full_name} is now ${saved.new_designation}.`, ...(await recalculate(person, saved.effective_date))];
   const emailSent = await sendPromotionEmail(person.email, saved);
   if (emailSent) await query(`UPDATE employee_promotions SET email_sent_at = NOW() WHERE id = $1`, [saved.id]).catch((err) => logger.error(`[PROMOTION] email time not saved: ${err.message}`));
   notes.push(emailSent ? 'The congratulations email was sent.' : 'The congratulations email could not be sent.');
@@ -505,6 +541,84 @@ const reject = async (actor, id, body) => {
   return { id, message: 'The promotion request was rejected.' };
 };
 
+// ── Revoke and delete ─────────────────────────────────────────────────────────
+
+/** Puts the reporting line from before the promotion back. Supervisors who were deleted since are left out. Returns a warning or null. */
+const restoreHierarchy = async (db, person, p, actor) => {
+  const old = p.old_hierarchy;
+  const columns = LEVELS.map((l) => l.column).filter(Boolean);
+  const wanted = columns.map((c) => old?.[c]).filter(Boolean);
+  const downline = new Set(await loadDownline(person.ids, db));
+  if (wanted.some((id) => downline.has(String(id)))) throw fail(`A former manager of ${person.full_name} now reports to them. Change that in Team Hierarchy first.`, 409);
+  const { rows } = await db(`SELECT id, COALESCE(employee_status::text, 'ACTIVE') = 'ACTIVE' AS active FROM employees WHERE id = ANY($1::uuid[])`, [wanted]);
+  const exists = new Set(rows.map((r) => String(r.id)));
+  await replaceHierarchy(db, person, old && { hierarchy_level: old.hierarchy_level, ...Object.fromEntries(columns.map((c) => [c, exists.has(String(old[c])) ? old[c] : null])) }, actor);
+  return rows.length < new Set(wanted).size || rows.some((r) => !r.active) ? 'A former manager is no longer active. Please check the reporting line in Team Hierarchy.' : null;
+};
+
+/** Takes an approved promotion back: only what it changed, and only while no newer one builds on it. */
+const revoke = async (actor, id, body = {}) => {
+  const reason = String(body.reason || '').trim().slice(0, 1000);
+  if (!reason) throw fail('Please write why the promotion is revoked');
+  const warnings = [];
+  let person;
+  const p = await inTransaction(async (db) => {
+    const { rows: [row] } = await db(`SELECT *, old_salary::float AS old_salary, new_salary::float AS new_salary, hike_amount::float AS hike_amount, TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_day
+      FROM employee_promotions WHERE id = $1 FOR UPDATE`, [id]);
+    if (!row) throw fail('Promotion request not found', 404);
+    if (row.status !== 'APPROVED') throw fail(`Only an approved promotion can be revoked. This one is ${row.status.toLowerCase()}.`, 409);
+    person = await lockPerson(db, row.employee_id);
+    person.ids = [...new Set([...person.ids, ...(row.profile_ids || []).map(String)])];
+    const { rows: newer } = await db(`
+      SELECT 1 FROM employee_promotions WHERE status = 'APPROVED' AND id <> $2 AND (employee_id = ANY($1::uuid[]) OR profile_ids && $1::uuid[])
+        AND reviewed_at >= (SELECT reviewed_at FROM employee_promotions WHERE id = $2) LIMIT 1
+    `, [person.ids, id]);
+    if (newer.length) throw fail(`${person.full_name} has a newer approved promotion. Revoke that one first.`, 409);
+
+    if (!sameText(row.old_designation, row.new_designation)) await saveDesignation(db, person.ids, row.new_designation, row.old_designation);
+    if (row.hike_amount >= 0.01) await saveSalary(db, row.employee_id, row.old_salary, actor);
+    if (movesInHierarchy(row.old_hierarchy, row.new_designation, row.new_manager_id)) {
+      warnings.push(await restoreHierarchy(db, person, row, actor));
+      const { rows: [team] } = await db(`SELECT COUNT(DISTINCT employee_id)::int AS n FROM employee_hierarchy
+        WHERE is_active = true AND ARRAY[team_leader_id, manager_id, senior_manager_id, branch_head_id] && $1::uuid[]`, [person.ids]);
+      if (team.n) warnings.push(`Employees who still report to ${person.full_name}: ${team.n}. Please check Team Hierarchy.`);
+    }
+    await db(`UPDATE employee_promotions SET status = 'REVOKED', revoked_by = $2, revoked_at = NOW(), revoke_reason = $3 WHERE id = $1`, [id, actor.id, reason]);
+    return row;
+  });
+
+  await logAction(actor, 'PROMOTION_REVOKED', id, {
+    employee_code: person.code, reason, designation: { from: person.designation, to: p.old_designation }, salary: { from: person.salary, to: p.hike_amount >= 0.01 ? p.old_salary : person.salary }, effective_date: p.effective_day
+  });
+  const notes = [`The promotion of ${person.full_name} was revoked.`, ...(await recalculate(person, p.effective_day))];
+  if (p.hike_amount >= 0.01) {
+    const { rows: final } = await query(`
+      SELECT TO_CHAR(MAKE_DATE(year, month, 1), 'Mon YYYY') AS label, status, earnings, gross_earnings FROM payroll_records
+      WHERE employee_id = ANY($1::uuid[]) AND status IN ('APPROVED', 'PAID') AND MAKE_DATE(year, month, 1) >= DATE_TRUNC('month', $2::date) ORDER BY year, month
+    `, [person.ids, p.effective_day]);
+    const months = (status) => final.filter((r) => r.status === status && salaryOfPayroll(r) - p.old_salary >= 0.01).map((r) => r.label).join(', ');
+    if (months('APPROVED')) warnings.push(`Already approved with the higher salary and not changed: ${months('APPROVED')}. Generate the payroll of these months again before paying it.`);
+    if (months('PAID')) warnings.push(`Already paid with the higher salary and not changed: ${months('PAID')}. Recover the difference with a payroll adjustment if needed.`);
+  }
+  return { id, message: notes.join(' '), warning: warnings.filter(Boolean).join(' ') || null };
+};
+
+/** Deletes a request that never changed anything. Approved and revoked promotions stay as history. */
+const remove = async (actor, id) => {
+  const deleted = await inTransaction(async (db) => {
+    const { rows: [p] } = await db(`SELECT * FROM employee_promotions WHERE id = $1 FOR UPDATE`, [id]);
+    if (!p) throw fail('Promotion request not found', 404);
+    if (p.status === 'APPROVED') throw fail('An approved promotion cannot be deleted. Revoke it instead.', 409);
+    if (!['PENDING', 'REJECTED'].includes(p.status)) throw fail('Only pending and rejected requests can be deleted', 409);
+    await db(`DELETE FROM employee_promotions WHERE id = $1`, [id]);
+    return p;
+  });
+  await logAction(actor, 'PROMOTION_DELETED', id, {
+    employee_id: deleted.employee_id, status: deleted.status, old_designation: deleted.old_designation, new_designation: deleted.new_designation, old_salary: deleted.old_salary, new_salary: deleted.new_salary
+  });
+  return { id, message: 'The promotion request was deleted.' };
+};
+
 module.exports = {
-  getEligibility, calculateHike, getOwn, requestOwn, listPeople, getPerson, requestForOther, listRaised, listAll, countPending, approve, reject, promoteDirectly
+  revoke, remove, getEligibility, calculateHike, getOwn, requestOwn, listPeople, getPerson, requestForOther, listRaised, listAll, countPending, approve, reject, promoteDirectly
 };

@@ -484,6 +484,7 @@ export default function EmployeeLayout() {
                  (location.pathname === '/employee/payslip' || location.pathname === '/employee/hr/payslips') ? 'Payslip' :
                  (location.pathname === '/employee/documents' || location.pathname === '/employee/hr/documents') ? 'Document' :
                  location.pathname === '/employee/sales-reports' ? 'Report' :
+                 location.pathname === '/employee/hr/promotions' ? 'Promotion Request' :
                  location.pathname === '/employee/hr-department' ? 'HR Department' :
                  'Employee Workspace')}
             </h2>

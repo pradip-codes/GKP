@@ -176,6 +176,10 @@ const num = (v) => Number(v);
   const { migratePromotions } = require('../database/migrations/migrate_promotions');
   await migratePromotions();
   await migratePromotions(); // safe to repeat
+  // A table from the first version gets the new columns and allows REVOKED
+  await run(`ALTER TABLE employee_promotions DROP COLUMN revoked_by, DROP COLUMN revoked_at, DROP COLUMN revoke_reason, DROP CONSTRAINT employee_promotions_status_check,
+    ADD CONSTRAINT employee_promotions_status_check CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED'))`);
+  await migratePromotions();
   await require('../database/migrations/migrate_bank_designation_incentives').migrateBankDesignationIncentives();
 
   const service = require('../modules/promotions/promotion.service');
@@ -295,7 +299,7 @@ const num = (v) => Number(v);
 
   await test('list: counts, filter, search, performance', async () => {
     const all = await good(admin, 'GET', '/');
-    assert.deepStrictEqual(all.counts, { PENDING: 4, APPROVED: 0, REJECTED: 0, ALL: 4 });
+    assert.deepStrictEqual(all.counts, { PENDING: 4, APPROVED: 0, REJECTED: 0, REVOKED: 0, ALL: 4 });
     assert.strictEqual((await good(admin, 'GET', '/pending-count')).pending, 4);
     const found = await good(admin, 'GET', '/?status=PENDING&search=cand2');
     assert.deepStrictEqual([found.rows.length, found.rows[0].full_name, found.rows[0].hike_percentage, found.rows[0].performance.approved_cards, found.rows[0].old_manager], [1, 'Asha TC', 25, 2, 'Tara TL']);
@@ -429,6 +433,126 @@ const num = (v) => Number(v);
     await refused(400, /not found/, admin, 'POST', '/not-an-id/approve', {});
     await refused(404, /not found/, admin, 'POST', `/${id(777)}/approve`, {});
     await refused(404, /not found/, admin, 'POST', '/direct', ask());
+  });
+
+  // ── Revoke and delete ──
+  const stateOf = async (employee) => ({
+    ...(await one(`SELECT designation, offered_salary::float AS salary FROM employees WHERE id = $1`, [employee])),
+    structure: (await one(`SELECT (basic + hra + conveyance + COALESCE(da, 0) + COALESCE(medical_allowance, 0) + COALESCE(special_allowance, 0) + COALESCE(other_fixed_allowance, 0))::float AS n FROM employee_salary_structures WHERE employee_id = $1 AND is_active`, [employee]))?.n ?? null,
+    hierarchy: (await run(`SELECT hierarchy_level, team_leader_id, manager_id, senior_manager_id, branch_head_id FROM employee_hierarchy WHERE employee_id = $1 AND is_active`, [employee])).rows
+  });
+  const TC_LINE = [{ hierarchy_level: 'TC', team_leader_id: TL, manager_id: MGR, senior_manager_id: SM, branch_head_id: BH }];
+
+  await test('/me says who can ask for a team', async () => {
+    assert.strictEqual((await good(as('sm'), 'GET', '/me')).can_request_team, true);
+    assert.strictEqual((await good(hr, 'GET', '/me')).can_request_team, true);
+    for (const key of ['tc', 'mgr', 'bh', 'late']) assert.strictEqual((await good(as(key), 'GET', '/me')).can_request_team, false, key);
+  });
+
+  await test('revoke and delete: only a Super Admin, revoke needs a reason and an approved promotion', async () => {
+    for (const who of [as('tc'), as('sm'), hr, as('senior', 'SENIOR_HR'), as('admin', 'ADMIN')]) {
+      await refused(403, /denied/, who, 'POST', `/${requestId}/revoke`, { reason: 'x' });
+      await refused(403, /denied/, who, 'DELETE', `/${requestId}`);
+    }
+    await refused(403, /only view/, sub, 'POST', `/${requestId}/revoke`, { reason: 'x' });
+    await refused(403, /only view/, sub, 'DELETE', `/${requestId}`);
+    await refused(400, /why/, admin, 'POST', `/${requestId}/revoke`, { reason: ' ' });
+    const { id: pending } = await one(`SELECT id FROM employee_promotions WHERE status = 'PENDING' AND employee_id = $1`, [NEW]);
+    const { id: rejected } = await one(`SELECT id FROM employee_promotions WHERE status = 'REJECTED' LIMIT 1`);
+    await refused(409, /is pending/, admin, 'POST', `/${pending}/revoke`, { reason: 'x' });
+    await refused(409, /is rejected/, admin, 'POST', `/${rejected}/revoke`, { reason: 'x' });
+    await refused(404, /not found/, admin, 'POST', `/${id(777)}/revoke`, { reason: 'x' });
+  });
+
+  await test('revoke: a newer promotion goes first', async () => {
+    const before = await stateOf(TC);
+    const { id: newer } = await good(admin, 'POST', '/direct', { employee_id: TWIN, new_designation: 'Manager', new_salary: 30000, effective_date: today });
+    assert.strictEqual((await stateOf(TC)).salary, 30000);
+    await refused(409, /newer approved promotion/, admin, 'POST', `/${requestId}/revoke`, { reason: 'Mistake' });
+    await good(admin, 'POST', `/${newer}/revoke`, { reason: 'Mistake' });
+    assert.deepStrictEqual(await stateOf(TC), before);
+  });
+
+  await test('a failure in the middle of a revocation changes nothing', async () => {
+    const before = await stateOf(TC);
+    await run(`ALTER TABLE employee_hierarchy ADD CONSTRAINT broken CHECK (hierarchy_level <> 'TC') NOT VALID`);
+    assert.strictEqual((await call(admin, 'POST', `/${requestId}/revoke`, { reason: 'Mistake' })).status, 500);
+    await run(`ALTER TABLE employee_hierarchy DROP CONSTRAINT broken`);
+    assert.deepStrictEqual(await stateOf(TC), before);
+    assert.strictEqual((await one(`SELECT status FROM employee_promotions WHERE id = $1`, [requestId])).status, 'APPROVED');
+  });
+
+  await test('revoke: designation, salary, copies, structure, reporting line and pending payrolls go back, approved ones stay', async () => {
+    await setStatus(TC, M0, 'PENDING_APPROVAL');
+    await payroll.generateMonthlyPayroll(M0.year, M0.month, [TC], U.admin);
+    assert.deepStrictEqual([(await recordOf(TC, M0)).gross, (await recordOf(TC, M1)).gross, (await recordOf(TC, M1)).status], [25000, 25000, 'APPROVED']);
+    const mails = mail.sent.length;
+    const listed = (await good(admin, 'GET', '/?search=cand2&status=APPROVED')).rows[0];
+    assert.deepStrictEqual([listed.current_designation, listed.current_salary, listed.old_designation, listed.old_salary], ['Team Leader', 25000, 'Telecaller', 20000]);
+    const result = await good(admin, 'POST', `/${requestId}/revoke`, { reason: 'Entered for the wrong person' });
+    assert.match(result.message, /Pending payrolls calculated again: 1\./);
+    assert.match(result.warning, /Already approved with the higher salary and not changed: \w{3} \d{4}\./);
+    assert.ok(!/Already paid/.test(result.warning));
+    assert.deepStrictEqual(await stateOf(TC), { designation: 'Telecaller', salary: 20000, structure: 20000, hierarchy: TC_LINE });
+    assert.strictEqual(num((await one(`SELECT annual_ctc FROM employees WHERE id = $1`, [TC])).annual_ctc), 240000);
+    assert.strictEqual((await one(`SELECT designation FROM employees WHERE id = $1`, [TWIN])).designation, 'Telecaller');
+    assert.deepStrictEqual(await one(`SELECT designation, offered_salary::float AS s FROM employee_joining_details WHERE employee_id = $1`, [TC]), { designation: 'Telecaller', s: 20000 });
+    assert.strictEqual(num((await one(`SELECT offered_salary FROM employee_candidates`)).offered_salary), 20000);
+    assert.strictEqual((await one(`SELECT designation FROM users WHERE id = $1`, [U.tc])).designation, 'Telecaller');
+    const seen = [];
+    for (const m of [M3, M2, M1, M0]) { const r = await recordOf(TC, m); seen.push([r.status, r.gross]); }
+    assert.deepStrictEqual(seen, [['APPROVED', 20000], ['PENDING_APPROVAL', 20000], ['APPROVED', 25000], ['PENDING_APPROVAL', 20000]]);
+    const p = await one(`SELECT status, revoked_by, revoke_reason, revoked_at IS NOT NULL AS at, review_remark FROM employee_promotions WHERE id = $1`, [requestId]);
+    assert.deepStrictEqual(p, { status: 'REVOKED', revoked_by: U.admin, revoke_reason: 'Entered for the wrong person', at: true, review_remark: 'Well done' });
+    assert.ok(audits.some((a) => a.action === 'PROMOTION_REVOKED' && a.target === requestId));
+    assert.strictEqual(mail.sent.length, mails);
+    await refused(409, /is revoked/, admin, 'POST', `/${requestId}/revoke`, { reason: 'again' });
+    // The approved month is not paid with the wrong salary by accident: the payment asks to generate it again
+    await assert.rejects(async () => payroll.requireCurrentSalary(await recordOf(TC, M1)));
+    assert.strictEqual((await incentives.calculateEmployeeMonth(TC, M1.year, M1.month)).role, 'TC');
+    assert.strictEqual((await good(as('tc'), 'GET', '/me')).history.find((h) => h.id === requestId).status, 'REVOKED');
+  });
+
+  await test('revoke: a paid month stays with a warning, a month paid with the old salary is not named', async () => {
+    await setStatus(TL, M0, 'PENDING_APPROVAL');
+    await payroll.generateMonthlyPayroll(M0.year, M0.month, [TL], U.admin);
+    await setStatus(TL, M0, 'PAID');
+    const { id: promotion } = await one(`SELECT id FROM employee_promotions WHERE employee_id = $1 AND status = 'APPROVED'`, [TL]);
+    const { warning } = await good(admin, 'POST', `/${promotion}/revoke`, { reason: 'Mistake' });
+    assert.match(warning, /Already paid with the higher salary and not changed/);
+    assert.ok(!/Already approved/.test(warning));
+    assert.match(warning, /still report to Tara TL: \d/);
+    assert.deepStrictEqual([(await recordOf(TL, M0)).status, (await recordOf(TL, M0)).gross], ['PAID', 36000]);
+    assert.deepStrictEqual(await stateOf(TL), { designation: 'Team Leader', salary: 30000, structure: 30000, hierarchy: [{ hierarchy_level: 'TEAM_LEADER', team_leader_id: null, manager_id: MGR, senior_manager_id: SM, branch_head_id: BH }] });
+  });
+
+  await test('revoke: a first salary goes back to none; designation only keeps the salary', async () => {
+    const { id: first } = await good(admin, 'POST', '/direct', { employee_id: LATE, new_designation: 'Quality Analyst', new_salary: 21000, effective_date: today });
+    assert.strictEqual((await stateOf(LATE)).structure, 21000);
+    await good(admin, 'POST', `/${first}/revoke`, { reason: 'Mistake' });
+    assert.deepStrictEqual(await stateOf(LATE), { designation: 'Telecaller', salary: null, structure: null, hierarchy: [] });
+    const { id: title } = await one(`SELECT id FROM employee_promotions WHERE employee_id = $1 AND status = 'APPROVED'`, [OTHER]);
+    await run(`UPDATE employees SET offered_salary = 18500 WHERE id = $1`, [OTHER]); // raised later, not by the promotion
+    await good(admin, 'POST', `/${title}/revoke`, { reason: 'Mistake' });
+    assert.deepStrictEqual(await stateOf(OTHER), { designation: 'Telecaller', salary: 18500, structure: null, hierarchy: [] });
+  });
+
+  await test('delete: pending and rejected requests only', async () => {
+    const before = await stateOf(NEW);
+    const { id: pending } = await one(`SELECT id FROM employee_promotions WHERE status = 'PENDING' AND employee_id = $1`, [NEW]);
+    const { id: rejected } = await one(`SELECT id FROM employee_promotions WHERE status = 'REJECTED' LIMIT 1`);
+    for (const target of [pending, rejected]) {
+      await good(admin, 'DELETE', `/${target}`);
+      assert.strictEqual(await one(`SELECT 1 FROM employee_promotions WHERE id = $1`, [target]), undefined);
+      assert.ok(audits.some((a) => a.action === 'PROMOTION_DELETED' && a.target === target));
+      await refused(404, /not found/, admin, 'DELETE', `/${target}`);
+    }
+    assert.deepStrictEqual(await stateOf(NEW), before);
+    await refused(409, /pending and rejected/, admin, 'DELETE', `/${requestId}`);
+    const { id: approved } = await good(admin, 'POST', '/direct', { employee_id: OTHER, new_designation: 'Senior Telecaller', effective_date: today });
+    await refused(409, /Revoke it instead/, admin, 'DELETE', `/${approved}`);
+    await refused(400, /not found/, admin, 'DELETE', '/not-an-id');
+    assert.strictEqual((await good(admin, 'GET', '/?status=REVOKED')).rows.length, (await good(admin, 'GET', '/')).counts.REVOKED);
   });
 
   server.close();

@@ -1,9 +1,9 @@
-export const POLICY = 'Promotions are granted based on verified performance, target achievement, and attendance consistency.';
+export const POLICY = 'Promotions are granted based on verified monthly performance, target achievement, and attendance consistency.';
 
 export const ROLE_LABELS = { EMPLOYEE: 'Employee (self)', SENIOR_MANAGER: 'Senior Manager', HR: 'HR', SENIOR_HR: 'Senior HR', SUPER_ADMIN: 'Super Admin (direct)' };
-export const STATUS_LABELS = { PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected' };
+export const STATUS_LABELS = { PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', REVOKED: 'Revoked' };
 // [light, dark] text color; the background is the same color, faded
-export const STATUS_COLORS = { PENDING: ['#92400E', '#FBBF24'], APPROVED: ['#166534', '#4ADE80'], REJECTED: ['#B91C1C', '#F87171'] };
+export const STATUS_COLORS = { PENDING: ['#92400E', '#FBBF24'], APPROVED: ['#166534', '#4ADE80'], REJECTED: ['#B91C1C', '#F87171'], REVOKED: ['#475569', '#CBD5E1'] };
 
 export const rupees = (value) => (Number(value) > 0 ? `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : 'Not set');
 /** Of a day 'YYYY-MM-DD' or a time. */

@@ -427,7 +427,7 @@ export default function MyTeam() {
               </div>
             </div>
 
-            <PromotionRequestButton mode="request" style={{ marginLeft: 'auto' }} />
+            <PromotionRequestButton mode="request" kind="primary" label="Request Team Promotion" plus style={{ marginLeft: 'auto' }} />
             <button
               onClick={() => fetchTeam(true)}
               disabled={refreshing}
@@ -856,6 +856,11 @@ export default function MyTeam() {
     return (
       <div style={pageStyle}>
         <BirthdayBanner />
+        {!loading && (
+          <div style={{ maxWidth: '1200px', margin: '0 auto 12px', display: 'flex', justifyContent: 'flex-end' }}>
+            <PromotionRequestButton mode="self" plus />
+          </div>
+        )}
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
           {/* Header */}
@@ -1423,6 +1428,11 @@ export default function MyTeam() {
     return (
       <div style={pageStyle}>
         <BirthdayBanner />
+        {!loading && (
+          <div style={{ maxWidth: '1200px', margin: '0 auto 12px', display: 'flex', justifyContent: 'flex-end' }}>
+            <PromotionRequestButton mode="self" plus />
+          </div>
+        )}
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
           {/* Header */}
@@ -1613,6 +1623,11 @@ export default function MyTeam() {
     return (
       <div style={pageStyle}>
         <BirthdayBanner />
+        {!loading && (
+          <div style={{ maxWidth: '1200px', margin: '0 auto 12px', display: 'flex', justifyContent: 'flex-end' }}>
+            <PromotionRequestButton mode="self" plus />
+          </div>
+        )}
         <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
 
           <div style={{
@@ -1879,6 +1894,11 @@ export default function MyTeam() {
   return (
     <div style={pageStyle}>
       <BirthdayBanner />
+        {!loading && (
+          <div style={{ maxWidth: '1200px', margin: '0 auto 12px', display: 'flex', justifyContent: 'flex-end' }}>
+            <PromotionRequestButton mode="self" plus />
+          </div>
+        )}
       <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         <div style={{
           display: 'flex',

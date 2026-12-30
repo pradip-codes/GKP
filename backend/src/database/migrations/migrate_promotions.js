@@ -5,6 +5,7 @@ const logger = require('../../config/logger');
  * Promotion requests and direct promotions. Idempotent - safe to run on every boot.
  *  - profile_ids: every employee profile of the person, so payroll finds the promotion from any of them
  *  - old_hierarchy: level and supervisors before the promotion, for incentives of the months before it
+ *  - REVOKED: an approved promotion that was taken back (revoked_by, revoked_at, revoke_reason)
  *  - the partial unique index allows one PENDING request per employee, also when two are sent at the same moment
  */
 async function migratePromotions() {
@@ -24,7 +25,7 @@ async function migratePromotions() {
       new_manager_id UUID REFERENCES employees(id) ON DELETE SET NULL,
       effective_date DATE NOT NULL,
       justification TEXT,
-      status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+      status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'REVOKED')),
       reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
       reviewed_at TIMESTAMPTZ,
       review_remark TEXT,
@@ -33,6 +34,21 @@ async function migratePromotions() {
       old_hierarchy JSONB,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `);
+  await db.query(`
+    ALTER TABLE employee_promotions
+      ADD COLUMN IF NOT EXISTS revoked_by UUID REFERENCES users(id) ON DELETE SET NULL,
+      ADD COLUMN IF NOT EXISTS revoked_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS revoke_reason TEXT
+  `);
+  // A table from the first version does not allow REVOKED yet
+  await db.query(`
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'employee_promotions'::regclass AND conname = 'employee_promotions_status_check' AND pg_get_constraintdef(oid) LIKE '%REVOKED%') THEN
+        ALTER TABLE employee_promotions DROP CONSTRAINT IF EXISTS employee_promotions_status_check,
+          ADD CONSTRAINT employee_promotions_status_check CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'REVOKED'));
+      END IF;
+    END $$
   `);
   await db.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_employee_promotions_pending ON employee_promotions(employee_id) WHERE status = 'PENDING'`);
   await db.query(`CREATE INDEX IF NOT EXISTS idx_employee_promotions_employee ON employee_promotions(employee_id)`);
