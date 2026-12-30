@@ -17,7 +17,9 @@
   position: relative;
   z-index: 1;
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: var(--shr-page);
   color: var(--shr-ink);
   color-scheme: light;
@@ -36,8 +38,10 @@
 
 /* Deep Plum Sidebar */
 .shr-sidebar {
-  position: sticky; top: 0; height: 100vh; width: 248px; flex: none;
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 30;
+  height: 100vh; height: 100dvh; width: 248px; flex: none;
   display: flex; flex-direction: column; padding: 20px 14px;
+  overflow-y: auto;
   background: #25213D;
   border-right: 1px solid rgba(177, 138, 101, 0.22);
   color: #EAE4DA;
@@ -61,7 +65,18 @@
 .shr-sidebar .shr-icon-btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); color: #FFFFFF; }
 
 /* Body */
-.shr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.shr-body {
+  margin-left: 248px;
+  width: calc(100% - 248px);
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
 .shr-topbar {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
   padding: 12px 24px; background: var(--shr-surface); border-bottom: 1px solid var(--shr-line);
@@ -249,6 +264,8 @@
 
 @media (max-width: 900px) {
   .shr-only-small { display: inline-grid; }
+  .shr-root { height: auto; min-height: 100vh; overflow: visible; }
+  .shr-body { margin-left: 0; width: 100%; height: auto; overflow: visible; }
   .shr-sidebar { position: fixed; left: 0; z-index: 60; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; }
   .shr-sidebar.is-open { transform: none; visibility: visible; }
   .shr-scrim { position: fixed; inset: 0; z-index: 50; background: rgba(15, 27, 51, .45); }
