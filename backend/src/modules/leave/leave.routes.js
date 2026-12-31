@@ -45,6 +45,8 @@ const staff = roleCheck('EMPLOYEE', 'CANDIDATE', 'HR', 'ADMIN');
 // The logged-in employee
 router.post('/', staff, upload.single('medical_report'), send((req) => service.apply(req.user, req.body, req.file)));
 router.get('/my', staff, send((req) => service.listOwn(req.user)));
+router.get('/calendar', staff, send((req) => service.getCalendar(req.user, req.query)));
+router.post('/:id/withdraw', staff, send((req) => service.withdraw(req.user, req.params.id)));
 router.delete('/:id', staff, send((req) => service.hideOwn(req.user, req.params.id)));
 
 // Reporting line, and the Super Admin at any stage. The service checks whose turn it is.
@@ -54,7 +56,8 @@ router.post('/approvals/:id/action', denySubAdmin, send((req) => service.decide(
 // Super Admin; a Sub Admin only reads
 router.get('/admin/all', roleCheck('SUPER_ADMIN'), send((req) => service.listAll(req.user, req.query)));
 
-// The employee and the Super Admin
+// One application: the employee, their reporting line, the Super Admin, and a Sub Admin without the medical report
+router.get('/:id/details', send((req) => service.getDetails(req.user, req.params.id)));
 router.get('/:id/medical-report', denySubAdmin, async (req, res, next) => {
   try {
     const { file, type, name } = await service.getMedicalReport(req.user, req.params.id);

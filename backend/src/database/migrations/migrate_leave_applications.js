@@ -5,6 +5,7 @@ const logger = require('../../config/logger');
  * Leave applications and the log of their decisions. Idempotent - safe to run on every boot.
  *  - profile_ids: every employee profile of the person, so a leave is found from any of them
  *  - approval_chain: employee ids of the reporting line when the leave was sent, current_approver_id: whose turn it is
+ *  - day_breakdown: [{ date, type: FULL_DAY | FIRST_HALF | SECOND_HALF, days: 1 | 0.5 }], working days only. NULL on older rows: worked out when read
  *  - attendance_result: which days were written to attendance on approval, and which were left alone
  * A table that was created by hand from the first version gets the missing columns.
  */
@@ -42,6 +43,7 @@ async function migrateLeaveApplications() {
       ADD COLUMN IF NOT EXISTS decided_by UUID REFERENCES users(id) ON DELETE SET NULL,
       ADD COLUMN IF NOT EXISTS decided_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS attendance_result JSONB,
+      ADD COLUMN IF NOT EXISTS day_breakdown JSONB,
       ADD COLUMN IF NOT EXISTS deleted_by_employee BOOLEAN NOT NULL DEFAULT false,
       ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ
   `);
@@ -53,13 +55,17 @@ async function migrateLeaveApplications() {
     WHERE leave_type IS NULL
   `);
   await db.query(`ALTER TABLE employee_leave_applications ALTER COLUMN leave_type SET NOT NULL`);
+  // The first version of this rule knew no mixed days and no withdrawn applications
   await db.query(`
     DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'employee_leave_applications'::regclass AND conname = 'leave_applications_valid' AND pg_get_constraintdef(oid) NOT LIKE '%MIXED%') THEN
+        ALTER TABLE employee_leave_applications DROP CONSTRAINT leave_applications_valid;
+      END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'employee_leave_applications'::regclass AND conname = 'leave_applications_valid') THEN
         ALTER TABLE employee_leave_applications ADD CONSTRAINT leave_applications_valid CHECK (
-          status IN ('PENDING_APPROVAL', 'PENDING_SUPER_ADMIN', 'APPROVED', 'REJECTED')
+          status IN ('PENDING_APPROVAL', 'PENDING_SUPER_ADMIN', 'APPROVED', 'REJECTED', 'CANCELLED')
           AND start_date <= end_date
-          AND (leave_type = 'FULL_DAY' OR (leave_type = 'HALF_DAY' AND start_date = end_date))
+          AND (leave_type IN ('FULL_DAY', 'MIXED') OR (leave_type = 'HALF_DAY' AND start_date = end_date))
         ) NOT VALID;
       END IF;
     END $$

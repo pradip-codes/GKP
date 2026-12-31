@@ -1,5 +1,5 @@
 /**
- * Leave applications on real SQL: who may do what, dates, overlaps, two profiles of one person, attendance and salary.
+ * Leave applications on real SQL: who may do what, dates, mixed days, details, withdrawing, overlaps, two profiles of one person, attendance and salary.
  * The database is an in-process Postgres (PGlite) that exists only in memory. Your own database is never opened.
  * PGLITE_DIR: see test_salary_incentive_flow.js.
  */
@@ -69,8 +69,8 @@ stub('../modules/admin/audit.service.js', { logAction: async (user, action, targ
 stub('../middleware/authentication/jwtAuth.middleware.js', (req, res, next) => { req.user = JSON.parse(req.headers['x-user']); next(); });
 
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const [TC, TWIN, TL, MGR, GONE, SOLO, BOSS, NEWBIE] = Array.from({ length: 8 }, (_, i) => id(i + 1));
-const U = { tc: id(101), tl: id(103), mgr: id(104), gone: id(105), solo: id(106), boss: id(107), newbie: id(108), admin: id(150), sub: id(151), senior: id(152), partner: id(153) };
+const [TC, TWIN, TL, MGR, GONE, SOLO, BOSS, NEWBIE, SENIOR] = Array.from({ length: 9 }, (_, i) => id(i + 1));
+const U = { tc: id(101), tl: id(103), mgr: id(104), gone: id(105), solo: id(106), boss: id(107), newbie: id(108), snr: id(109), admin: id(150), sub: id(151), senior: id(152), partner: id(153) };
 const as = (key, role = 'EMPLOYEE', extra = {}) => ({ id: U[key], role, ...extra });
 const admin = as('admin', 'SUPER_ADMIN');
 const sub = as('sub', 'SUPER_ADMIN', { is_sub_admin: true, actual_role: 'SUB_ADMIN' });
@@ -107,13 +107,15 @@ const SCHEMA = `
   INSERT INTO users (id, full_name, role, email, mobile) VALUES
     ('${U.tc}', 'Asha TC', 'EMPLOYEE', 'asha@x.test', '9000000001'), ('${U.tl}', 'Tara TL', 'EMPLOYEE', 'tl@x.test', '9000000003'), ('${U.mgr}', 'Mohan Manager', 'EMPLOYEE', 'mgr@x.test', '9000000004'),
     ('${U.gone}', 'Gita Gone', 'EMPLOYEE', 'gone@x.test', '9000000005'), ('${U.solo}', 'Sam Solo', 'EMPLOYEE', 'solo@x.test', '9000000006'), ('${U.boss}', 'Bala Boss', 'EMPLOYEE', 'boss@x.test', '9000000007'),
-    ('${U.newbie}', 'Nina New', 'EMPLOYEE', 'new@x.test', '9000000008'), ('${U.admin}', 'Admin', 'SUPER_ADMIN', 'admin@x.test', NULL), ('${U.sub}', 'Sub', 'SUB_ADMIN', 'sub@x.test', NULL),
+    ('${U.newbie}', 'Nina New', 'EMPLOYEE', 'new@x.test', '9000000008'), ('${U.snr}', 'Sima Senior', 'EMPLOYEE', 'sima@x.test', '9000000009'), ('${U.admin}', 'Admin', 'SUPER_ADMIN', 'admin@x.test', NULL), ('${U.sub}', 'Sub', 'SUB_ADMIN', 'sub@x.test', NULL),
     ('${U.senior}', 'Senior HR', 'SENIOR_HR', 'shr@x.test', NULL), ('${U.partner}', 'Partner', 'PARTNER', 'p@x.test', NULL);
   INSERT INTO employees (id, user_id, employee_id, full_name, designation, mobile_number, email_id, offered_salary, joining_date, employee_status) VALUES
     ('${TC}', '${U.tc}', 'CAND1', 'Asha TC', 'Telecaller', '9000000001', 'asha@x.test', 30000, '2025-01-01', 'ACTIVE'), ('${TWIN}', NULL, 'EMP1', 'Asha TC', 'Telecaller', '+91 9000000001', 'asha2@x.test', 0, NULL, 'ACTIVE'),
     ('${TL}', '${U.tl}', 'CAND3', 'Tara TL', 'Team Leader', '9000000003', 'tl@x.test', 30000, '2025-01-01', 'ACTIVE'), ('${MGR}', '${U.mgr}', 'CAND4', 'Mohan Manager', 'Manager', '9000000004', 'mgr@x.test', 40000, '2025-01-01', 'ACTIVE'),
     ('${GONE}', '${U.gone}', 'CAND5', 'Gita Gone', 'Senior Manager', '9000000005', 'gone@x.test', 40000, '2025-01-01', 'INACTIVE'), ('${SOLO}', '${U.solo}', 'CAND6', 'Sam Solo', 'Telecaller', '9000000006', 'solo@x.test', 26000, '2025-01-01', 'ACTIVE'),
-    ('${BOSS}', '${U.boss}', 'CAND7', 'Bala Boss', 'Branch Head', '9000000007', 'boss@x.test', 90000, '2025-01-01', 'ACTIVE'), ('${NEWBIE}', '${U.newbie}', 'CAND8', 'Nina New', 'Telecaller', '9000000008', 'new@x.test', 15000, '${shift(today, -2)}', 'ACTIVE');
+    ('${BOSS}', '${U.boss}', 'CAND7', 'Bala Boss', 'Branch Head', '9000000007', 'boss@x.test', 90000, '2025-01-01', 'ACTIVE'), ('${NEWBIE}', '${U.newbie}', 'CAND8', 'Nina New', 'Telecaller', '9000000008', 'new@x.test', 15000, '${shift(today, -2)}', 'ACTIVE'),
+    ('${SENIOR}', '${U.snr}', 'CAND9', 'Sima Senior', 'Senior Manager', '9000000009', 'sima@x.test', 50000, '2025-01-01', 'ACTIVE');
+  UPDATE employees SET department = 'Sales', branch_office = 'pune' WHERE id = '${TC}';
   INSERT INTO employee_hierarchy (employee_id, team_leader_id, manager_id, senior_manager_id, branch_head_id) VALUES
     ('${TWIN}', '${TL}', '${MGR}', '${GONE}', '${BOSS}'), ('${TL}', '${TL}', '${MGR}', NULL, NULL);
 `;
@@ -166,12 +168,19 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
   const clear = () => run('DELETE FROM employee_leave_applications; DELETE FROM employee_attendance; DELETE FROM payroll_records; DELETE FROM admin_working_hour_holidays');
 
   await test('migration: a table made by hand from the first version gets the missing columns', async () => {
-    await run(`DROP TABLE employee_leave_approval_logs; ALTER TABLE employee_leave_applications DROP COLUMN leave_type CASCADE, DROP COLUMN total_days, DROP COLUMN profile_ids, DROP COLUMN decided_by, DROP COLUMN decided_at, DROP COLUMN attendance_result`);
+    await run(`DROP TABLE employee_leave_approval_logs; ALTER TABLE employee_leave_applications DROP COLUMN leave_type CASCADE, DROP COLUMN total_days, DROP COLUMN profile_ids, DROP COLUMN decided_by, DROP COLUMN decided_at, DROP COLUMN attendance_result, DROP COLUMN day_breakdown`);
+    // The rule of the version before mixed days is replaced
+    await run(`ALTER TABLE employee_leave_applications ADD CONSTRAINT leave_applications_valid CHECK (status IN ('PENDING_APPROVAL', 'PENDING_SUPER_ADMIN', 'APPROVED', 'REJECTED')) NOT VALID`);
     await run(`INSERT INTO employee_leave_applications (employee_id, reason, description, half_day_count, full_day_count, start_date, end_date) VALUES ('${SOLO}', 'Other', 'old', 0, 2, '2025-03-03', '2025-03-04'), ('${SOLO}', 'Other', 'old', 1, 0, '2025-03-05', '2025-03-05')`);
     await migrateLeaveApplications();
     const { rows } = await run('SELECT leave_type, total_days::float AS days FROM employee_leave_applications ORDER BY start_date');
     assert.deepStrictEqual(rows, [{ leave_type: 'FULL_DAY', days: 2 }, { leave_type: 'HALF_DAY', days: 0.5 }]);
     await assert.rejects(run(`UPDATE employee_leave_applications SET status = 'MAYBE'`), /leave_applications_valid/);
+    await run(`UPDATE employee_leave_applications SET status = 'CANCELLED', leave_type = 'MIXED' WHERE leave_type = 'FULL_DAY'`);
+    const rule = () => one("SELECT oid FROM pg_constraint WHERE conname = 'leave_applications_valid'");
+    const before = await rule();
+    await migrateLeaveApplications();
+    assert.deepStrictEqual(await rule(), before); // replaced once, not on every start
     await clear();
   });
 
@@ -183,7 +192,7 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
     await send(/end date cannot be before/i, form({ start_date: week, end_date: shift(week, -1) }));
     await send(/one date only/, half(week, 'FIRST_HALF', { end_date: shift(week, 1) }));
     await send(/first half or second half/, half(week, 'EVENING'));
-    await send(/full day or half day/, form({ start_date: week, leave_type: 'YEAR' }));
+    await send(/full day, half day or mixed/, form({ start_date: week, leave_type: 'YEAR' }));
     await send(/leave reason/, form({ start_date: week, reason: 'Holiday' }));
     await send(/describe/, form({ start_date: week, description: ' ' }));
     await send(/180 days ahead/, form({ start_date: shift(today, 181) }));
@@ -246,7 +255,6 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
     await refused(403, /not waiting for your approval/, as('mgr'), 'POST', `/approvals/${leave.id}/action`, { action: 'APPROVE' });
     await refused(403, /not waiting for your approval/, as('solo'), 'POST', `/approvals/${leave.id}/action`, { action: 'APPROVE' });
     await refused(403, /your own leave/, as('tc'), 'POST', `/approvals/${leave.id}/action`, { action: 'APPROVE' });
-    await refused(400, /why the leave is rejected/, as('tl'), 'POST', `/approvals/${leave.id}/action`, { action: 'REJECT' });
     assert.strictEqual((await decide(as('tl'), leave)).status, 'PENDING_APPROVAL');
     await run(`UPDATE employees SET employee_status = 'INACTIVE' WHERE id = '${BOSS}'`); // left meanwhile
     assert.strictEqual((await decide(as('mgr'), leave)).status, 'PENDING_SUPER_ADMIN');
@@ -282,6 +290,8 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
       assert.deepStrictEqual([list.rows.length, list.can_decide], [1, false]);
       for (const action of ['APPROVE', 'REJECT']) await refused(403, /only view/, who, 'POST', `/approvals/${leave.id}/action`, { action, remark: 'x' });
       await refused(403, /only view/, who, 'GET', `/${leave.id}/medical-report`);
+      const seen = await good(who, 'GET', `/${leave.id}/details`);
+      assert.deepStrictEqual([seen.has_medical_report, seen.can_open_report, seen.can_decide], [true, false, false]);
     }
     const service = require('../modules/leave/leave.service');
     await assert.rejects(service.decide(sub, leave.id, { action: 'APPROVE' }), /only view/);
@@ -290,17 +300,26 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
     await clear();
   });
 
-  await test('files and access: no file in any answer, only the employee and the Super Admin open it', async () => {
+  await test('files and access: no file in any answer; the employee, the reporting line and the Super Admin open it', async () => {
     const sent = await call(as('tc'), 'POST', '/', form({ start_date: week, reason: 'Medical Emergency' }, PDF));
     const leave = sent.body.data;
-    const answers = [sent, await call(as('tc'), 'GET', '/my'), await call(as('tl'), 'GET', '/approvals/pending'), await call(admin, 'GET', '/admin/all?status=PENDING_APPROVAL')];
+    const answers = [sent, await call(as('mgr'), 'GET', `/${leave.id}/details`), await call(as('tc'), 'GET', '/my'), await call(as('tl'), 'GET', '/approvals/pending'), await call(admin, 'GET', '/admin/all?status=PENDING_APPROVAL')];
     answers.forEach((a) => { assert.strictEqual(a.status, 200); assert.ok(!/secret-diagnosis|"medical_report"|my report/.test(a.text) && !a.text.includes(PDF.toString('base64')) && !a.text.includes('"type":"Buffer"'), a.text); });
-    assert.strictEqual(answers[2].body.data[0].has_medical_report, true);
-    for (const who of [as('tc'), admin]) {
+    assert.strictEqual(answers[3].body.data[0].has_medical_report, true);
+    await run(`UPDATE employee_hierarchy SET senior_manager_id = '${SENIOR}' WHERE employee_id = '${TWIN}'`);
+    await run(`UPDATE employee_leave_applications SET approval_chain = '["${TL}", "${MGR}", "${SENIOR}", "${BOSS}"]'`);
+    // Team Leader, Manager, Senior Manager and Branch Head, whoever's turn it is
+    for (const who of [as('tc'), as('tl'), as('mgr'), as('snr'), as('boss'), admin]) {
+      const seen = await good(who, 'GET', `/${leave.id}/details`);
+      assert.deepStrictEqual([seen.can_open_report, seen.can_decide], [true, [U.tl, U.admin].includes(who.id)]);
       const res = await call(who, 'GET', `/${leave.id}/medical-report`);
       assert.deepStrictEqual([res.status, res.text, res.headers.get('content-type'), res.headers.get('cache-control')], [200, PDF.toString(), 'application/pdf', 'private, no-store']);
     }
-    for (const who of [as('tl'), as('solo')]) await refused(404, /not found/, who, 'GET', `/${leave.id}/medical-report`);
+    for (const url of ['medical-report', 'details']) await refused(404, /not found/, as('solo'), 'GET', `/${leave.id}/${url}`);
+    await run(`UPDATE employees SET employee_status = 'INACTIVE' WHERE id = '${BOSS}'`); // an approver who left
+    for (const url of ['medical-report', 'details']) await refused(404, /not found/, as('boss'), 'GET', `/${leave.id}/${url}`);
+    await run(`UPDATE employees SET employee_status = 'ACTIVE' WHERE id = '${BOSS}'; UPDATE employee_hierarchy SET senior_manager_id = '${GONE}' WHERE employee_id = '${TWIN}'`);
+    for (const who of [as('partner', 'PARTNER'), as('senior', 'SENIOR_HR')]) for (const url of ['medical-report', 'details']) assert.strictEqual((await call(who, 'GET', `/${leave.id}/${url}`)).status, 403);
     for (const who of [as('tc'), as('partner', 'PARTNER'), as('senior', 'SENIOR_HR')]) assert.strictEqual((await call(who, 'GET', '/admin/all')).status, 403);
     assert.strictEqual((await call(as('partner', 'PARTNER'), 'POST', '/', form({ start_date: week }))).status, 403);
     assert.deepStrictEqual(await good(as('solo'), 'GET', '/my'), []);
@@ -326,7 +345,7 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
     const leave = await apply(as('tc'), form({ start_date: week, end_date: day(7) }));
     await run(`INSERT INTO employee_attendance (employee_id, attendance_date, check_in_time, status) VALUES ('${TWIN}', '${day(1)}', NOW(), 'PRESENT'), ('${TC}', '${day(2)}', NULL, 'ABSENT'), ('${TWIN}', '${day(3)}', NULL, 'PRESENT')`);
     const res = await decide(admin, leave);
-    assert.deepStrictEqual(res.attendance, { status: 'LEAVE', written: [week, day(2), day(5), day(7)], skipped: [day(1), day(3)] });
+    assert.deepStrictEqual(res.attendance, { written: [week, day(2), day(5), day(7)], skipped: [day(1), day(3)], leave: 4, half_day: 0 });
     assert.match(res.warning, new RegExp(`already saved for these days: ${[day(1), day(3)].map((d) => d.split('-').reverse().join('-')).join(', ')}`));
     const rows = await attendance(week, day(7));
     assert.deepStrictEqual(rows.map((r) => [r.day, r.employee_id === TC ? 'TC' : 'TWIN', r.status]), [[week, 'TC', 'LEAVE'], [day(1), 'TWIN', 'PRESENT'], [day(2), 'TC', 'LEAVE'], [day(3), 'TWIN', 'PRESENT'], [day(5), 'TC', 'LEAVE'], [day(7), 'TC', 'LEAVE']]);
@@ -345,6 +364,131 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
     const res = await decide(admin, next);
     assert.match(res.warning, /already saved/);
     assert.strictEqual((await attendance(shift(week, 1)))[0].status, 'LATE');
+    await clear();
+  });
+
+  const mixed = (start, end, days, changes = {}) => form({ leave_type: 'MIXED', start_date: start, end_date: end, day_breakdown: JSON.stringify(Object.entries(days).map(([date, type]) => ({ date, type }))), ...changes });
+
+  await test('mixed days: second half + full day = 1.5, written as HALF_DAY and LEAVE', async () => {
+    const next = shift(week, 1);
+    const leave = await apply(as('tc'), mixed(week, next, { [week]: 'SECOND_HALF', [next]: 'FULL_DAY' }, { total_days: 99 }));
+    assert.strictEqual(leave.total_days, 1.5);
+    assert.match(leave.message, /1\.5 days/);
+    const saved = await one('SELECT leave_type, total_days::float AS total, full_day_count AS f, half_day_count::float AS h, day_breakdown FROM employee_leave_applications');
+    assert.deepStrictEqual(saved, { leave_type: 'MIXED', total: 1.5, f: 1, h: 1, day_breakdown: [{ date: week, type: 'SECOND_HALF', days: 0.5 }, { date: next, type: 'FULL_DAY', days: 1 }] });
+    assert.deepStrictEqual((await good(as('tl'), 'GET', `/${leave.id}/details`)).days, saved.day_breakdown);
+    const res = await decide(admin, leave);
+    assert.match(res.message, /Leave: 1 day, Half Day: 1 day/);
+    assert.deepStrictEqual((await attendance(week, next)).map((r) => [r.day, r.status]), [[week, 'HALF_DAY'], [next, 'LEAVE']]);
+    await clear();
+  });
+
+  await test('mixed days: weekly offs and holidays are left out, a check-in stays, a later holiday is not written', async () => {
+    const day = (n) => shift(week, n);
+    await run(`INSERT INTO admin_working_hour_holidays (holiday_date) VALUES ('${day(4)}')`);
+    const { days } = await good(as('tc'), 'GET', `/calendar?start_date=${day(3)}&end_date=${day(8)}`);
+    assert.deepStrictEqual(days.map((d) => d.off), [null, 'HOLIDAY', null, 'WEEKLY_OFF', null, null]);
+    // Friday (holiday) and Sunday are named, but do not count
+    const leave = await apply(as('tc'), mixed(day(3), day(8), { [day(3)]: 'FIRST_HALF', [day(4)]: 'FULL_DAY', [day(5)]: 'FULL_DAY', [day(6)]: 'FULL_DAY', [day(7)]: 'SECOND_HALF', [day(8)]: 'FULL_DAY' }));
+    assert.strictEqual(leave.total_days, 3);
+    await run(`INSERT INTO employee_attendance (employee_id, attendance_date, check_in_time, status) VALUES ('${TWIN}', '${day(3)}', NOW(), 'PRESENT'); INSERT INTO admin_working_hour_holidays (holiday_date) VALUES ('${day(8)}')`);
+    const res = await decide(admin, leave);
+    assert.deepStrictEqual(res.attendance, { written: [day(5), day(7)], skipped: [day(3)], leave: 1, half_day: 1 });
+    assert.deepStrictEqual((await attendance(week, day(9))).map((r) => [r.day, r.status]), [[day(3), 'PRESENT'], [day(5), 'LEAVE'], [day(7), 'HALF_DAY']]);
+    await clear();
+  });
+
+  await test('mixed days: every working day needs a valid choice; past full days only for sick leave', async () => {
+    const next = shift(week, 1);
+    const send = (words, data) => refused(400, words, as('solo'), 'POST', '/', data);
+    await send(/for each day/, form({ leave_type: 'MIXED', start_date: week, end_date: next }));
+    await send(/for each day/, form({ leave_type: 'MIXED', start_date: week, end_date: next, day_breakdown: '{"a":1}' }));
+    await send(/for each day/, mixed(week, next, { [week]: 'EVENING', [next]: 'FULL_DAY' }));
+    await send(/only be chosen once/, form({ leave_type: 'MIXED', start_date: week, end_date: next, day_breakdown: JSON.stringify([{ date: week, type: 'FULL_DAY' }, { date: week, type: 'FIRST_HALF' }]) }));
+    await send(new RegExp(`for ${next.split('-').reverse().join('-')}`), mixed(week, next, { [week]: 'FIRST_HALF' }));
+    const [from, to] = [pastDay(1), pastDay()];
+    await send(/Past dates are only possible/, mixed(from, to, { [from]: 'FIRST_HALF', [to]: 'FULL_DAY' }));
+    assert.strictEqual((await apply(as('solo'), mixed(from, to, { [from]: 'FIRST_HALF', [to]: 'SECOND_HALF' }))).total_days, 1);
+    await clear();
+    assert.strictEqual((await apply(as('solo'), mixed(from, to, { [from]: 'FIRST_HALF', [to]: 'FULL_DAY' }, { reason: 'Medical Emergency' }))
+      .catch((e) => e.message)).includes('medical report is required'), true);
+    assert.strictEqual((await good(as('solo'), 'POST', '/', (() => { const f = mixed(from, to, { [from]: 'FIRST_HALF', [to]: 'FULL_DAY' }, { reason: 'Medical Emergency' }); f.append('medical_report', new Blob([PDF], { type: 'application/pdf' }), 'r.pdf'); return f; })())).total_days, 1.5);
+    await clear();
+    // Saved as what they are
+    await apply(as('solo'), mixed(week, next, { [week]: 'FULL_DAY', [next]: 'FULL_DAY' }));
+    await apply(as('solo'), mixed(shift(week, 2), shift(week, 2), { [shift(week, 2)]: 'SECOND_HALF' }));
+    assert.deepStrictEqual((await run('SELECT leave_type, half_day_session AS s FROM employee_leave_applications ORDER BY start_date')).rows, [{ leave_type: 'FULL_DAY', s: null }, { leave_type: 'HALF_DAY', s: 'SECOND_HALF' }]);
+    for (const url of [`start_date=${week}`, `start_date=${week}&end_date=${shift(week, -1)}`, `start_date=${week}&end_date=${shift(week, 400)}`]) assert.strictEqual((await call(as('solo'), 'GET', `/calendar?${url}`)).status, 400);
+    await clear();
+  });
+
+  await test('withdraw: only the own pending leave, at every stage; it blocks nothing and cannot be decided any more', async () => {
+    const leave = await apply(as('tc'), form({ start_date: week }));
+    for (const who of [as('tl'), as('solo')]) await refused(404, /not found/, who, 'POST', `/${leave.id}/withdraw`);
+    assert.strictEqual((await call(admin, 'POST', `/${leave.id}/withdraw`)).status, 403);
+    await decide(as('tl'), leave, 'APPROVE', 'Fine with me');
+    assert.strictEqual((await good(as('tc'), 'POST', `/${leave.id}/withdraw`)).status, 'CANCELLED');
+    await refused(409, /already withdrawn/, as('tc'), 'POST', `/${leave.id}/withdraw`);
+    await refused(409, /already withdrawn/, admin, 'POST', `/approvals/${leave.id}/action`, { action: 'APPROVE' });
+    assert.strictEqual((await call(as('mgr'), 'POST', `/approvals/${leave.id}/action`, { action: 'APPROVE' })).status, 409);
+    assert.deepStrictEqual([(await good(as('mgr'), 'GET', '/approvals/pending')).length, (await attendance(week)).length, (await good(admin, 'GET', '/admin/all?status=CANCELLED')).rows.length], [0, 0, 1]);
+    const { timeline } = await good(as('tc'), 'GET', `/${leave.id}/details`);
+    assert.deepStrictEqual(timeline.map((s) => s.state), ['DONE', 'APPROVED', 'SKIPPED', 'SKIPPED', 'CANCELLED']);
+    assert.ok(timeline.at(-1).at);
+    await good(as('tc'), 'DELETE', `/${leave.id}`);
+    // The same day again, now with the Super Admin; approved leave stays
+    const again = await apply(as('tc'), form({ start_date: week }));
+    await run(`UPDATE employee_leave_applications SET status = 'PENDING_SUPER_ADMIN' WHERE id = '${again.id}'`);
+    await good(as('tc'), 'POST', `/${again.id}/withdraw`);
+    const third = await apply(as('tc'), form({ start_date: week }));
+    await decide(admin, third);
+    await refused(409, /already approved/, as('tc'), 'POST', `/${third.id}/withdraw`);
+    // At the same moment as the approval: one wins
+    const race = await apply(as('tc'), form({ start_date: shift(week, 1) }));
+    const both = await Promise.all([call(as('tc'), 'POST', `/${race.id}/withdraw`), call(admin, 'POST', `/approvals/${race.id}/action`, { action: 'APPROVE' })]);
+    assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 409]);
+    assert.strictEqual((await attendance(shift(week, 1))).length, both[1].status === 200 ? 1 : 0);
+    await clear();
+  });
+
+  await test('details: employee, timeline with names, times and remarks; remarks in the own list; a remark is optional', async () => {
+    const leave = await apply(as('tc'), form({ start_date: week }));
+    let seen = await good(as('tl'), 'GET', `/${leave.id}/details`);
+    assert.deepStrictEqual([seen.employee_name, seen.employee_code, seen.designation, seen.department, seen.branch, seen.reason, seen.description], ['Asha TC', 'CAND1', 'Telecaller', 'Sales', 'PUNE', 'Personal Work', 'Family visit']);
+    assert.deepStrictEqual(seen.timeline.map((s) => [s.role, s.name, s.state]), [['Employee', 'Asha TC', 'DONE'], ['Team Leader', 'Tara TL', 'WAITING'], ['Manager', 'Mohan Manager', 'UPCOMING'], ['Branch Head', 'Bala Boss', 'UPCOMING'], ['Super Admin', null, 'UPCOMING']]);
+    await decide(as('tl'), leave, 'APPROVE', 'Team is covered');
+    await decide(as('mgr'), leave);
+    await decide(admin, leave, 'APPROVE', 'Enjoy'); // the Branch Head was next
+    seen = await good(as('tc'), 'GET', `/${leave.id}/details`);
+    assert.deepStrictEqual(seen.timeline.map((s) => [s.role, s.name, s.state, s.remark, Boolean(s.at)]), [['Employee', 'Asha TC', 'DONE', null, true], ['Team Leader', 'Tara TL', 'APPROVED', 'Team is covered', true],
+      ['Manager', 'Mohan Manager', 'APPROVED', null, true], ['Branch Head', 'Bala Boss', 'SKIPPED', null, false], ['Super Admin', 'Admin', 'APPROVED', 'Enjoy', true]]);
+    assert.deepStrictEqual((await good(as('tc'), 'GET', '/my'))[0].remarks.map((r) => [r.by, r.role, r.action, r.remark]), [['Tara TL', 'APPROVER', 'APPROVE', 'Team is covered'], ['Admin', 'SUPER_ADMIN', 'APPROVE', 'Enjoy']]);
+    const other = await apply(as('tc'), form({ start_date: shift(week, 1) }));
+    assert.strictEqual((await decide(as('tl'), other, 'REJECT')).status, 'REJECTED');
+    assert.deepStrictEqual((await good(as('tl'), 'GET', `/${other.id}/details`)).timeline.map((s) => s.state), ['DONE', 'REJECTED', 'SKIPPED', 'SKIPPED']);
+    await clear();
+  });
+
+  await test('summary: approved days of this month and this year and pending ones, over both profiles', async () => {
+    const year = today.slice(0, 4);
+    const month = today.slice(0, 7);
+    const january = month.endsWith('-01');
+    let old = `${month}-01`; // from before day_breakdown, so it has to be a working day
+    while (weekday(old) !== 1) old = shift(old, 1);
+    const save = (employee, status, days, type = 'MIXED') => run(`INSERT INTO employee_leave_applications (employee_id, profile_ids, leave_type, total_days, reason, description, half_day_session, start_date, end_date, status, day_breakdown)
+      VALUES ($1, '{}', $2, 1, 'Other', 'x', 'FIRST_HALF', $3::date, $4::date, $5, $6::jsonb)`, [employee, type, days[0][0], days.at(-1)[0], status, type === 'MIXED' ? JSON.stringify(days.map(([date, t]) => ({ date, type: t, days: t === 'FULL_DAY' ? 1 : 0.5 }))) : null]);
+    await save(TC, 'APPROVED', [[`${month}-10`, 'FULL_DAY'], [`${month}-11`, 'SECOND_HALF']]);
+    await save(TWIN, 'APPROVED', [[old]], 'HALF_DAY');
+    await save(TC, 'APPROVED', [[`${year - 1}-12-31`, 'FULL_DAY'], [`${year}-01-01`, 'FULL_DAY']]); // one day of it is in this year
+    await save(TC, 'APPROVED', [[`${year - 1}-06-02`, 'FULL_DAY']]);
+    await save(TC, 'REJECTED', [[`${month}-12`, 'FULL_DAY']]);
+    await save(TC, 'CANCELLED', [[`${month}-13`, 'FULL_DAY']]);
+    await save(SOLO, 'APPROVED', [[`${month}-14`, 'FULL_DAY']]);
+    const next = shift(week, 1);
+    const leave = await apply(as('tc'), mixed(week, next, { [week]: 'SECOND_HALF', [next]: 'FULL_DAY' }));
+    assert.deepStrictEqual((await good(as('tl'), 'GET', `/${leave.id}/details`)).summary, {
+      month, year, approved_month: january ? { days: 3, applications: 3 } : { days: 2, applications: 2 }, approved_year: { days: 3, applications: 3 }, pending: { days: 1.5, applications: 1 }
+    });
     await clear();
   });
 
@@ -395,12 +539,25 @@ const PDF = Buffer.from('%PDF-1.4 secret-diagnosis');
     await clear();
   });
 
+  await test('salary: mixed days over the end of the year, 31 Dec second half + 1 Jan full day, reach both pending payrolls', async () => {
+    const lop = async () => (await run(`SELECT month, lop_days::float AS lop, leave_days::float AS leave FROM payroll_records WHERE employee_id = '${SOLO}' ORDER BY year, month`)).rows;
+    await scope.run({ open: false }, () => payroll.generateMonthlyPayroll(2025, 12, [SOLO], U.admin));
+    await scope.run({ open: false }, () => payroll.generateMonthlyPayroll(2026, 1, [SOLO], U.admin));
+    const [december, january] = await lop();
+    const leave = await one(`INSERT INTO employee_leave_applications (employee_id, profile_ids, leave_type, total_days, reason, description, start_date, end_date, day_breakdown)
+      VALUES ('${SOLO}', ARRAY['${SOLO}']::uuid[], 'MIXED', 1.5, 'Other', 'New Year', '2025-12-31', '2026-01-01', '[{"date":"2025-12-31","type":"SECOND_HALF","days":0.5},{"date":"2026-01-01","type":"FULL_DAY","days":1}]') RETURNING id`);
+    assert.match((await decide(admin, leave)).message, /Pending payrolls calculated again: 2/);
+    assert.deepStrictEqual((await attendance('2025-12-31', '2026-01-01')).map((r) => r.status), ['HALF_DAY', 'LEAVE']);
+    assert.deepStrictEqual(await lop(), [{ month: 12, lop: december.lop - 0.5, leave: december.leave }, { month: 1, lop: january.lop - 1, leave: january.leave + 1 }]);
+    await clear();
+  });
+
   await test('own history: only decided leave can be removed, and the Super Admin keeps it', async () => {
     const leave = await apply(as('tc'), form({ start_date: week }));
-    await refused(400, /Only approved or rejected/, as('tc'), 'DELETE', `/${leave.id}`);
+    await refused(400, /Only approved, rejected or withdrawn/, as('tc'), 'DELETE', `/${leave.id}`);
     await decide(as('tl'), leave, 'REJECT', 'Too many away');
     assert.strictEqual((await good(as('tc'), 'GET', '/my'))[0].rejection_remark, 'Too many away');
-    await refused(400, /Only approved or rejected/, as('solo'), 'DELETE', `/${leave.id}`);
+    await refused(400, /Only approved, rejected or withdrawn/, as('solo'), 'DELETE', `/${leave.id}`);
     await good(as('tc'), 'DELETE', `/${leave.id}`);
     assert.deepStrictEqual([(await good(as('tc'), 'GET', '/my')).length, (await good(admin, 'GET', '/admin/all?status=REJECTED&search=asha')).rows.length, (await good(admin, 'GET', '/admin/all?status=REJECTED&search=100%25')).rows.length], [0, 1, 0]);
     assert.ok(audits.some((a) => a.action === 'LEAVE_REJECTED') && audits.some((a) => a.action === 'LEAVE_APPROVED'));
