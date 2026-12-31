@@ -54,6 +54,7 @@ const EmployeeContests = lazy(() => import('../modules/employee/contests/Employe
 const EmployeeMySalary = lazy(() => import('../modules/employee/payroll/EmployeeMySalary'));
 const PromotionRequestPage = lazy(() => import('../modules/promotions/PromotionRequestPage'));
 const EmployeeHrDepartment = lazy(() => import('../modules/employee/hr/EmployeeHrDepartment'));
+const EmployeeLeaveApplications = lazy(() => import('../modules/employee/leave/EmployeeLeaveApplications'));
 const EmployeePayslip = lazy(() => import('../modules/employee/payroll/EmployeePayslip'));
 const CandidateMyAssessment = lazy(() => import('../modules/employee/CandidateMyAssessment'));
 const EmployeeDocumentsReports = lazy(() => import('../modules/employee/payroll/EmployeeDocumentsReports'));
@@ -133,6 +134,7 @@ const AdminWorkingHours = lazy(() => import('../modules/super-admin/working-hour
 const SuperAdminViewMessages = lazy(() => import('../modules/super-admin/messenger/SuperAdminViewMessages'));
 const SuperAdminWhatsApp = lazy(() => import('../modules/super-admin/whatsapp/SuperAdminWhatsApp'));
 const SuperAdminAttendanceDashboard = lazy(() => import('../modules/super-admin/attendance/SuperAdminAttendanceDashboard'));
+const SuperAdminLeaveApplications = lazy(() => import('../modules/super-admin/leave/SuperAdminLeaveApplications'));
 
 
 // Partner Pages
@@ -382,6 +384,7 @@ const AppRoutes = () => {
             <Route path="/employee/insurance/:insuranceTypeSlug/product" element={<PartnerEntityDetail />} />
             <Route path="/employee/applications" element={<EmployeeApplications />} />
             <Route path="/employee/hr-department" element={<EmployeeHrDepartment />} />
+            <Route path="/employee/leave-applications" element={<EmployeeLeaveApplications />} />
             <Route path="/employee/team" element={<MyTeam />} />
             <Route path="/employee/incentives" element={<MyIncentives />} />
             <Route path="/employee/wallet" element={<PartnerWallet />} />
@@ -503,6 +506,7 @@ const AppRoutes = () => {
             <Route path="/super-admin/employees" element={<EmployeeManagement />} />
             <Route path="/super-admin/attendance" element={<SuperAdminAttendanceDashboard />} />
             <Route path="/super-admin/hr" element={<HRDashboard />} />
+            <Route path="/super-admin/leave-applications" element={<SuperAdminLeaveApplications />} />
             <Route path="/super-admin/hr/payslip-requests" element={<HRPayslipRequests />} />
             <Route path="/super-admin/partners" element={<ManagePartners />} />
             <Route path="/super-admin/referrals" element={<EmployeeReferralManagement />} />

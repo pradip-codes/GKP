@@ -772,6 +772,12 @@ const startServer = async () => {
     } catch (promotionsErr) {
       logger.error(`Promotions auto migration failed: ${promotionsErr.message}`);
     }
+    try {
+      const { migrateLeaveApplications } = require('./database/migrations/migrate_leave_applications.js');
+      await migrateLeaveApplications();
+    } catch (leaveErr) {
+      logger.error(`Leave applications auto migration failed: ${leaveErr.message}`);
+    }
     // Birthday emails: their log table, then the hourly job. A problem here must not stop the server.
     try {
       const { migrateBirthdayEmailLog } = require('./database/migrations/migrate_birthday_email_log.js');

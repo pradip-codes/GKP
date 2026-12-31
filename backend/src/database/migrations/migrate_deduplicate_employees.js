@@ -145,6 +145,7 @@ async function migrateDeduplicateEmployees() {
       'employee_salary_structures',
       'employee_payslips',
       'employee_promotions',
+      'employee_leave_applications',
       'applications',
     ];
 
@@ -200,6 +201,7 @@ async function migrateDeduplicateEmployees() {
         await safeExec('sp_hier_mgr', `UPDATE employee_hierarchy SET manager_id = $2 WHERE manager_id = $1`, [dup.id, canonical.id]);
         await safeExec('sp_hier_sm', `UPDATE employee_hierarchy SET senior_manager_id = $2 WHERE senior_manager_id = $1`, [dup.id, canonical.id]);
         await safeExec('sp_hier_bh', `UPDATE employee_hierarchy SET branch_head_id = $2 WHERE branch_head_id = $1`, [dup.id, canonical.id]);
+        await safeExec('sp_leave_appr', `UPDATE employee_leave_applications SET current_approver_id = $2 WHERE current_approver_id = $1`, [dup.id, canonical.id]);
         await safeExec('sp_hier_del', `DELETE FROM employee_hierarchy WHERE employee_id = $1`, [dup.id]);
 
         // 5. Remove duplicate row and backfill any missing link fields on canonical row

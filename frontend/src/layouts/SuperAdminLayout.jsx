@@ -235,6 +235,7 @@ const SuperAdminLayout = () => {
         { path: '/super-admin/partners', label: 'Partners', icon: <Icons.profile size={16} /> },
         { path: '/super-admin/employees', label: 'Employees', icon: <Icons.profile size={16} /> },
         { path: '/super-admin/hr', label: 'HR', icon: <Icons.profile size={16} /> },
+        { path: '/super-admin/leave-applications', label: 'Leave Applications', icon: <Icons.clock size={16} /> },
       ]
     },
     {

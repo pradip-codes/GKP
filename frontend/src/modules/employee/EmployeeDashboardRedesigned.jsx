@@ -1899,6 +1899,94 @@ export default function EmployeeDashboardRedesigned() {
             </div>
             <FaArrowRight style={{ color: C.gold, fontSize: '16px', flexShrink: 0 }} />
           </div>
+
+          {/* Leave Management Card */}
+          <div
+            onClick={() => navigate('/employee/leave-applications')}
+            style={{
+              background: C.card,
+              border: `1px solid ${C.border}`,
+              borderRadius: '16px',
+              padding: '18px 20px',
+              boxShadow: '0 4px 14px rgba(16, 24, 40, 0.04)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+              transition: 'all 0.25s ease',
+              cursor: 'pointer'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'translateY(-3px)';
+              e.currentTarget.style.borderColor = C.green;
+              e.currentTarget.style.boxShadow =
+                '0 8px 22px rgba(0, 138, 96, 0.12)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.borderColor = C.border;
+              e.currentTarget.style.boxShadow =
+                '0 4px 14px rgba(16, 24, 40, 0.04)';
+            }}
+          >
+            <div style={{
+              width: '54px',
+              height: '54px',
+              borderRadius: '14px',
+              background: C.greenLight,
+              color: C.green,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '22px',
+              flexShrink: 0
+            }}>
+              <FaCalendarCheck />
+            </div>
+
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                marginBottom: '4px'
+              }}>
+                <span style={{
+                  fontSize: '15px',
+                  fontWeight: 700,
+                  color: C.text
+                }}>
+                  Leave Management
+                </span>
+
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  padding: '2px 8px',
+                  borderRadius: '10px',
+                  background: C.greenLight,
+                  color: C.green
+                }}>
+                  Apply
+                </span>
+              </div>
+
+              <div style={{
+                fontSize: '13px',
+                color: C.textMid,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}>
+                Submit and track leave applications
+              </div>
+            </div>
+
+            <FaArrowRight style={{
+              color: C.green,
+              fontSize: '16px',
+              flexShrink: 0
+            }} />
+          </div>
         </div>
 
         <MyTargetsThisMonth />

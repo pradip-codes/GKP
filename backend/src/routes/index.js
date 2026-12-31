@@ -59,6 +59,7 @@ router.use('/hr',               hrRoute);
 router.use('/senior-hr',        require('../modules/senior-hr/senior-hr.routes.js'));
 router.use('/promotions',       require('../modules/promotions/promotion.routes.js'));
 router.use('/employees',        employeeManagementRoute);
+router.use('/employee/leave',   require('../modules/leave/leave.routes.js')); // before /employee: usable without a check-in
 router.use('/employee',         employeeRoute);
 router.use('/chatbot',          chatbotRoute);
 

@@ -29,6 +29,7 @@ export const useAttendanceGate = () => useContext(AttendanceGateContext);
  * These mirror the backend requireDayUnlocked EXEMPT_PATHS — a newly onboarded
  * employee completes Joining Form -> Terms -> KYC -> Face Enrollment first,
  * then marks attendance. The gate still locks every work route until then.
+ * Leave is here too: staff apply for it from home, on a day without a check-in.
  */
 const ONBOARDING_BYPASS_PATHS = [
   '/employee/joining-form',
@@ -36,7 +37,8 @@ const ONBOARDING_BYPASS_PATHS = [
   '/employee/kyc',
   '/employee/face-verification',
   '/employee/verification',
-  '/employee/verification-status'
+  '/employee/verification-status',
+  '/employee/leave-applications'
 ];
 
 /**
@@ -469,6 +471,13 @@ export default function AttendanceGate({ children }) {
   const renderLockedLayout = (content) => (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#F5F8F7' }}>
       <LockedHeader user={user} onLogout={handleLogout} />
+      {/* The leave page opens without a check-in, but not while the day status is unknown */}
+      {dayState !== 'ERROR' && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', flexWrap: 'wrap', padding: '8px 16px', background: '#E8F7EF', fontSize: '13px', color: '#1E293B' }}>
+          <span>Need a day off?</span>
+          <button type="button" onClick={() => navigate('/employee/leave-applications')} style={{ minHeight: '32px', padding: '4px 12px', borderRadius: '8px', border: '1px solid #007552', background: '#FFFFFF', color: '#007552', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>Apply for leave</button>
+        </div>
+      )}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         {content}
       </div>

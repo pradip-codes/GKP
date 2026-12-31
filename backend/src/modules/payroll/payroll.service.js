@@ -1018,6 +1018,7 @@ module.exports = {
   countWorkingDays,
   computeProfessionalTax,
   resolveSalaryStructure,
+  getWorkCalendar,
   getAttendanceSummary,
   getMonthIncentive,
   getMonthOvertime,
