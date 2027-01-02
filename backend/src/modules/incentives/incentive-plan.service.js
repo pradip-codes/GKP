@@ -137,13 +137,21 @@ const departmentOptions = (staff) => {
   return { teams: TEAM_DEPARTMENTS, others: [...others.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })) };
 };
 
-/** Ids of the banks that offer a credit card, and of those that offer a Loan on Card (active products only). */
+const CARD_CATEGORIES = ['credit_card', 'co_branded_card', 'fd_card'];
+const LOAN_ON_CARD_CATEGORIES = ['loc_eoc', 'loan_on_credit_card', 'smart_emi', 'card_on_loan'];
+/** Ids of the banks with an active card product, and of those with an active Loan on Card product. */
 const offeringBankIds = async () => {
   const { rows } = await query(`
-    SELECT DISTINCT LOWER(p.bank_id::text) AS id, to_jsonb(p)->>'category' = 'credit_card' AS card FROM products p
-    WHERE p.bank_id IS NOT NULL AND to_jsonb(p)->>'category' IN ('credit_card', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'card_on_loan') AND COALESCE(to_jsonb(p)->>'is_active', 'true') = 'true'`);
+    SELECT DISTINCT LOWER(p.bank_id::text) AS id, to_jsonb(p)->>'category' = ANY($1::text[]) AS card FROM products p
+    WHERE p.bank_id IS NOT NULL AND to_jsonb(p)->>'category' = ANY($2::text[]) AND COALESCE(to_jsonb(p)->>'is_active', 'true') = 'true'`, [CARD_CATEGORIES, [...CARD_CATEGORIES, ...LOAN_ON_CARD_CATEGORIES]]);
   const ids = (card) => new Set(rows.filter((r) => r.card === card).map((r) => r.id));
   return { cards: ids(true), loans: ids(false) };
+};
+
+/** Every bank can have a credit card plan, except one that offers only Loan on Card. A co-brand bank exists for its card, whatever its products say. */
+const isCardBank = (bank, { cards, loans }) => {
+  const id = String(bank.id).toLowerCase();
+  return cards.has(id) || !loans.has(id) || /\bco[\s-]?brand/i.test(bank.name);
 };
 
 const activeBanks = async () => (await query(`SELECT id, name FROM banks WHERE is_active = true ORDER BY name`)).rows;
@@ -155,7 +163,7 @@ const planOptions = async () => {
     data: {
       go_live_month: calc.goLiveMonth(),
       banks: banks.map((b) => ({
-        id: String(b.id), name: b.name, credit_card: offering.cards.has(String(b.id).toLowerCase()), loan_on_card: offering.loans.has(String(b.id).toLowerCase()), category_sets: calc.bankCategorySets(b.name).map((set) => set.map(([category, rate]) => ({ category, incentive_rate: rate })))
+        id: String(b.id), name: b.name, credit_card: isCardBank(b, offering), loan_on_card: offering.loans.has(String(b.id).toLowerCase()), category_sets: calc.bankCategorySets(b.name).map((set) => set.map(([category, rate]) => ({ category, incentive_rate: rate })))
       })),
       departments: departmentOptions(staff),
       employees: staff

@@ -113,7 +113,7 @@ const test = async (name, work) => {
     assert.deepStrictEqual(of('Bob'), [['Backend', [AXIS]]]);
     assert.deepStrictEqual(of('Cara'), [[null, []]]);
     assert.deepStrictEqual((await plans.planOptions()).data.departments.teams, ['SPT'], 'offered also while nobody is in it');
-    assert.deepStrictEqual(banks.map((b) => [b.name, b.credit_card, b.loan_on_card]), [['Axis Bank', false, false], ['HDFC Bank', false, true]]);
+    assert.deepStrictEqual(banks.map((b) => [b.name, b.credit_card, b.loan_on_card]), [['Axis Bank', true, false], ['HDFC Bank', false, true]]);
   });
 
   await test('the department filter has no banks; sales staff are found by every way a bank is saved', async () => {
@@ -129,10 +129,23 @@ const test = async (name, work) => {
     assert.deepStrictEqual(employees.filter((e) => e.sales).map((e) => e.name), ['Ann', 'X44', 'X45', 'X46', 'X47', 'X50', 'X51', 'X52']);
     const bankIds = Object.fromEntries(employees.map((e) => [e.name, e.bank_ids]));
     assert.deepStrictEqual([bankIds.X45, bankIds.X50, bankIds.X51, bankIds.X41, bankIds.X48], [[HDFC], [AU], [RBL], [], []]);
-    assert.deepStrictEqual(banks.map((b) => [b.name, b.credit_card, b.loan_on_card]), [['AU Bank', false, false], ['Axis Bank', false, false], ['HDFC Bank', true, true], ['IT Bank', false, false], ['RBL Bank', true, true]]);
+    assert.deepStrictEqual(banks.map((b) => [b.name, b.credit_card, b.loan_on_card]), [['AU Bank', true, false], ['Axis Bank', true, false], ['HDFC Bank', true, true], ['IT Bank', true, false], ['RBL Bank', true, true]]);
     await query('DELETE FROM employees WHERE id = ANY($1::uuid[])', [[id(54), ...staff.map(([, n]) => id(n))]]);
     await query('DELETE FROM products WHERE id = ANY($1::uuid[])', [[61, 62, 63, 64].map(id)]);
     await query('DELETE FROM banks WHERE id = ANY($1::uuid[])', [[RBL, AU, OLD, IT_BANK]]);
+  });
+
+  await test('Credit Card offers co-brand banks and every other bank, but not one with only Loan on Card', async () => {
+    const names = ['Tata Co-Brand SBI', 'Tata Cobrand HDFC', 'FD Card Bank', 'Loan Only Bank', 'Archived Card Bank', 'Inactive Bank'];
+    for (const [i, name] of names.entries()) await query('INSERT INTO banks (id, name, is_active) VALUES ($1, $2, $3)', [id(71 + i), name, name !== 'Inactive Bank']);
+    // [bank, category, active]
+    const products = [[71, 'co_branded_card', true], [72, 'loc_eoc', true], [74, 'loc_eoc', true], [75, 'credit_card', false], [75, 'loc_eoc', true], [73, 'fd_card', true], [73, 'loc_eoc', true]];
+    for (const [i, [bank, category, active]] of products.entries()) await query('INSERT INTO products (id, bank_id, category, is_active) VALUES ($1, $2, $3, $4)', [id(81 + i), id(bank), category, active]);
+    const { banks } = (await plans.planOptions()).data;
+    assert.deepStrictEqual(banks.filter((b) => b.credit_card).map((b) => b.name), ['Axis Bank', 'FD Card Bank', 'Tata Co-Brand SBI', 'Tata Cobrand HDFC']);
+    assert.deepStrictEqual(banks.filter((b) => b.loan_on_card).map((b) => b.name), ['Archived Card Bank', 'FD Card Bank', 'HDFC Bank', 'Loan Only Bank', 'Tata Cobrand HDFC']);
+    await query('DELETE FROM products WHERE id = ANY($1::uuid[])', [products.map((_, i) => id(81 + i))]);
+    await query('DELETE FROM banks WHERE id = ANY($1::uuid[])', [names.map((_, i) => id(71 + i))]);
   });
 
   for (let i = 0; i < 4; i += 1) await query(`INSERT INTO applications (status, app_file_generated, employee_id, bank_id, approved_at) VALUES ('approved', 'Yes', $1, $2, '2026-12-10T10:00:00Z')`, [ANN, HDFC]);

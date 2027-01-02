@@ -255,8 +255,9 @@ function Slabs({ id, item, onChange, styles, C }) {
   const change = (index, patch) => onChange(slabs.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   const focusCards = (index) => requestAnimationFrame(() => document.getElementById(`${id}-cards-${index}`)?.focus());
   const add = () => {
-    onChange([...slabs.map((s) => ({ ...s, unlimited: false })), { max_target: '', unlimited: true, incentive: '' }]);
-    if (last >= 0 && slabs[last].max_target === '') focusCards(last); // it was unlimited and now needs its number of cards
+    onChange([...slabs.map((s) => ({ ...s, unlimited: false })), { max_target: '', unlimited: false, incentive: '' }]);
+    // The number of cards can be typed at once, first in the slab above when that one has none yet
+    focusCards(last >= 0 && slabs[last].max_target === '' ? last : last + 1);
   };
   const remove = (index) => onChange(slabs.filter((_, i) => i !== index).map((s, i, rest) => (i === rest.length - 1 && s.max_target === '' ? { ...s, unlimited: true } : s)));
   const pill = { display: 'inline-block', padding: '5px 12px', borderRadius: '14px', border: `1px solid ${C.teal}55`, background: `${C.teal}14`, color: C.text, fontSize: '12px', fontWeight: 700, lineHeight: 1.5 };
@@ -270,7 +271,7 @@ function Slabs({ id, item, onChange, styles, C }) {
         const unlimited = isLast && slab.unlimited;
         const empty = slab.max_target === '';
         let note = null;
-        if (empty && !unlimited) note = 'Enter the number of cards or the last card of this slab.';
+        if (empty && !unlimited) note = `Enter the number of cards or the last card of this slab${isLast ? ', or tick Unlimited' : ''}.`;
         else if (isLast && !empty && help) note = 'Cards above this slab would earn nothing. Add another slab, or tick Unlimited.';
         // Number of cards and "To card" are two ways to enter the same limit; `offset` is what the input counts from
         const limit = (offset) => ({
