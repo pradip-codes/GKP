@@ -25,7 +25,7 @@ const productLabel = (category) => PRODUCT_CATEGORIES.find(([value]) => value ==
 const choicesOf = (category, banks, keep) => {
   if (category === 'INSURANCE') return INSURANCE_TYPES;
   const offers = (b) => (category === 'LOAN_ON_CARD' ? b.loan_on_card : b.credit_card);
-  return (banks.some(offers) ? banks.filter((b) => offers(b) || b.id === keep) : banks).map((b) => [b.id, b.name]);
+  return banks.filter((b) => offers(b) || b.id === keep).map((b) => [b.id, b.name]);
 };
 const choiceField = (category) => (category === 'INSURANCE' ? 'insurance_type' : 'bank_id');
 const pickRates = (set) => ({ card_categories: textRates(set), priority_category: set[0]?.category || '' });

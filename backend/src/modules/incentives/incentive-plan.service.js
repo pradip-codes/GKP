@@ -148,11 +148,12 @@ const offeringBankIds = async () => {
   return { cards: ids(true), loans: ids(false) };
 };
 
-/** Every bank can have a credit card plan, except one that offers only Loan on Card. A co-brand bank exists for its card, whatever its products say. */
-const isCardBank = (bank, { cards, loans }) => {
-  const id = String(bank.id).toLowerCase();
-  return cards.has(id) || !loans.has(id) || /\bco[\s-]?brand/i.test(bank.name);
-};
+/**
+ * Banks for a credit card plan: with an active card product, or a co-brand bank by its name.
+ * The "LOC/EOC (Loan on Card & Smart EMI)" entry is never one, whatever products it has.
+ */
+const isCardBank = (bank, { cards }) => !/\bloc\s*\/\s*eoc\b|\bloan\s+on\s+(credit\s+)?card/i.test(bank.name)
+  && (cards.has(String(bank.id).toLowerCase()) || /\bco[\s-]?brand/i.test(bank.name));
 
 const activeBanks = async () => (await query(`SELECT id, name FROM banks WHERE is_active = true ORDER BY name`)).rows;
 
