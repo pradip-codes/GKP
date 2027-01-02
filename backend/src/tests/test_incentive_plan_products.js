@@ -115,6 +115,19 @@ const test = async (name, work) => {
     assert.deepStrictEqual(banks.map((b) => [b.name, b.loan_on_card]), [['Axis Bank', false], ['HDFC Bank', true]]);
   });
 
+  await test('the department filter has every active bank under sales, and all other departments', async () => {
+    const extra = [31, 32, 33, 34, 35].map(id);
+    await query(`INSERT INTO banks (id, name, is_active) VALUES ($1, 'RBL Bank', true), ($2, 'au Small Finance Bank', true), ($3, 'Old Bank', false), ($4, 'RBL', true), ($5, 'IT Bank', true)`, extra);
+    const staff = [['IT', 41], ['HR', 42], ['hr', 43], ['Sales & Support', 44], ['Sales - hdfc', 45], ['Sales - Old Bank', 46], ['Sales - Unknown', 47]];
+    for (const [department, n] of staff) await query(`INSERT INTO employees (id, employee_id, full_name, designation, department) VALUES ($1, $2, $2, 'TC', $3)`, [id(n), `X${n}`, department]);
+    const { departments, employees } = (await plans.planOptions()).data;
+    assert.deepStrictEqual(departments.sales_banks.map((b) => [b.name, [...b.bank_ids].sort()]), [['Sales - au Small Finance Bank', [extra[1]]], ['Sales - Axis Bank', [AXIS]], ['Sales - HDFC Bank', [HDFC]], ['Sales - IT Bank', [extra[4]]], ['Sales - RBL', [extra[0], extra[3]]]]);
+    assert.deepStrictEqual(departments.others, ['Backend', 'HR', 'IT', 'Sales - Old Bank', 'Sales - Unknown', 'Sales & Support']);
+    assert.deepStrictEqual(employees.find((e) => e.name === 'X45').bank_ids, [HDFC]);
+    await query('DELETE FROM employees WHERE id = ANY($1::uuid[])', [staff.map(([, n]) => id(n))]);
+    await query('DELETE FROM banks WHERE id = ANY($1::uuid[])', [extra]);
+  });
+
   for (let i = 0; i < 4; i += 1) await query(`INSERT INTO applications (status, app_file_generated, employee_id, bank_id, approved_at) VALUES ('approved', 'Yes', $1, $2, '2026-12-10T10:00:00Z')`, [ANN, HDFC]);
   await query(`INSERT INTO applications (status, app_file_generated, employee_id, bank_id, approved_at) VALUES ('approved', 'Yes', $1, $2, '2026-12-11T10:00:00Z')`, [ANN, AXIS]);
 

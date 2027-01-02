@@ -4,7 +4,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
   DESIGNATIONS, GOLD, HEADER_BACKGROUND, INSURANCE_TYPES, MAX_DESCRIPTION, MAX_PRODUCTS, OPTIONS_URL, PLANS_URL, PRODUCT_CATEGORIES, SETUP_LABEL,
-  currentMonth, designationLabel, formatMonth, isCard, isDirectRate, isWholeMonths, lastDay, unitOf
+  currentMonth, designationLabel, formatINR, formatMonth, isCard, isDirectRate, isWholeMonths, lastDay, unitOf
 } from './incentivePlan';
 
 let nextKey = 1;
@@ -23,8 +23,10 @@ const usedKey = (item) => (item.bank_id || item.insurance_type) && `${item.produ
 const ALL_DEPARTMENTS = 'ALL';
 const ALL_SALES = 'SALES';
 const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-const inDepartment = (person, department) => department === ALL_DEPARTMENTS
-  || (department === ALL_SALES ? /^sales\b/i.test(person.department || '') : sameText(person.department, department));
+/** `salesBank`: the chosen "Sales - <Bank>" entry. It covers everybody of that bank, by bank assignment or by department. */
+const inDepartment = (person, department, salesBank) => department === ALL_DEPARTMENTS
+  || (salesBank ? salesBank.bank_ids.some((id) => person.bank_ids?.includes(id))
+    : department === ALL_SALES ? /^sales\b/i.test(person.department || '') : sameText(person.department, department));
 
 // In a style sheet and not inline: focus and placeholder cannot be styled inline
 const fieldCss = (C, isDark) => {
@@ -40,12 +42,27 @@ const fieldCss = (C, isDark) => {
 };
 const slabStart = (slabs, index) => (index === 0 ? 0 : Number(slabs[index - 1].max_target) || 0);
 
+const EXAMPLE_TARGET = 36; // a salary-based target differs per person, so its slabs are explained with an example
+/** "4 cards in this slab · Applies to Card 37 to 40 (₹200/card)". Null while "To card" is not valid. */
+const slabHelp = (slabs, index, { target_type: type, fixed_target: fixed }) => {
+  const from = slabStart(slabs, index) + 1;
+  const { max_target: max, incentive } = slabs[index];
+  const to = max === '' ? null : Number(max);
+  if (to !== null && (!Number.isInteger(to) || to < from)) return null;
+  const count = to === null ? 'Unlimited cards' : to === from ? '1 card in this slab' : `${to - from + 1} cards in this slab`;
+  const salaryBased = type === 'SALARY_BASED';
+  const target = salaryBased ? EXAMPLE_TARGET : Number(fixed);
+  if (!Number.isInteger(target) || target < 1) return `${count} · Enter the target to see the card numbers`;
+  const range = to === null ? `${target + from} and above` : to === from ? target + from : `${target + from} to ${target + to}`;
+  return `${count} · ${salaryBased ? `Example (if target = ${target}):` : 'Applies to'} Card ${range}${incentive === '' ? '' : ` (${formatINR(incentive)}/card)`}`;
+};
+
 /**
  * Searchable checkbox list of the employees of one designation, with "All, including new joiners".
  * `matches`: ids that fit the department and bank filter. Selected people stay in the list also when they do not fit.
  * `bankFilter`: { name, others, include, onToggle } while the list is limited to the staff of a bank, else null.
  */
-function EmployeePicker({ staff, matches, bankFilter, selected, all, designation, onChange, styles, C }) {
+function EmployeePicker({ staff, matches, emptyDepartment, bankFilter, selected, all, designation, onChange, styles, C }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const box = useRef(null);
@@ -106,7 +123,7 @@ function EmployeePicker({ staff, matches, bankFilter, selected, all, designation
                     <span style={{ minWidth: 0 }}>{s.name} <span style={{ color: C.textMid, fontSize: '12px' }}>{s.code}{s.former ? ` · no longer an active ${designationLabel(designation)}` : ''}{s.department ? ` · ${s.department}` : ''}</span></span>
                   </label>
                 ))}
-                {shown.length === 0 && <div style={{ ...row, cursor: 'default', color: C.textMid }}>{!staff.length ? `No active ${designationLabel(designation)} found` : bankFilter && !bankFilter.include && bankFilter.others > 0 && !text ? `Nobody here is assigned to ${bankFilter.name}. Tick the box above to see the others.` : 'No match'}</div>}
+                {shown.length === 0 && <div style={{ ...row, cursor: 'default', color: C.textMid }}>{!staff.length ? `No active ${designationLabel(designation)} found` : emptyDepartment && !text ? `No active ${designationLabel(designation)} in this department` : bankFilter && !bankFilter.include && bankFilter.others > 0 && !text ? `Nobody here is assigned to ${bankFilter.name}. Tick the box above to see the others.` : 'No match'}</div>}
               </div>
             </>
           )}
@@ -211,28 +228,40 @@ function BankRates({ id, item, banks, used, onChange, withPriority, hint, styles
   );
 }
 
-function Slabs({ id, slabs, onChange, styles }) {
+function Slabs({ id, item, onChange, styles, C }) {
+  const slabs = item.target_slabs;
+  const last = slabs.length - 1;
+  // The next slab starts at the "To card" of the last one + 1, so that has to be valid first
+  const canAdd = last < 0 || (slabs[last].max_target !== '' && !!slabHelp(slabs, last, item));
   const change = (index, patch) => onChange(slabs.map((s, i) => (i === index ? { ...s, ...patch } : s)));
   return (
     <div style={{ marginTop: '14px' }}>
-      {slabs.map((slab, index) => (
-        <div key={index} style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', alignItems: 'end', marginBottom: '10px' }}>
-          <div>
-            <span style={styles.label}>From card (above target)</span>
-            <div style={{ ...styles.field, border: '1px solid transparent', paddingLeft: 0 }}>{slabStart(slabs, index) + 1}</div>
+      {slabs.map((slab, index) => {
+        const help = slabHelp(slabs, index, item);
+        return (
+          <div key={index} style={{ marginBottom: '14px' }}>
+            <div style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', alignItems: 'end' }}>
+              <div>
+                <span style={styles.label}>From card (above target)</span>
+                <div style={{ ...styles.field, border: '1px solid transparent', paddingLeft: 0 }}>{slabStart(slabs, index) + 1}</div>
+              </div>
+              <div>
+                <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card (above target)</label>
+                <input id={`${id}-to-${index}`} aria-describedby={help ? `${id}-help-${index}` : undefined} style={styles.field} type="number" step="1" min={slabStart(slabs, index) + 1} placeholder="No limit" required={index < slabs.length - 1} value={slab.max_target} onChange={(e) => change(index, { max_target: e.target.value })} />
+              </div>
+              <div>
+                <label htmlFor={`${id}-slab-${index}`} style={styles.label}>₹ per card *</label>
+                <input id={`${id}-slab-${index}`} style={styles.field} type="number" min="0" step="0.01" required value={slab.incentive} onChange={(e) => change(index, { incentive: e.target.value })} />
+              </div>
+              <button type="button" style={{ ...styles.button, color: '#DC2626' }} onClick={() => onChange(slabs.filter((_, i) => i !== index))}>Remove slab</button>
+            </div>
+            {help && (
+              <div id={`${id}-help-${index}`} style={{ display: 'inline-block', marginTop: '8px', padding: '5px 12px', borderRadius: '14px', border: `1px solid ${C.teal}55`, background: `${C.teal}14`, color: C.text, fontSize: '12px', fontWeight: 700, lineHeight: 1.5 }}>{help}</div>
+            )}
           </div>
-          <div>
-            <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card (above target)</label>
-            <input id={`${id}-to-${index}`} style={styles.field} type="number" step="1" min={slabStart(slabs, index) + 1} placeholder="No limit" required={index < slabs.length - 1} value={slab.max_target} onChange={(e) => change(index, { max_target: e.target.value })} />
-          </div>
-          <div>
-            <label htmlFor={`${id}-slab-${index}`} style={styles.label}>₹ per card *</label>
-            <input id={`${id}-slab-${index}`} style={styles.field} type="number" min="0" step="0.01" required value={slab.incentive} onChange={(e) => change(index, { incentive: e.target.value })} />
-          </div>
-          <button type="button" style={{ ...styles.button, color: '#DC2626' }} onClick={() => onChange(slabs.filter((_, i) => i !== index))}>Remove slab</button>
-        </div>
-      ))}
-      <button type="button" style={styles.button} disabled={slabs.length > 0 && slabs[slabs.length - 1].max_target === ''} onClick={() => onChange([...slabs, { max_target: '', incentive: '' }])}>
+        );
+      })}
+      <button type="button" style={styles.button} disabled={!canAdd} onClick={() => onChange([...slabs, { max_target: '', incentive: '' }])}>
         <FaPlus size={10} /> Add progressive slab
       </button>
     </div>
@@ -280,14 +309,11 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
     return [...current, ...former];
   }, [options, plan, form.designation]);
 
-  const departments = useMemo(() => {
-    const names = new Map();
-    for (const { department: name } of options?.employees || []) if (name && !names.has(name.trim().toLowerCase())) names.set(name.trim().toLowerCase(), name.trim());
-    return [...names.values()].sort((a, b) => a.localeCompare(b));
-  }, [options]);
+  const { sales_banks: salesBanks = [], others: otherDepartments = [] } = options?.departments || {};
   // The bank of Product #1. Insurance has no bank, so nothing is filtered by bank then.
   const filterBank = banks.find((b) => b.id === form.products[0]?.bank_id);
-  const departmentStaff = staff.filter((s) => inDepartment(s, department));
+  const salesBank = salesBanks.find((b) => b.name === department);
+  const departmentStaff = staff.filter((s) => inDepartment(s, department, salesBank));
   const ofBank = filterBank ? departmentStaff.filter((s) => s.bank_ids?.includes(filterBank.id.toLowerCase())) : departmentStaff;
   const matches = new Set((includeOthers ? departmentStaff : ofBank).map((s) => s.id));
   const bankFilter = filterBank ? { name: filterBank.name, others: departmentStaff.length - ofBank.length, include: includeOthers, onToggle: setIncludeOthers } : null;
@@ -373,7 +399,8 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                     <select id="dir-department" style={styles.field} value={department} onChange={(e) => setDepartment(e.target.value)}>
                       <option value={ALL_DEPARTMENTS}>All</option>
                       <option value={ALL_SALES}>Sales – all banks</option>
-                      {departments.map((name) => <option key={name} value={name}>{name}</option>)}
+                      {salesBanks.length > 0 && <optgroup label="Sales by Bank">{salesBanks.map(({ name }) => <option key={name} value={name}>{name}</option>)}</optgroup>}
+                      {otherDepartments.length > 0 && <optgroup label="Other Departments">{otherDepartments.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>}
                     </select>
                   </div>
                   <div>
@@ -385,7 +412,7 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                 </div>
                 <div style={{ margin: '14px 0' }}>
                   <span id="dir-employees-label" style={styles.label}>Employee Name *</span>
-                  <EmployeePicker key={form.designation} staff={staff} matches={matches} bankFilter={bankFilter} selected={form.employee_ids} all={form.all} designation={form.designation} onChange={change} styles={styles} C={C} />
+                  <EmployeePicker key={form.designation} staff={staff} matches={matches} emptyDepartment={departmentStaff.length === 0} bankFilter={bankFilter} selected={form.employee_ids} all={form.all} designation={form.designation} onChange={change} styles={styles} C={C} />
                   <p style={{ ...styles.hint, marginTop: '6px' }}>
                     {form.all ? 'The plan covers the whole designation. Department and bank do not limit it.'
                       : `The list shows ${matches.size} ${designationLabel(form.designation)} ${filterBank && !includeOthers ? `assigned to ${filterBank.name} (Product #1)` : 'employees'}${department === ALL_DEPARTMENTS ? '' : ' in this department'}.`}
@@ -448,7 +475,7 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                     </div>
                     {!isCard(item) ? <SetupFields id={id} item={item} banks={banks} used={used} C={C} styles={styles} onChange={(patch) => changeItem('products', item.key, patch)} /> : <BankRates id={id} item={item} banks={banks} used={used} withPriority C={C} styles={{ ...styles, extra: target }} onChange={(patch) => changeItem('products', item.key, patch)}
                       hint={item.target_slabs.length ? 'Slabs apply only to cards above the target: slab card 1 is the first card after it. Cards up to the target pay ₹0. The rates above are not added.' : 'Each card above the target earns its rate.'} />}
-                    {isCard(item) && item.bank_id && <Slabs id={id} slabs={item.target_slabs} onChange={(target_slabs) => changeItem('products', item.key, { target_slabs })} styles={styles} />}
+                    {isCard(item) && item.bank_id && <Slabs id={id} item={item} onChange={(target_slabs) => changeItem('products', item.key, { target_slabs })} styles={styles} C={C} />}
                   </section>
                 );
               })}
