@@ -14,7 +14,7 @@ const textRates = (categories) => categories.map((c) => ({ category: c.category,
 const fromSaved = (item) => ({
   ...newItem(item.product_category || 'CREDIT_CARD'), edited: true, insurance_type: item.insurance_type || '', bank_id: item.bank_id || '', card_categories: textRates(item.card_categories), priority_category: item.priority_category || '',
   target_type: item.target_type || 'FIXED', fixed_target: isCard(item) ? (item.target_type === 'FIXED' ? String(item.fixed_target) : '') : String(item.fixed_target || ''), salary_divisor: String(item.salary_divisor || 1000),
-  target_slabs: (item.target_slabs || []).map((s) => ({ max_target: s.max_target === null ? '' : String(s.max_target), incentive: String(s.incentive) }))
+  target_slabs: (item.target_slabs || []).map((s) => ({ max_target: s.max_target === null ? '' : String(s.max_target), unlimited: s.max_target === null, incentive: String(s.incentive) }))
 });
 const LAST_DATE = '2099-12-31';
 /** The same bank can be used once as a card and once as a loan. */
@@ -58,14 +58,17 @@ const fieldCss = (C, isDark) => {
   `;
 };
 const slabStart = (slabs, index) => (index === 0 ? 0 : Number(slabs[index - 1].max_target) || 0);
+/** The slab above still needs its number of cards, so the first card of this slab is not known yet. */
+const startUnknown = (slabs, index) => index > 0 && slabs[index - 1].max_target === '';
 
 const EXAMPLE_TARGET = 36; // a salary-based target differs per person, so its slabs are explained with an example
 /** The fixed target the slab inputs count from, so they show real card numbers. 0: they count from the target (salary-based, or no target yet). */
 const slabBase = ({ target_type: type, fixed_target: fixed }) => (type !== 'SALARY_BASED' && Number.isInteger(Number(fixed)) && Number(fixed) > 0 ? Number(fixed) : 0);
-/** "Card 25 to 34 (10 cards @ ₹100/card)" or "Card 35 and above (Unlimited @ ₹200/card)". Null while the slab is not valid. */
+/** "Card 25 to 34 (10 cards @ ₹100/card)" or "Card 35 and above (Unlimited @ ₹200/card)". Null while the slab is not complete or not valid. */
 const slabHelp = (slabs, index, item) => {
   const from = slabStart(slabs, index) + 1;
-  const { max_target: max, incentive } = slabs[index];
+  const { max_target: max, unlimited, incentive } = slabs[index];
+  if (startUnknown(slabs, index) || (max === '' && !(unlimited && index === slabs.length - 1))) return null;
   const to = max === '' ? null : Number(max);
   if (to !== null && (!Number.isInteger(to) || to < from)) return null;
   const count = to === null ? 'Unlimited' : to === from ? '1 card' : `${to - from + 1} cards`;
@@ -238,35 +241,55 @@ function BankRates({ id, item, banks, used, onChange, withPriority, hint, styles
   );
 }
 
+/**
+ * Progressive slabs. Only the last one can be unlimited, and it has to be, or the cards above it would earn nothing.
+ * Slabs are kept and saved relative to the target. With a fixed target the inputs show the real card numbers: target 30, slab 1 to 10 = card 31 to 40.
+ */
 function Slabs({ id, item, onChange, styles, C }) {
+  const [editing, setEditing] = useState(null); // the slab whose limit has the focus: a limit that was cleared stays open there, to type a new one
   const slabs = item.target_slabs;
   const last = slabs.length - 1;
-  // The next slab starts at the "To card" of the last one + 1, so that has to be valid first
-  const canAdd = last < 0 || (slabs[last].max_target !== '' && !!slabHelp(slabs, last, item));
-  // Slabs are kept and saved relative to the target. With a fixed target the inputs show the real card numbers: target 30, slab 1 to 10 = card 31 to 40.
+  const canAdd = last < 0 || (!startUnknown(slabs, last) && (slabs[last].max_target === '' || !!slabHelp(slabs, last, item)));
   const base = slabBase(item);
   const fromTarget = base ? '' : ' (above target)';
   const change = (index, patch) => onChange(slabs.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+  const focusCards = (index) => requestAnimationFrame(() => document.getElementById(`${id}-cards-${index}`)?.focus());
+  const add = () => {
+    onChange([...slabs.map((s) => ({ ...s, unlimited: false })), { max_target: '', unlimited: true, incentive: '' }]);
+    if (last >= 0 && slabs[last].max_target === '') focusCards(last); // it was unlimited and now needs its number of cards
+  };
+  const remove = (index) => onChange(slabs.filter((_, i) => i !== index).map((s, i, rest) => (i === rest.length - 1 && s.max_target === '' ? { ...s, unlimited: true } : s)));
+  const pill = { display: 'inline-block', padding: '5px 12px', borderRadius: '14px', border: `1px solid ${C.teal}55`, background: `${C.teal}14`, color: C.text, fontSize: '12px', fontWeight: 700, lineHeight: 1.5 };
   return (
     <div style={{ marginTop: '14px' }}>
       {slabs.map((slab, index) => {
         const help = slabHelp(slabs, index, item);
         const start = slabStart(slabs, index);
+        const unknown = startUnknown(slabs, index);
+        const isLast = index === last;
+        const unlimited = isLast && slab.unlimited;
+        const empty = slab.max_target === '';
+        let note = null;
+        if (empty && !unlimited) note = 'Enter the number of cards or the last card of this slab.';
+        else if (isLast && !empty && help) note = 'Cards above this slab would earn nothing. Add another slab, or tick Unlimited.';
         // Number of cards and "To card" are two ways to enter the same limit; `offset` is what the input counts from
         const limit = (offset) => ({
-          type: 'number', step: '1', min: start + 1 - offset, placeholder: 'No limit', required: index < last, 'aria-describedby': help ? `${id}-help-${index}` : undefined, style: styles.field,
-          value: slab.max_target === '' ? '' : Number(slab.max_target) - offset, onChange: (e) => change(index, { max_target: e.target.value === '' ? '' : String(Number(e.target.value) + offset) })
+          type: 'number', step: '1', min: start + 1 - offset, placeholder: unlimited ? 'No limit' : '', required: !unlimited, disabled: unlimited && editing !== index,
+          'aria-describedby': help || note ? `${id}-help-${index}` : undefined, style: { ...styles.field, opacity: unlimited && editing !== index ? 0.65 : 1 },
+          value: empty ? '' : Number(slab.max_target) - offset, onFocus: () => setEditing(index),
+          onBlur: (e) => { if (![`${id}-cards-${index}`, `${id}-to-${index}`].includes(e.relatedTarget?.id)) setEditing(null); },
+          onChange: (e) => change(index, e.target.value === '' ? { max_target: '', unlimited: isLast } : { max_target: String(Number(e.target.value) + offset), unlimited: false })
         });
         return (
-          <div key={index} style={{ marginBottom: '14px' }}>
+          <div key={index} style={{ marginBottom: '16px' }}>
             <div style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', alignItems: 'end' }}>
               <div>
                 <label htmlFor={`${id}-from-${index}`} style={styles.label}>From card{fromTarget}</label>
-                <input id={`${id}-from-${index}`} readOnly title="Filled in automatically" style={{ ...styles.field, backgroundColor: 'transparent', borderStyle: 'dashed' }} value={base + start + 1} />
+                <input id={`${id}-from-${index}`} readOnly title="Filled in automatically" placeholder="–" style={{ ...styles.field, backgroundColor: 'transparent', borderStyle: 'dashed' }} value={unknown ? '' : base + start + 1} />
               </div>
               <div>
                 <label htmlFor={`${id}-cards-${index}`} style={styles.label}>Number of cards</label>
-                <input id={`${id}-cards-${index}`} {...limit(start)} />
+                <input id={`${id}-cards-${index}`} {...limit(start)} {...(unknown ? { value: '', disabled: true } : {})} />
               </div>
               <div>
                 <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card{fromTarget}</label>
@@ -276,15 +299,26 @@ function Slabs({ id, item, onChange, styles, C }) {
                 <label htmlFor={`${id}-slab-${index}`} style={styles.label}>₹ per card *</label>
                 <input id={`${id}-slab-${index}`} style={styles.field} type="number" min="0" step="0.01" required value={slab.incentive} onChange={(e) => change(index, { incentive: e.target.value })} />
               </div>
-              <button type="button" style={{ ...styles.button, color: '#DC2626' }} onClick={() => onChange(slabs.filter((_, i) => i !== index))}>Remove slab</button>
+              <button type="button" style={{ ...styles.button, color: '#DC2626' }} onClick={() => remove(index)}>Remove slab</button>
             </div>
-            {help && (
-              <div id={`${id}-help-${index}`} style={{ display: 'inline-block', marginTop: '8px', padding: '5px 12px', borderRadius: '14px', border: `1px solid ${C.teal}55`, background: `${C.teal}14`, color: C.text, fontSize: '12px', fontWeight: 700, lineHeight: 1.5 }}>{help}</div>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 14px', marginTop: '8px' }}>
+              {isLast && (
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', fontWeight: 700, color: C.text, cursor: 'pointer' }}>
+                  <input type="checkbox" id={`${id}-unlimited-${index}`} checked={unlimited}
+                    onChange={(e) => { change(index, { max_target: '', unlimited: e.target.checked }); if (!e.target.checked) focusCards(index); }} /> Unlimited (and above)
+                </label>
+              )}
+              {(help || note) && (
+                <span id={`${id}-help-${index}`} style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 10px' }}>
+                  {help && <span data-badge style={pill}>{help}</span>}
+                  {note && <span style={styles.hint}>{note}</span>}
+                </span>
+              )}
+            </div>
           </div>
         );
       })}
-      <button type="button" style={styles.button} disabled={!canAdd} onClick={() => onChange([...slabs, { max_target: '', incentive: '' }])}>
+      <button type="button" style={{ ...styles.button, opacity: canAdd ? 1 : 0.5 }} disabled={!canAdd} onClick={add}>
         <FaPlus size={10} /> Add progressive slab
       </button>
     </div>
