@@ -114,8 +114,9 @@ function BankCard({ bank, C }) {
           <p style={{ margin: '0 0 6px', fontSize: '12px', lineHeight: 1.5, color: C.text }}>
             Eligible cards: <strong>{count}</strong> · Target: <strong>{target}</strong> · Slab cards: <strong>{bank.incentive_ineligible ? 0 : Math.max(0, count - target)}</strong>
           </p>
-          <BreakdownTable C={C} headers={[target > 0 ? 'Cards above target' : 'Cards', 'Rate', 'Your cards', 'Amount']} rows={slabs.map((s) => ({
-            key: s.from, cells: [s.to === null ? `${s.from} and above` : `${s.from} to ${s.to}`, formatINR(s.rate), s.cards, formatINR(s.amount)]
+          {/* Slabs are saved relative to the target. Employees see the real card numbers: target 40, slab 1 to 50 = card 41 to 90. */}
+          <BreakdownTable C={C} headers={[target > 0 ? 'Card range' : 'Cards', 'Rate', 'Your cards', 'Amount']} rows={slabs.map((s) => ({
+            key: s.from, cells: [`${target > 0 ? 'Card ' : ''}${target + s.from} ${s.to === null ? 'and above' : `to ${target + s.to}`}`, formatINR(s.rate), s.cards, formatINR(s.amount)]
           }))} />
         </section>
       )}

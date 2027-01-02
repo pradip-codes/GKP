@@ -18,6 +18,14 @@ for (const [count, amount] of [[0, 0], [24, 0], [25, 0], [26, 100], [28, 300], [
 const salaryBased = { ...base, target_type: 'SALARY_BASED' };
 assert.deepStrictEqual([25, 28, 33].map((n) => gross(salaryBased, n, 25500)), [0, 300, 950]);
 assert.deepStrictEqual([calc.calculateBank(salaryBased, cards(33), 0).gross, calc.calculateBank(salaryBased, cards(33), 0).ineligible], [0, true], 'no salary');
+// Target 40, 1-50 at ₹200 and 51+ at ₹300: cards 1-40 pay ₹0, cards 41-90 ₹200 each, cards from 91 ₹300 each
+const wide = { ...base, fixed_target: 40, target_slabs: [{ min_target: 0, max_target: 50, incentive: 200 }, { min_target: 50, max_target: null, incentive: 300 }] };
+for (const rule of [wide, { ...wide, target_type: 'SALARY_BASED' }]) {
+  const { target, lines } = calc.calculateBank(rule, cards(95), 40900);
+  assert.strictEqual(target, 40, rule.target_type);
+  assert.deepStrictEqual(lines.map((l) => l.amount), lines.map((l) => (l.sequence <= 40 ? 0 : l.sequence <= 90 ? 200 : 300)), rule.target_type);
+  assert.deepStrictEqual([39, 40, 41, 90, 91, 95].map((n) => gross(rule, n, 40900)), [0, 0, 200, 10000, 10300, 11500], rule.target_type);
+}
 // No target: slabs start at card 1
 assert.strictEqual(gross({ ...base, fixed_target: 0 }, 8), 950);
 
