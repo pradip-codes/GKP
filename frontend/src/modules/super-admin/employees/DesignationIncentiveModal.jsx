@@ -3,18 +3,28 @@ import { FaArrowDown, FaArrowUp, FaChevronDown, FaCoins, FaPlus, FaSearch, FaSta
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
-  DESIGNATIONS, GOLD, HEADER_BACKGROUND, MAX_DESCRIPTION, MAX_PRODUCTS, OPTIONS_URL, PLANS_URL, currentMonth, designationLabel, formatMonth, isDirectRate, isWholeMonths, lastDay
+  DESIGNATIONS, GOLD, HEADER_BACKGROUND, INSURANCE_TYPES, MAX_DESCRIPTION, MAX_PRODUCTS, OPTIONS_URL, PLANS_URL, PRODUCT_CATEGORIES, SETUP_LABEL,
+  currentMonth, designationLabel, formatMonth, isCard, isDirectRate, isWholeMonths, lastDay, unitOf
 } from './incentivePlan';
 
 let nextKey = 1;
-const newItem = () => ({ key: nextKey++, bank_id: '', target_type: 'FIXED', fixed_target: '', salary_divisor: '1000', card_categories: [], priority_category: '', target_slabs: [] });
+const newItem = () => ({ key: nextKey++, product_category: 'CREDIT_CARD', insurance_type: '', bank_id: '', target_type: 'FIXED', fixed_target: '', salary_divisor: '1000', card_categories: [], priority_category: '', target_slabs: [] });
 const textRates = (categories) => categories.map((c) => ({ category: c.category, incentive_rate: String(c.incentive_rate) }));
 const fromSaved = (item) => ({
-  ...newItem(), bank_id: item.bank_id, card_categories: textRates(item.card_categories), priority_category: item.priority_category || '',
-  target_type: item.target_type || 'FIXED', fixed_target: item.target_type === 'FIXED' ? String(item.fixed_target) : '', salary_divisor: String(item.salary_divisor || 1000),
+  ...newItem(), product_category: item.product_category || 'CREDIT_CARD', insurance_type: item.insurance_type || '', bank_id: item.bank_id || '', card_categories: textRates(item.card_categories), priority_category: item.priority_category || '',
+  target_type: item.target_type || 'FIXED', fixed_target: isCard(item) ? (item.target_type === 'FIXED' ? String(item.fixed_target) : '') : String(item.fixed_target || ''), salary_divisor: String(item.salary_divisor || 1000),
   target_slabs: (item.target_slabs || []).map((s) => ({ max_target: s.max_target === null ? '' : String(s.max_target), incentive: String(s.incentive) }))
 });
 const LAST_DATE = '2099-12-31';
+/** The same bank can be used once as a card and once as a loan. */
+const usedKey = (item) => (item.bank_id || item.insurance_type) && `${item.product_category}:${item.bank_id || item.insurance_type}`;
+
+// Departments are saved as "Sales - <Bank>", "Backend", "HR", ...
+const ALL_DEPARTMENTS = 'ALL';
+const ALL_SALES = 'SALES';
+const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const inDepartment = (person, department) => department === ALL_DEPARTMENTS
+  || (department === ALL_SALES ? /^sales\b/i.test(person.department || '') : sameText(person.department, department));
 
 // In a style sheet and not inline: focus and placeholder cannot be styled inline
 const fieldCss = (C, isDark) => {
@@ -30,8 +40,12 @@ const fieldCss = (C, isDark) => {
 };
 const slabStart = (slabs, index) => (index === 0 ? 0 : Number(slabs[index - 1].max_target) || 0);
 
-/** Searchable checkbox list of the employees of one designation, with "All, including new joiners". */
-function EmployeePicker({ staff, selected, all, designation, onChange, styles, C }) {
+/**
+ * Searchable checkbox list of the employees of one designation, with "All, including new joiners".
+ * `matches`: ids that fit the department and bank filter. Selected people stay in the list also when they do not fit.
+ * `bankFilter`: { name, others, include, onToggle } while the list is limited to the staff of a bank, else null.
+ */
+function EmployeePicker({ staff, matches, bankFilter, selected, all, designation, onChange, styles, C }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const box = useRef(null);
@@ -43,10 +57,12 @@ function EmployeePicker({ staff, selected, all, designation, onChange, styles, C
   }, [open]);
 
   const names = selected.map((id) => staff.find((s) => s.id === id)?.name).filter(Boolean);
-  const summary = all ? `All ${designationLabel(designation)} employees, including new joiners`
+  const summary = all ? `All ${designationLabel(designation)} employees in every department, including new joiners`
     : names.length === 0 ? 'Select employees' : `${names.length} selected: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`;
   const text = search.trim().toLowerCase();
-  const shown = staff.filter((s) => !text || `${s.name} ${s.code || ''}`.toLowerCase().includes(text));
+  const found = staff.filter((s) => !text || `${s.name} ${s.code || ''}`.toLowerCase().includes(text));
+  const shown = found.filter((s) => matches.has(s.id) || selected.includes(s.id));
+  const addable = shown.filter((s) => !selected.includes(s.id));
   const row = { display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 12px', fontSize: '13px', color: C.text, cursor: 'pointer' };
 
   return (
@@ -58,7 +74,7 @@ function EmployeePicker({ staff, selected, all, designation, onChange, styles, C
       {open && (
         <div role="group" aria-label="Employees" style={{ position: 'absolute', zIndex: 5, top: 'calc(100% + 4px)', left: 0, right: 0, background: C.card, border: `1px solid ${C.border}`, borderRadius: '12px', boxShadow: '0 14px 34px rgba(0,0,0,0.22)', overflow: 'hidden' }}>
           <label style={{ ...row, fontWeight: 800, borderBottom: `1px solid ${C.border}` }}>
-            <input type="checkbox" checked={all} onChange={(e) => onChange({ all: e.target.checked, employee_ids: [] })} /> All, including new joiners
+            <input type="checkbox" checked={all} onChange={(e) => onChange({ all: e.target.checked, employee_ids: [] })} /> All {designationLabel(designation)} employees in every department, including new joiners
           </label>
           {!all && (
             <>
@@ -67,21 +83,82 @@ function EmployeePicker({ staff, selected, all, designation, onChange, styles, C
                 <input type="search" aria-label="Search employees" placeholder="Search by name or code" value={search} onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} style={{ ...styles.field, paddingLeft: '34px' }} />
               </div>
+              {bankFilter && (
+                <label style={{ ...row, paddingTop: 0, fontSize: '12.5px', alignItems: 'flex-start' }}>
+                  <input type="checkbox" style={{ marginTop: '2px' }} checked={bankFilter.include} onChange={(e) => bankFilter.onToggle(e.target.checked)} />
+                  <span>Include unassigned-bank staff in same Dept &amp; Designation <span style={{ color: C.textMid }}>({bankFilter.others} without {bankFilter.name})</span></span>
+                </label>
+              )}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', padding: '8px 12px', borderTop: `1px solid ${C.border}`, borderBottom: `1px solid ${C.border}`, fontSize: '12px', color: C.textMid }}>
+                <span role="status">{shown.length} shown, {selected.length} selected</span>
+                <span style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" style={{ ...styles.button, padding: '6px 11px', fontSize: '12px', opacity: addable.length ? 1 : 0.5 }} aria-disabled={!addable.length}
+                    onClick={() => onChange({ all: false, employee_ids: [...selected, ...addable.map((s) => s.id)] })}>Select all shown</button>
+                  <button type="button" style={{ ...styles.button, padding: '6px 11px', fontSize: '12px', opacity: selected.length ? 1 : 0.5 }} aria-disabled={!selected.length}
+                    onClick={() => onChange({ all: false, employee_ids: [] })}>Clear</button>
+                </span>
+              </div>
               <div style={{ maxHeight: '230px', overflowY: 'auto', paddingBottom: '6px' }}>
                 {shown.map((s) => (
                   <label key={s.id} style={row}>
                     <input type="checkbox" checked={selected.includes(s.id)}
                       onChange={(e) => onChange({ all: false, employee_ids: e.target.checked ? [...selected, s.id] : selected.filter((id) => id !== s.id) })} />
-                    <span style={{ minWidth: 0 }}>{s.name} <span style={{ color: C.textMid, fontSize: '12px' }}>{s.code}{s.former ? ` · no longer an active ${designationLabel(designation)}` : ''}</span></span>
+                    <span style={{ minWidth: 0 }}>{s.name} <span style={{ color: C.textMid, fontSize: '12px' }}>{s.code}{s.former ? ` · no longer an active ${designationLabel(designation)}` : ''}{s.department ? ` · ${s.department}` : ''}</span></span>
                   </label>
                 ))}
-                {shown.length === 0 && <div style={{ ...row, cursor: 'default', color: C.textMid }}>{staff.length ? 'No match' : `No active ${designationLabel(designation)} found`}</div>}
+                {shown.length === 0 && <div style={{ ...row, cursor: 'default', color: C.textMid }}>{!staff.length ? `No active ${designationLabel(designation)} found` : bankFilter && !bankFilter.include && bankFilter.others > 0 && !text ? `Nobody here is assigned to ${bankFilter.name}. Tick the box above to see the others.` : 'No match'}</div>}
               </div>
             </>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+function CategorySelect({ id, item, onChange, styles }) {
+  return (
+    <div>
+      <label htmlFor={`${id}-category`} style={styles.label}>Product Category *</label>
+      <select id={`${id}-category`} style={styles.field} value={item.product_category} onChange={(e) => onChange({ ...newItem(), key: item.key, product_category: e.target.value })}>
+        {PRODUCT_CATEGORIES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** Loan on Card or Insurance: bank or type, one rate and an optional target. Saved and shown, not paid yet. */
+function SetupFields({ id, item, banks, used, onChange, styles, C }) {
+  const insurance = item.product_category === 'INSURANCE';
+  const unit = unitOf(item);
+  const field = insurance ? 'insurance_type' : 'bank_id';
+  const offering = banks.filter((b) => b.loan_on_card);
+  const choices = insurance ? INSURANCE_TYPES : (offering.length ? banks.filter((b) => b.loan_on_card || b.id === item.bank_id) : banks).map((b) => [b.id, b.name]);
+  return (
+    <>
+      <div style={styles.grid}>
+        <CategorySelect id={id} item={item} onChange={onChange} styles={styles} />
+        <div>
+          <label htmlFor={`${id}-bank`} style={styles.label}>{insurance ? 'Insurance type *' : 'Bank *'}</label>
+          <select id={`${id}-bank`} required style={styles.field} value={item[field]} onChange={(e) => onChange({ [field]: e.target.value })}>
+            <option value="">{insurance ? 'Select type' : 'Select bank'}</option>
+            {choices.filter(([value]) => value === item[field] || !used.includes(`${item.product_category}:${value}`)).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`${id}-rate`} style={styles.label}>Incentive per {unit} (₹) *</label>
+          <input id={`${id}-rate`} style={styles.field} type="number" min="0" step="0.01" required value={item.card_categories[0]?.incentive_rate ?? ''}
+            onChange={(e) => onChange({ card_categories: [{ category: '', incentive_rate: e.target.value }] })} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-target`} style={styles.label}>Monthly target (optional)</label>
+          <input id={`${id}-target`} style={styles.field} type="number" min="0" step="1" placeholder="No target" value={item.fixed_target} onChange={(e) => onChange({ fixed_target: e.target.value })} />
+        </div>
+      </div>
+      <p style={{ ...styles.hint, margin: '12px 0 0', padding: '9px 12px', borderRadius: '10px', border: `1px dashed ${C.border}` }}>
+        <strong style={{ color: C.text }}>{SETUP_LABEL}.</strong> This is saved with the plan and shown on it. It does not change any salary.
+      </p>
+    </>
   );
 }
 
@@ -94,12 +171,13 @@ function BankRates({ id, item, banks, used, onChange, withPriority, hint, styles
   return (
     <>
       <div style={styles.grid}>
+        <CategorySelect id={id} item={item} onChange={onChange} styles={styles} />
         <div>
           <label htmlFor={`${id}-bank`} style={styles.label}>Product / Bank *</label>
           <select id={`${id}-bank`} required style={styles.field} value={item.bank_id}
             onChange={(e) => onChange({ bank_id: e.target.value, target_slabs: [], ...pick(banks.find((b) => b.id === e.target.value)?.category_sets[0] || []) })}>
             <option value="">Select bank</option>
-            {banks.filter((b) => b.id === item.bank_id || !used.includes(b.id)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {banks.filter((b) => b.id === item.bank_id || !used.includes(`CREDIT_CARD:${b.id}`)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </div>
         {sets.length > 1 && (
@@ -167,6 +245,9 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
   const [options, setOptions] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  // These only shorten the employee list. They are not saved with the plan.
+  const [department, setDepartment] = useState(ALL_DEPARTMENTS);
+  const [includeOthers, setIncludeOthers] = useState(false);
   const body = useRef(null);
   const [form, setForm] = useState(() => (plan ? {
     designation: plan.designation, all: plan.applies_to === 'ALL', employee_ids: plan.employees.map((e) => e.id),
@@ -199,6 +280,18 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
     return [...current, ...former];
   }, [options, plan, form.designation]);
 
+  const departments = useMemo(() => {
+    const names = new Map();
+    for (const { department: name } of options?.employees || []) if (name && !names.has(name.trim().toLowerCase())) names.set(name.trim().toLowerCase(), name.trim());
+    return [...names.values()].sort((a, b) => a.localeCompare(b));
+  }, [options]);
+  // The bank of Product #1. Insurance has no bank, so nothing is filtered by bank then.
+  const filterBank = banks.find((b) => b.id === form.products[0]?.bank_id);
+  const departmentStaff = staff.filter((s) => inDepartment(s, department));
+  const ofBank = filterBank ? departmentStaff.filter((s) => s.bank_ids?.includes(filterBank.id.toLowerCase())) : departmentStaff;
+  const matches = new Set((includeOthers ? departmentStaff : ofBank).map((s) => s.id));
+  const bankFilter = filterBank ? { name: filterBank.name, others: departmentStaff.length - ofBank.length, include: includeOthers, onToggle: setIncludeOthers } : null;
+
   const change = (patch) => setForm((f) => ({ ...f, ...patch }));
   const changeItem = (list, key, patch) => setForm((f) => ({ ...f, [list]: f[list].map((item) => (item.key === key ? { ...item, ...patch } : item)) }));
   const removeItem = (list, key) => setForm((f) => ({ ...f, [list]: f[list].filter((item) => item.key !== key) }));
@@ -211,8 +304,9 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
     ...f, designation, employee_ids: [], products: f.products.map((p) => (designation === 'TC' ? p : { ...p, target_type: 'FIXED' }))
   }));
 
-  const used = [...form.products, ...form.cross_sales].map((i) => i.bank_id).filter(Boolean);
-  const firstBank = banks.find((b) => b.id === form.products[0]?.bank_id)?.name;
+  const used = [...form.products, ...form.cross_sales].map(usedKey).filter(Boolean);
+  const firstCard = form.products.find(isCard); // its target unlocks the credit card cross-sale
+  const firstBank = banks.find((b) => b.id === firstCard?.bank_id)?.name;
   const fail = (text) => { setError(text); body.current?.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   const save = async (e) => {
@@ -226,11 +320,11 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
         id: plan?.id || null, designation: form.designation, applies_to: form.all ? 'ALL' : 'SELECTED', employee_ids: form.all ? [] : form.employee_ids,
         effective_from: form.from, effective_to: form.to, description: form.description.trim(),
         products: form.products.map((p) => ({
-          bank_id: p.bank_id, target_type: p.target_type, fixed_target: p.fixed_target, salary_divisor: p.salary_divisor,
+          product_category: p.product_category, insurance_type: p.insurance_type || null, bank_id: p.bank_id || null, target_type: p.target_type, fixed_target: p.fixed_target, salary_divisor: p.salary_divisor,
           card_categories: p.card_categories, priority_category: p.priority_category,
           target_slabs: p.target_slabs.map((s, i) => ({ min_target: slabStart(p.target_slabs, i), max_target: s.max_target === '' ? null : Number(s.max_target), incentive: s.incentive }))
         })),
-        cross_sales: form.cross_sales.map((c) => ({ bank_id: c.bank_id, card_categories: c.card_categories }))
+        cross_sales: form.cross_sales.map((c) => ({ product_category: c.product_category, insurance_type: c.insurance_type || null, bank_id: c.bank_id || null, fixed_target: c.fixed_target, card_categories: c.card_categories }))
       });
       onSaved(res.data?.message || 'Incentive plan saved');
     } catch (err) {
@@ -274,9 +368,13 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
             <>
               <section style={section}>
                 <div style={styles.grid}>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <span id="dir-employees-label" style={styles.label}>Employee Name *</span>
-                    <EmployeePicker key={form.designation} staff={staff} selected={form.employee_ids} all={form.all} designation={form.designation} onChange={change} styles={styles} C={C} />
+                  <div>
+                    <label htmlFor="dir-department" style={styles.label}>Department</label>
+                    <select id="dir-department" style={styles.field} value={department} onChange={(e) => setDepartment(e.target.value)}>
+                      <option value={ALL_DEPARTMENTS}>All</option>
+                      <option value={ALL_SALES}>Sales – all banks</option>
+                      {departments.map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
                   </div>
                   <div>
                     <label htmlFor="dir-designation" style={styles.label}>Designation *</label>
@@ -284,6 +382,16 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                       {DESIGNATIONS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                     </select>
                   </div>
+                </div>
+                <div style={{ margin: '14px 0' }}>
+                  <span id="dir-employees-label" style={styles.label}>Employee Name *</span>
+                  <EmployeePicker key={form.designation} staff={staff} matches={matches} bankFilter={bankFilter} selected={form.employee_ids} all={form.all} designation={form.designation} onChange={change} styles={styles} C={C} />
+                  <p style={{ ...styles.hint, marginTop: '6px' }}>
+                    {form.all ? 'The plan covers the whole designation. Department and bank do not limit it.'
+                      : `The list shows ${matches.size} ${designationLabel(form.designation)} ${filterBank && !includeOthers ? `assigned to ${filterBank.name} (Product #1)` : 'employees'}${department === ALL_DEPARTMENTS ? '' : ' in this department'}.`}
+                  </p>
+                </div>
+                <div style={styles.grid}>
                   <div>
                     <label htmlFor="dir-from" style={styles.label}>From Date *</label>
                     <input id="dir-from" style={styles.field} type="date" required max={LAST_DATE} value={form.from} onChange={(e) => change({ from: e.target.value })} />
@@ -338,9 +446,9 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                         <button type="button" aria-label={`Remove product ${index + 1}`} disabled={form.products.length === 1} style={{ ...iconButton(form.products.length === 1), color: '#DC2626' }} onClick={() => removeItem('products', item.key)}><FaTrash /></button>
                       </span>
                     </div>
-                    <BankRates id={id} item={item} banks={banks} used={used} withPriority C={C} styles={{ ...styles, extra: target }} onChange={(patch) => changeItem('products', item.key, patch)}
-                      hint={item.target_slabs.length ? 'Slabs apply only to cards above the target: slab card 1 is the first card after it. Cards up to the target pay ₹0. The rates above are not added.' : 'Each card above the target earns its rate.'} />
-                    {item.bank_id && <Slabs id={id} slabs={item.target_slabs} onChange={(target_slabs) => changeItem('products', item.key, { target_slabs })} styles={styles} />}
+                    {!isCard(item) ? <SetupFields id={id} item={item} banks={banks} used={used} C={C} styles={styles} onChange={(patch) => changeItem('products', item.key, patch)} /> : <BankRates id={id} item={item} banks={banks} used={used} withPriority C={C} styles={{ ...styles, extra: target }} onChange={(patch) => changeItem('products', item.key, patch)}
+                      hint={item.target_slabs.length ? 'Slabs apply only to cards above the target: slab card 1 is the first card after it. Cards up to the target pay ₹0. The rates above are not added.' : 'Each card above the target earns its rate.'} />}
+                    {isCard(item) && item.bank_id && <Slabs id={id} slabs={item.target_slabs} onChange={(target_slabs) => changeItem('products', item.key, { target_slabs })} styles={styles} />}
                   </section>
                 );
               })}
@@ -351,7 +459,8 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
               <div style={{ margin: '6px 2px 12px' }}>
                 <h4 style={heading}>Cross-sale products</h4>
                 <p style={styles.hint}>
-                  All of them unlock when the {firstBank ? <strong>{firstBank}</strong> : 'First Priority'} target is met. Then every card earns its rate, from the first card.
+                  Credit cards unlock when the {firstBank ? <strong>{firstBank}</strong> : firstCard ? 'First Priority' : 'first Credit Card'} target is met. Then every card earns its rate, from the first card.
+                  {!firstCard && ' Credit Card cross-sale needs a Credit Card product above.'}
                 </p>
               </div>
               {form.cross_sales.map((item, index) => (
@@ -360,7 +469,9 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                     <strong style={{ color: C.text, fontSize: '14px' }}>Cross-sale #{index + 1}</strong>
                     <button type="button" aria-label={`Remove cross-sale ${index + 1}`} style={{ ...iconButton(false), color: '#DC2626' }} onClick={() => removeItem('cross_sales', item.key)}><FaTrash /></button>
                   </div>
-                  <BankRates id={`dir-cross-${index}`} item={item} banks={banks} used={used} C={C} styles={styles} onChange={(patch) => changeItem('cross_sales', item.key, patch)} />
+                  {isCard(item)
+                    ? <BankRates id={`dir-cross-${index}`} item={item} banks={banks} used={used} C={C} styles={styles} onChange={(patch) => changeItem('cross_sales', item.key, patch)} />
+                    : <SetupFields id={`dir-cross-${index}`} item={item} banks={banks} used={used} C={C} styles={styles} onChange={(patch) => changeItem('cross_sales', item.key, patch)} />}
                 </section>
               ))}
               <button type="button" style={addButton} onClick={() => change({ cross_sales: [...form.cross_sales, newItem()] })}><FaPlus size={11} /> Add cross-sale product</button>

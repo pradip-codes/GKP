@@ -17,7 +17,7 @@ const incentiveRules = require('../../utils/helpers/employeeIncentiveRules');
 const { matchBankIdsByDepartment } = require('../../utils/helpers/departmentBank');
 const { OFFERED_SALARY_SQL, CANDIDATE_SALARY_SQL } = require('../../utils/helpers/salaryProfile');
 const calc = require('../../utils/helpers/designationIncentiveCalc');
-const { PLAN_ITEMS_SQL, loadDesignationRules } = require('./designation-incentive.service');
+const { PLAN_ITEMS_SQL, PLAN_IS_LIVE_SQL, loadDesignationRules } = require('./designation-incentive.service');
 
 const CACHE_SECONDS = 10 * 60;
 const PHOTO_LINK_SECONDS = 24 * 60 * 60;
@@ -73,7 +73,7 @@ const loadPlans = async (start, end) => {
     SELECT p.designation, p.applies_to, TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to, ${PLAN_ITEMS_SQL},
       ARRAY(SELECT pe.employee_id::text FROM incentive_plan_employees pe WHERE pe.plan_id = p.id) AS employee_ids
     FROM incentive_plans p
-    WHERE p.status = 'ACTIVE' AND p.effective_from <= $2::date AND p.effective_to >= $1::date
+    WHERE p.status = 'ACTIVE' AND p.effective_from <= $2::date AND p.effective_to >= $1::date AND ${PLAN_IS_LIVE_SQL}
     ORDER BY (p.applies_to = 'SELECTED') DESC, p.effective_from DESC, p.updated_at DESC
   `, [start, end]);
   return (role, ids) => rows.find((p) => p.designation === role && (p.applies_to === 'ALL' || p.employee_ids.some((id) => ids.has(id)))) || null;

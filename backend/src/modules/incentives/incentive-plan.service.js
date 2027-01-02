@@ -5,10 +5,13 @@
  *  - A plan is for selected employees of one designation, or for everybody of it, also people who join later.
  *  - A plan can start and end on any day. Targets and salaries are monthly, so one person has at most one plan of their own
  *    per calendar month, and a designation at most one plan for everybody.
+ *  - Products are credit cards, loans on card or insurance. Only credit cards are calculated and paid; the others are
+ *    saved and shown as plan setup.
  */
 const { query, getClient } = require('../../config/database');
 const calc = require('../../utils/helpers/designationIncentiveCalc');
-const { PLAN_ITEMS_SQL, markMonthsForSettlement } = require('./designation-incentive.service');
+const { matchBankIdsByDepartment } = require('../../utils/helpers/departmentBank');
+const { markMonthsForSettlement } = require('./designation-incentive.service');
 
 /** A refusal the screen shows as it is. */
 class PlanError extends Error {
@@ -22,22 +25,34 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LABELS = { TC: 'TC', TL: 'TL', MANAGER: 'Manager', SENIOR_MANAGER: 'Senior Manager' };
 // Dates are sent as plain 'YYYY-MM-DD' text: a DATE turned into a JS Date moves back one day in India.
 const PERIOD_SQL = `TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to`;
+/** Name of a plan item, clear also where only the name is shown: "HDFC Bank", "HDFC Bank Loan on Card", "Health Insurance" */
+const itemNameSql = (t) => `CASE ${t}.product_category WHEN 'INSURANCE' THEN INITCAP(${t}.insurance_type) || ' Insurance' WHEN 'LOAN_ON_CARD' THEN b.name || ' Loan on Card' ELSE b.name END`;
+// Every item of the plan `p`. The calculation reads only the credit cards (PLAN_ITEMS_SQL in designation-incentive.service.js).
+const ALL_ITEMS_SQL = `
+  (SELECT COALESCE(json_agg(json_build_object('product_category', pp.product_category, 'insurance_type', pp.insurance_type, 'bank_id', pp.bank_id, 'bank_name', ${itemNameSql('pp')},
+      'priority_order', pp.priority_order, 'target_type', pp.target_type, 'fixed_target', pp.fixed_target, 'salary_divisor', pp.salary_divisor::float,
+      'card_categories', pp.card_categories, 'priority_category', pp.priority_category, 'target_slabs', pp.target_slabs) ORDER BY pp.priority_order), '[]'::json)
+    FROM incentive_plan_products pp LEFT JOIN banks b ON b.id = pp.bank_id WHERE pp.plan_id = p.id) AS products,
+  (SELECT COALESCE(json_agg(json_build_object('product_category', pc.product_category, 'insurance_type', pc.insurance_type, 'bank_id', pc.bank_id, 'bank_name', ${itemNameSql('pc')},
+      'fixed_target', pc.fixed_target, 'card_categories', pc.card_categories, 'sort_order', pc.sort_order) ORDER BY pc.sort_order), '[]'::json)
+    FROM incentive_plan_cross_sales pc LEFT JOIN banks b ON b.id = pc.bank_id WHERE pc.plan_id = p.id) AS cross_sales`;
 const PLANS_SQL = `
-  SELECT p.id, p.designation, p.applies_to, to_jsonb(p)->>'description' AS description, p.updated_at, ${PERIOD_SQL}, ${PLAN_ITEMS_SQL},
+  SELECT p.id, p.designation, p.applies_to, to_jsonb(p)->>'description' AS description, p.updated_at, ${PERIOD_SQL}, ${ALL_ITEMS_SQL},
     (SELECT COALESCE(json_agg(json_build_object('id', e.id, 'name', e.full_name, 'code', e.employee_id) ORDER BY e.full_name), '[]'::json)
       FROM incentive_plan_employees pe JOIN employees e ON e.id = pe.employee_id WHERE pe.plan_id = p.id) AS employees
   FROM incentive_plans p WHERE p.status = 'ACTIVE'`;
 
 /**
- * Active sales staff, one entry per person: { id, ids, name, code, designation }. `ids` = every employee row of the person
+ * Active sales staff, one entry per person: { id, ids, name, code, designation, department }. `ids` = every employee row of the person
  * (same user, code, mobile or email, like resolveLinkedIncentiveEmployeeIds). The designation is read as in the calculation.
  */
 const listSalesStaff = async (db = query) => {
   const { rows } = await db(`
-    SELECT e.id, e.full_name, e.designation, h.hierarchy_level, COALESCE(e.employee_status::text, 'ACTIVE') AS status,
+    SELECT e.id, e.full_name, e.designation, COALESCE(NULLIF(TRIM(e.department), ''), NULLIF(TRIM(to_jsonb(u)->>'department'), '')) AS department, h.hierarchy_level, COALESCE(e.employee_status::text, 'ACTIVE') AS status,
       e.user_id, NULLIF(TRIM(COALESCE(e.employee_id, '')), '') AS code,
       RIGHT(REGEXP_REPLACE(COALESCE(e.mobile_number, ''), '[^0-9]', '', 'g'), 10) AS mobile, NULLIF(LOWER(TRIM(COALESCE(e.email_id, ''))), '') AS email
     FROM employees e
+    LEFT JOIN users u ON u.id = e.user_id
     LEFT JOIN LATERAL (
       SELECT hierarchy_level FROM employee_hierarchy WHERE employee_id = e.id AND is_active = true ORDER BY assigned_at DESC NULLS LAST LIMIT 1
     ) h ON true
@@ -51,20 +66,23 @@ const listSalesStaff = async (db = query) => {
   for (const row of rows) {
     const keys = [row.user_id && `u:${row.user_id}`, row.code && `c:${row.code}`, row.mobile.length === 10 && `m:${row.mobile}`, row.email && `e:${row.email}`].filter(Boolean);
     const known = [...new Set(keys.map((k) => byKey.get(k)).filter(Boolean))];
-    const person = known[0] || { row, ids: [], keys: [] };
+    const person = known[0] || { row, ids: [], keys: [], departments: [] };
     // This row connects entries that looked like different people
     for (const other of known.slice(1)) {
       person.ids.push(...other.ids);
       person.keys.push(...other.keys);
+      person.departments.push(...other.departments);
       people.delete(other);
     }
     person.ids.push(String(row.id));
     person.keys.push(...keys);
+    if (row.department) person.departments.push(row.department);
     person.keys.forEach((k) => byKey.set(k, person));
     people.add(person);
   }
-  return [...people].filter((p) => p.row.status === 'ACTIVE').map(({ row, ids }) => ({
-    id: String(row.id), ids, name: row.full_name, code: row.code, designation: calc.designationCode(row.designation, row.hierarchy_level)
+  return [...people].filter((p) => p.row.status === 'ACTIVE').map(({ row, ids, departments }) => ({
+    id: String(row.id), ids, name: row.full_name, code: row.code, designation: calc.designationCode(row.designation, row.hierarchy_level),
+    department: row.department || departments[0] || null
   })).filter((p) => p.designation).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 };
 
@@ -81,16 +99,32 @@ const listPlans = async () => {
   return { go_live_month: calc.goLiveMonth(), data: plans.rows, older_rules: older.rows };
 };
 
+/** Adds bank_ids (lower case): the banks assigned to any profile of the person, and the bank their department names. */
+const withBankIds = async (staff) => {
+  const { rows } = await query(`SELECT employee_id::text AS employee_id, LOWER(bank_id::text) AS bank_id FROM employee_bank_assignments`);
+  const assigned = new Map();
+  for (const row of rows) assigned.set(row.employee_id, [...(assigned.get(row.employee_id) || []), row.bank_id]);
+  const named = new Map();
+  for (const department of new Set(staff.map((p) => p.department).filter(Boolean))) named.set(department, await matchBankIdsByDepartment(department));
+  return staff.map((p) => ({ ...p, bank_ids: [...new Set([...p.ids.flatMap((id) => assigned.get(id) || []), ...(named.get(p.department) || [])])] }));
+};
+
+/** Ids of the banks that offer a Loan on Card product. */
+const loanBankIds = async () => new Set((await query(`
+  SELECT DISTINCT LOWER(p.bank_id::text) AS id FROM products p
+  WHERE p.bank_id IS NOT NULL AND to_jsonb(p)->>'category' IN ('loc_eoc', 'loan_on_credit_card', 'smart_emi', 'card_on_loan') AND COALESCE(to_jsonb(p)->>'is_active', 'true') = 'true'
+`)).rows.map((r) => r.id));
+
 const activeBanks = async () => (await query(`SELECT id, name FROM banks WHERE is_active = true ORDER BY name`)).rows;
 
 /** Everything the form offers: active banks with their card categories, and the sales staff. */
 const planOptions = async () => {
-  const [banks, staff] = await Promise.all([activeBanks(), listSalesStaff()]);
+  const [banks, staff, loanBanks] = await Promise.all([activeBanks(), listSalesStaff().then(withBankIds), loanBankIds()]);
   return {
     data: {
       go_live_month: calc.goLiveMonth(),
       banks: banks.map((b) => ({
-        id: String(b.id), name: b.name, category_sets: calc.bankCategorySets(b.name).map((set) => set.map(([category, rate]) => ({ category, incentive_rate: rate })))
+        id: String(b.id), name: b.name, loan_on_card: loanBanks.has(String(b.id).toLowerCase()), category_sets: calc.bankCategorySets(b.name).map((set) => set.map(([category, rate]) => ({ category, incentive_rate: rate })))
       })),
       employees: staff
     }
@@ -133,6 +167,13 @@ const savePlan = async (body, userId) => {
     if (plan.id) {
       ({ rows: [previous] } = await db(`SELECT p.id, p.designation, ${PERIOD_SQL} FROM incentive_plans p WHERE p.id = $1 AND p.status = 'ACTIVE' FOR UPDATE`, [plan.id]));
       if (!previous) throw new PlanError('This plan no longer exists. Please reload the page.', 404);
+      // A screen that does not know product categories (older app) would save a loan as a credit card
+      if ([...body.products, ...(Array.isArray(body.cross_sales) ? body.cross_sales : [])].some((item) => !item.product_category)) {
+        const { rows: others } = await db(`
+          SELECT 1 FROM incentive_plan_products WHERE plan_id = $1 AND product_category <> 'CREDIT_CARD'
+          UNION ALL SELECT 1 FROM incentive_plan_cross_sales WHERE plan_id = $1 AND product_category <> 'CREDIT_CARD'`, [plan.id]);
+        if (others.length) throw new PlanError('This plan has Loan on Card or Insurance products. Please edit it on the website.', 409);
+      }
       if (previous.designation === plan.designation) {
         ({ rows: kept } = await db(`SELECT e.id::text AS id, e.full_name AS name FROM incentive_plan_employees pe JOIN employees e ON e.id = pe.employee_id WHERE pe.plan_id = $1`, [plan.id]));
       }
@@ -160,13 +201,13 @@ const savePlan = async (body, userId) => {
     }
     for (const p of plan.products) {
       await db(`
-        INSERT INTO incentive_plan_products (plan_id, bank_id, priority_order, target_type, fixed_target, salary_divisor, card_categories, priority_category, target_slabs)
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb)
-      `, [plan.id, p.bank_id, p.priority_order, p.target_type, p.fixed_target, p.salary_divisor, JSON.stringify(p.card_categories), p.priority_category, JSON.stringify(p.target_slabs)]);
+        INSERT INTO incentive_plan_products (plan_id, bank_id, priority_order, target_type, fixed_target, salary_divisor, card_categories, priority_category, target_slabs, product_category, insurance_type)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb, $10, $11)
+      `, [plan.id, p.bank_id, p.priority_order, p.target_type, p.fixed_target, p.salary_divisor, JSON.stringify(p.card_categories), p.priority_category, JSON.stringify(p.target_slabs), p.product_category, p.insurance_type]);
     }
     for (const c of plan.cross_sales) {
-      await db(`INSERT INTO incentive_plan_cross_sales (plan_id, bank_id, card_categories, sort_order) VALUES ($1, $2, $3::jsonb, $4)`,
-        [plan.id, c.bank_id, JSON.stringify(c.card_categories), c.sort_order]);
+      await db(`INSERT INTO incentive_plan_cross_sales (plan_id, bank_id, card_categories, sort_order, product_category, insurance_type, fixed_target) VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7)`,
+        [plan.id, c.bank_id, JSON.stringify(c.card_categories), c.sort_order, c.product_category, c.insurance_type, c.fixed_target]);
     }
     if (people.length) {
       await db(`INSERT INTO incentive_plan_employees (plan_id, employee_id) SELECT $1, x FROM UNNEST($2::uuid[]) x ON CONFLICT DO NOTHING`, [plan.id, people.map((p) => p.id)]);

@@ -113,15 +113,28 @@ const loadDesignationRules = async (start, end, db) => {
   return (bankId, designation) => map.get(`${bankId}:${designation}`) || null;
 };
 
-/** SQL: the main products of the plan `p` (first priority first) and its cross-sale products, as JSON. */
+/** SQL: the plan item `t` is a credit card. Loan on Card and Insurance items are plan setup only: never calculated, never paid. */
+const isCardItem = (t) => `COALESCE(to_jsonb(${t})->>'product_category', 'CREDIT_CARD') = 'CREDIT_CARD'`;
+/**
+ * SQL: the plan `p` takes part in the calculation. One with only Loan on Card / Insurance products does not,
+ * so it never replaces the credit card plan or the older rules of its employees.
+ */
+const PLAN_IS_LIVE_SQL = `(EXISTS (SELECT 1 FROM incentive_plan_products x WHERE x.plan_id = p.id AND ${isCardItem('x')})
+  OR NOT EXISTS (SELECT 1 FROM incentive_plan_products x WHERE x.plan_id = p.id))`;
+
+/**
+ * SQL: the credit card products of the plan `p` (first priority first) and its credit card cross-sale products, as JSON.
+ * Their priority is counted among the cards only, so the first card is the First Priority also below a loan or insurance.
+ */
 const PLAN_ITEMS_SQL = `
-  (SELECT COALESCE(json_agg(json_build_object('bank_id', pp.bank_id, 'bank_name', b.name, 'priority_order', pp.priority_order,
+  (SELECT COALESCE(json_agg(json_build_object('bank_id', pp.bank_id, 'bank_name', b.name, 'priority_order', pp.priority_order
+        - (SELECT COUNT(*)::int FROM incentive_plan_products x WHERE x.plan_id = pp.plan_id AND x.priority_order < pp.priority_order AND NOT ${isCardItem('x')}),
       'target_type', pp.target_type, 'fixed_target', pp.fixed_target, 'salary_divisor', pp.salary_divisor::float, 'card_categories', pp.card_categories,
       'priority_category', pp.priority_category, 'target_slabs', pp.target_slabs) ORDER BY pp.priority_order), '[]'::json)
-    FROM incentive_plan_products pp JOIN banks b ON b.id = pp.bank_id WHERE pp.plan_id = p.id) AS products,
+    FROM incentive_plan_products pp JOIN banks b ON b.id = pp.bank_id WHERE pp.plan_id = p.id AND ${isCardItem('pp')}) AS products,
   (SELECT COALESCE(json_agg(json_build_object('bank_id', pc.bank_id, 'bank_name', b.name, 'card_categories', pc.card_categories,
       'sort_order', pc.sort_order) ORDER BY pc.sort_order), '[]'::json)
-    FROM incentive_plan_cross_sales pc JOIN banks b ON b.id = pc.bank_id WHERE pc.plan_id = p.id) AS cross_sales`;
+    FROM incentive_plan_cross_sales pc JOIN banks b ON b.id = pc.bank_id WHERE pc.plan_id = p.id AND ${isCardItem('pc')}) AS cross_sales`;
 
 let plansReady = false;
 /** The plan of a person for a month: the one that names the person, else the one for the whole designation, else null. */
@@ -135,7 +148,7 @@ const loadPlan = async (linkedIds, designation, start, end, db) => {
   const { rows: [plan] } = await db(`
     SELECT p.id, p.applies_to, to_jsonb(p)->>'description' AS description, TO_CHAR(p.effective_from, 'YYYY-MM-DD') AS effective_from, TO_CHAR(p.effective_to, 'YYYY-MM-DD') AS effective_to, ${PLAN_ITEMS_SQL}
     FROM incentive_plans p
-    WHERE p.status = 'ACTIVE' AND p.designation = $2 AND p.effective_from <= $4::date AND p.effective_to >= $3::date
+    WHERE p.status = 'ACTIVE' AND p.designation = $2 AND p.effective_from <= $4::date AND p.effective_to >= $3::date AND ${PLAN_IS_LIVE_SQL}
       AND (p.applies_to = 'ALL' OR EXISTS (SELECT 1 FROM incentive_plan_employees pe WHERE pe.plan_id = p.id AND pe.employee_id = ANY($1::uuid[])))
     ORDER BY (p.applies_to = 'SELECTED') DESC, p.effective_from DESC, p.updated_at DESC
     LIMIT 1
@@ -952,5 +965,5 @@ const getApplicationIncentives = async (applicationIds, { viewerUserId = null } 
 module.exports = {
   isReady, requireReady, payrollLocked, openSalaryMonth, lockSalary, calculateEmployeeMonth, syncApplicationMonth, settleIncentiveMonth, ensureIncentiveMonthSettled, settlePreviousMonth,
   markMonthsForSettlement, refreshPendingPayrolls, getSalaryIncentive, getMonthlyReport, getRecoveryEstimate,
-  getApplicationIncentives, PLAN_ITEMS_SQL, loadDesignationRules
+  getApplicationIncentives, PLAN_ITEMS_SQL, PLAN_IS_LIVE_SQL, loadDesignationRules
 };

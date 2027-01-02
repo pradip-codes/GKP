@@ -234,6 +234,30 @@ const validateDesignationRule = (body = {}, { wholeMonths = true } = {}) => {
 const MAX_PLAN_PRODUCTS = 3;
 const MAX_CROSS_SALES = 20;
 const MAX_DESCRIPTION = 1000;
+const INSURANCE_TYPES = ['HEALTH', 'LIFE', 'TERM', 'GENERAL', 'MOTOR'];
+/** Plan items that are saved and shown, but not calculated or paid: the name of their one rate. */
+const SETUP_RATES = { LOAN_ON_CARD: 'Per Case', INSURANCE: 'Per Policy' };
+
+/** 'CREDIT_CARD' (also when nothing was sent), 'LOAN_ON_CARD', 'INSURANCE', or null. */
+const itemCategory = (item) => {
+  const category = item?.product_category || 'CREDIT_CARD';
+  return ['CREDIT_CARD', ...Object.keys(SETUP_RATES)].includes(category) ? category : null;
+};
+
+/** A Loan on Card or Insurance item: one rate and an optional target (0 = none). Returns { item } or { message }. */
+const readSetupItem = (sent, category, name) => {
+  const rate = (Array.isArray(sent.card_categories) ? sent.card_categories : [])[0]?.incentive_rate ?? '';
+  const target = sent.fixed_target || 0;
+  if (!isAmount(rate)) return { message: `${name}: the rate must be a valid amount` };
+  if (!isCount(target)) return { message: `${name}: the target must be a whole number, or empty for no target` };
+  const insurance = category === 'INSURANCE';
+  return {
+    item: {
+      product_category: category, bank_id: insurance ? null : String(sent.bank_id).toLowerCase(), insurance_type: insurance ? sent.insurance_type : null,
+      fixed_target: Number(target), card_categories: [{ category: SETUP_RATES[category], incentive_rate: Number(rate) }]
+    }
+  };
+};
 
 /** Rates of one bank of a plan: exactly the categories of that bank. Returns { categories } or { message }. */
 const readPlanRates = (list, bank) => {
@@ -265,18 +289,45 @@ const validateIncentivePlan = (body = {}, banks = new Map()) => {
   const description = (body.description || '').replace(/\0/g, '').replace(/\r\n?/g, '\n').trim() || null;
   if (description && description.length > MAX_DESCRIPTION) return { message: `The description can have at most ${MAX_DESCRIPTION} characters` };
 
+  const all = [...products, ...crossSales];
+  if (all.some((item) => !itemCategory(item))) return { message: 'Please select a product category' };
+  const isCard = (item) => itemCategory(item) === 'CREDIT_CARD';
+  const isInsurance = (item) => itemCategory(item) === 'INSURANCE';
+  if (all.some((item) => isInsurance(item) && !INSURANCE_TYPES.includes(item.insurance_type))) return { message: 'Please select an insurance type' };
   const bankOf = (item) => banks.get(String(item?.bank_id || '').toLowerCase());
-  if (products.some((p) => !bankOf(p))) return { message: 'Please select an active bank for every product' };
-  if (crossSales.some((c) => !bankOf(c))) return { message: 'Please select an active bank for every cross-sale product' };
+  const nameOf = (item) => {
+    if (isInsurance(item)) return `${item.insurance_type[0]}${item.insurance_type.slice(1).toLowerCase()} Insurance`;
+    return `${bankOf(item).name}${isCard(item) ? '' : ' Loan on Card'}`;
+  };
+  if (products.some((p) => !isInsurance(p) && !bankOf(p))) return { message: 'Please select an active bank for every product' };
+  if (crossSales.some((c) => !isInsurance(c) && !bankOf(c))) return { message: 'Please select an active bank for every cross-sale product' };
   const used = new Set();
-  for (const item of [...products, ...crossSales]) {
-    const id = String(item.bank_id).toLowerCase();
-    if (used.has(id)) return { message: `${bankOf(item).name} can be used only once in a plan` };
-    used.add(id);
+  for (const item of all) {
+    const key = `${itemCategory(item)}:${isInsurance(item) ? item.insurance_type : String(item.bank_id).toLowerCase()}`;
+    if (used.has(key)) return { message: `${nameOf(item)} can be used only once in a plan` };
+    used.add(key);
+  }
+  // Only a credit card target unlocks credit card cross-sale
+  if (crossSales.some(isCard) && !products.some(isCard)) return { message: 'Credit Card cross-sale needs a Credit Card product in the plan' };
+
+  // Checked here too, because a plan without a credit card product never reaches validateDesignationRule
+  const designation = String(body.designation || '').toUpperCase();
+  const [from, to] = [String(body.effective_from || ''), String(body.effective_to || '')];
+  if (!products.some(isCard)) {
+    if (!DESIGNATIONS.includes(designation)) return { message: 'Please select a designation' };
+    if (!isDay(from)) return { message: 'Please enter a valid From Date' };
+    if (!isDay(to)) return { message: 'Please enter a valid To Date' };
+    if (to < from) return { message: 'To Date cannot be before From Date' };
   }
 
-  const plan = { id: body.id || null, applies_to: appliesTo, employee_ids: employeeIds, description, products: [], cross_sales: [] };
+  const plan = { designation, effective_from: from, effective_to: to, id: body.id || null, applies_to: appliesTo, employee_ids: employeeIds, description, products: [], cross_sales: [] };
   for (const [index, product] of products.entries()) {
+    if (!isCard(product)) {
+      const { item, message } = readSetupItem(product, itemCategory(product), nameOf(product));
+      if (message) return { message };
+      plan.products.push({ ...item, priority_order: index + 1, target_type: 'FIXED', salary_divisor: 1000, priority_category: item.card_categories[0].category, target_slabs: [] });
+      continue;
+    }
     const bank = bankOf(product);
     const rates = readPlanRates(product.card_categories, bank);
     if (rates.message) return rates;
@@ -287,14 +338,20 @@ const validateIncentivePlan = (body = {}, banks = new Map()) => {
     if (message) return { message: `${bank.name}: ${message}` };
     Object.assign(plan, { designation: rule.designation, effective_from: rule.effective_from, effective_to: rule.effective_to });
     plan.products.push({
-      bank_id: rule.bank_id, priority_order: index + 1, target_type: rule.target_type, fixed_target: rule.fixed_target, salary_divisor: rule.salary_divisor,
+      product_category: 'CREDIT_CARD', insurance_type: null, bank_id: rule.bank_id, priority_order: index + 1, target_type: rule.target_type, fixed_target: rule.fixed_target, salary_divisor: rule.salary_divisor,
       card_categories: rule.card_categories, priority_category: rule.priority_category, target_slabs: rule.target_slabs
     });
   }
   for (const [index, cross] of crossSales.entries()) {
+    if (!isCard(cross)) {
+      const { item, message } = readSetupItem(cross, itemCategory(cross), nameOf(cross));
+      if (message) return { message };
+      plan.cross_sales.push({ ...item, sort_order: index + 1 });
+      continue;
+    }
     const { categories, message } = readPlanRates(cross.card_categories, bankOf(cross));
     if (message) return { message };
-    plan.cross_sales.push({ bank_id: String(cross.bank_id).toLowerCase(), card_categories: categories, sort_order: index + 1 });
+    plan.cross_sales.push({ product_category: 'CREDIT_CARD', insurance_type: null, fixed_target: 0, bank_id: String(cross.bank_id).toLowerCase(), card_categories: categories, sort_order: index + 1 });
   }
   return { plan };
 };

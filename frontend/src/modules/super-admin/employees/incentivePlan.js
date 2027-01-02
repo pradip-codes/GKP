@@ -9,6 +9,13 @@ export const DESIGNATIONS = [['TC', 'TC'], ['TL', 'TL'], ['MANAGER', 'Manager'],
 export const designationLabel = (code) => DESIGNATIONS.find(([value]) => value === code)?.[1] || code;
 export const formatINR = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`;
 
+// Only credit cards are calculated and paid. Loan on Card and Insurance are saved and shown as plan setup.
+export const PRODUCT_CATEGORIES = [['CREDIT_CARD', 'Credit Card'], ['LOAN_ON_CARD', 'Loan on Card'], ['INSURANCE', 'Insurance']];
+export const INSURANCE_TYPES = [['HEALTH', 'Health'], ['LIFE', 'Life'], ['TERM', 'Term'], ['GENERAL', 'General'], ['MOTOR', 'Motor']];
+export const isCard = (item) => (item.product_category || 'CREDIT_CARD') === 'CREDIT_CARD';
+export const unitOf = (item) => (isCard(item) ? 'card' : item.product_category === 'INSURANCE' ? 'policy' : 'case');
+export const SETUP_LABEL = 'Setup only, not paid yet';
+
 export const GOLD = '#D9A441';
 export const HEADER_BACKGROUND = 'linear-gradient(120deg, #0B2239 0%, #0F3E63 60%, #166397 100%)';
 
@@ -35,9 +42,15 @@ export const formatPeriod = ({ effective_from: from, effective_to: to }) => {
 export const isDirectRate = (categories) => categories.length === 1;
 export const targetText = (product) => (product.target_type === 'SALARY_BASED'
   ? `Salary ÷ ${Number(product.salary_divisor).toLocaleString('en-IN')}` : `${product.fixed_target} cards`);
+/** "Target 25 cards", "Target 5 cases", or "No target" */
+export const targetLine = (product) => {
+  if (isCard(product)) return `Target ${targetText(product)}`;
+  return product.fixed_target > 0 ? `Target ${product.fixed_target} ${product.product_category === 'INSURANCE' ? 'policies' : 'cases'}` : 'No target';
+};
 /** "NTB ₹500 · ETB ₹300", the slabs when they pay instead, or "₹400 per card" */
-export const ratesText = ({ card_categories: categories = [], target_slabs: slabs = [] }) => {
+export const ratesText = (item) => {
+  const { card_categories: categories = [], target_slabs: slabs = [] } = item;
   if (slabs.length) return `Cards above target: ${slabs.map((s) => `${s.min_target + 1}${s.max_target === null ? '+' : `–${s.max_target}`} at ${formatINR(s.incentive)}`).join(' · ')}`;
-  if (isDirectRate(categories)) return `${formatINR(categories[0].incentive_rate)} per card`;
+  if (isDirectRate(categories)) return `${formatINR(categories[0].incentive_rate)} per ${unitOf(item)}`;
   return categories.map((c) => `${c.category} ${formatINR(c.incentive_rate)}`).join(' · ');
 };

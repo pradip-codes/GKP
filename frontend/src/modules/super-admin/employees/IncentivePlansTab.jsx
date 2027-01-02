@@ -3,7 +3,7 @@ import { FaCoins, FaEdit, FaStar, FaTrash } from 'react-icons/fa';
 import { useTheme } from '../../../contexts/ThemeContext';
 import api from '../../../services/api';
 import {
-  GOLD, HEADER_BACKGROUND, OLDER_RULES_URL, PLANS_URL, designationLabel, formatINR, formatMonth, formatPeriod, ratesText, targetText, today
+  GOLD, HEADER_BACKGROUND, OLDER_RULES_URL, PLANS_URL, SETUP_LABEL, designationLabel, formatINR, formatMonth, formatPeriod, isCard, ratesText, targetLine, targetText, today
 } from './incentivePlan';
 
 const DesignationIncentiveModal = lazy(() => import('./DesignationIncentiveModal'));
@@ -16,6 +16,8 @@ const statusOf = ({ effective_from: from, effective_to: to }) => {
 function Tag({ color, children }) {
   return <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: '999px', fontSize: '11px', fontWeight: 800, color, background: `${color}18`, whiteSpace: 'nowrap' }}>{children}</span>;
 }
+
+const itemKey = (item) => `${item.product_category}:${item.bank_id || item.insurance_type}`;
 
 /** Bonus & Targets: the saved incentive plans, with one button to add a plan. */
 export default function IncentivePlansTab({ canEdit }) {
@@ -102,18 +104,23 @@ export default function IncentivePlansTab({ canEdit }) {
                 </div>
                 <div style={{ padding: '12px 16px', display: 'grid', gap: '10px', flex: 1, alignContent: 'start' }}>
                   {plan.products.map((p) => (
-                    <div key={p.bank_id}>
+                    <div key={itemKey(p)}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '13px', color: C.text }}>
                         <strong>{p.priority_order}. {p.bank_name}</strong>
                         {p.priority_order === 1 && <Tag color="#B45309"><FaStar size={9} style={{ marginRight: '4px' }} />First Priority</Tag>}
+                        {!isCard(p) && <Tag color="#64748B">{SETUP_LABEL}</Tag>}
                       </div>
-                      <div style={small}>Target {targetText(p)} · {ratesText(p)}</div>
+                      <div style={small}>{targetLine(p)} · {ratesText(p)}</div>
                     </div>
                   ))}
                   {plan.cross_sales.length > 0 && (
                     <div style={{ borderTop: `1px dashed ${C.border}`, paddingTop: '10px' }}>
                       <div style={{ fontSize: '11.5px', fontWeight: 800, color: C.textMid, marginBottom: '4px' }}>Cross-sale</div>
-                      {plan.cross_sales.map((c) => <div key={c.bank_id} style={small}><strong style={{ color: C.text }}>{c.bank_name}</strong>: {ratesText(c)}</div>)}
+                      {plan.cross_sales.map((c) => (
+                        <div key={itemKey(c)} style={small}>
+                          <strong style={{ color: C.text }}>{c.bank_name}</strong>: {ratesText(c)}{!isCard(c) && <> · {targetLine(c)} <Tag color="#64748B">{SETUP_LABEL}</Tag></>}
+                        </div>
+                      ))}
                     </div>
                   )}
                   {plan.description && (

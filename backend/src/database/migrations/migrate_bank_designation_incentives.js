@@ -139,6 +139,31 @@ async function migrateBankDesignationIncentives() {
       CONSTRAINT uq_incentive_plan_cross_sale UNIQUE (plan_id, bank_id)
     )
   `);
+  // A plan item is a Credit Card bank, a Loan on Card bank or an insurance type (which has no bank).
+  // Only CREDIT_CARD items are calculated and paid (see PLAN_ITEMS_SQL in designation-incentive.service.js).
+  for (const [table, oldUnique] of [['incentive_plan_products', 'uq_incentive_plan_product'], ['incentive_plan_cross_sales', 'uq_incentive_plan_cross_sale']]) {
+    await query(`
+      ALTER TABLE ${table}
+      ADD COLUMN IF NOT EXISTS product_category VARCHAR(20) NOT NULL DEFAULT 'CREDIT_CARD' CHECK (product_category IN ('CREDIT_CARD', 'LOAN_ON_CARD', 'INSURANCE')),
+      ADD COLUMN IF NOT EXISTS insurance_type VARCHAR(20) CHECK (insurance_type IN ('HEALTH', 'LIFE', 'TERM', 'GENERAL', 'MOTOR')),
+      ADD COLUMN IF NOT EXISTS fixed_target INTEGER NOT NULL DEFAULT 0 CHECK (fixed_target >= 0),
+      ALTER COLUMN bank_id DROP NOT NULL
+    `);
+    await query(`
+      DO $$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_${table}_item' AND conrelid = '${table}'::regclass) THEN
+          ALTER TABLE ${table} ADD CONSTRAINT chk_${table}_item
+            CHECK (CASE WHEN product_category = 'INSURANCE' THEN bank_id IS NULL AND insurance_type IS NOT NULL ELSE bank_id IS NOT NULL AND insurance_type IS NULL END);
+        END IF;
+      END $$
+    `);
+    // The same bank can be there once as a card and once as a loan. New index first, so a plan is never without one.
+    await query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS ux_${table}_item
+      ON ${table} (plan_id, product_category, COALESCE(bank_id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(insurance_type, ''))
+    `);
+    await query(`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${oldUnique}`);
+  }
   // Last of the plan tables: when it exists, the others do too (see loadPlan in the service)
   await query(`
     CREATE TABLE IF NOT EXISTS incentive_plan_employees (
