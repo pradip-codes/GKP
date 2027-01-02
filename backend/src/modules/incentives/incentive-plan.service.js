@@ -113,9 +113,12 @@ const withBankIds = async (staff, named) => {
   return staff.map((p) => ({ ...p, bank_ids: [...new Set([...p.ids.flatMap((id) => assigned.get(id) || []), ...(named.get(p.department) || [])])] }));
 };
 
+/** Always offered in the department filter, also while nobody is in it. */
+const TEAM_DEPARTMENTS = ['SPT'];
+
 /**
- * The department filter of the form. sales_banks: "Sales - <Bank>" for every active bank, also one without staff.
- * others: every other department of the staff. A "Sales - ..." department that names an active bank is not repeated there.
+ * The department filter of the form. teams: TEAM_DEPARTMENTS. sales_banks: "Sales - <Bank>" for every active bank, also one
+ * without staff. others: every other department of the staff. A "Sales - ..." department that names an active bank is not repeated there.
  */
 const departmentOptions = (banks, named) => {
   const salesBanks = new Map();
@@ -128,11 +131,11 @@ const departmentOptions = (banks, named) => {
   const active = new Set(banks.map((b) => String(b.id).toLowerCase()));
   const others = new Map();
   for (const [name, bankIds] of named) {
-    const listed = /^sales\s*-/i.test(name) && bankIds.some((id) => active.has(id));
+    const listed = TEAM_DEPARTMENTS.includes(name.toUpperCase()) || (/^sales\s*-/i.test(name) && bankIds.some((id) => active.has(id)));
     if (!listed && !others.has(name.toLowerCase())) others.set(name.toLowerCase(), name);
   }
   const byName = (a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' });
-  return { sales_banks: [...salesBanks.values()].sort((a, b) => byName(a.name, b.name)), others: [...others.values()].sort(byName) };
+  return { teams: TEAM_DEPARTMENTS, sales_banks: [...salesBanks.values()].sort((a, b) => byName(a.name, b.name)), others: [...others.values()].sort(byName) };
 };
 
 /** Ids of the banks that offer a Loan on Card product. */

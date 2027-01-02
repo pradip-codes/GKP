@@ -6436,7 +6436,7 @@ Generated On        : ${new Date().toLocaleString()}
 
                                 <div style={{ height: '1px', background: C.border, margin: '4px 0' }} />
 
-                                {['Backend', 'MIS', 'IT', 'HR', 'Accounts', 'Trainer', 'Other'].map((department) => (
+                                {['SPT', 'Backend', 'MIS', 'IT', 'HR', 'Accounts', 'Trainer', 'Other'].map((department) => (
                                   <button
                                     key={department}
                                     type="button"
