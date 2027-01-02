@@ -113,22 +113,26 @@ const test = async (name, work) => {
     assert.deepStrictEqual(of('Bob'), [['Backend', [AXIS]]]);
     assert.deepStrictEqual(of('Cara'), [[null, []]]);
     assert.deepStrictEqual((await plans.planOptions()).data.departments.teams, ['SPT'], 'offered also while nobody is in it');
-    assert.deepStrictEqual(banks.map((b) => [b.name, b.loan_on_card]), [['Axis Bank', false], ['HDFC Bank', true]]);
+    assert.deepStrictEqual(banks.map((b) => [b.name, b.credit_card, b.loan_on_card]), [['Axis Bank', false, false], ['HDFC Bank', false, true]]);
   });
 
-  await test('the department filter has every active bank under sales, and all other departments', async () => {
-    const extra = [31, 32, 33, 34, 35].map(id);
-    await query(`INSERT INTO banks (id, name, is_active) VALUES ($1, 'RBL Bank', true), ($2, 'au Small Finance Bank', true), ($3, 'Old Bank', false), ($4, 'RBL', true), ($5, 'IT Bank', true)`, extra);
-    const staff = [['IT', 41], ['HR', 42], ['hr', 43], ['Sales & Support', 44], ['Sales - hdfc', 45], ['Sales - Old Bank', 46], ['Sales - Unknown', 47], ['SPT', 48], ['spt', 49]];
+  await test('the department filter has no banks; sales staff are found by every way a bank is saved', async () => {
+    const [RBL, AU, OLD, IT_BANK] = [31, 32, 33, 34].map(id);
+    await query(`INSERT INTO banks (id, name, is_active) VALUES ($1, 'RBL Bank', true), ($2, 'AU Bank', true), ($3, 'Old Bank', false), ($4, 'IT Bank', true)`, [RBL, AU, OLD, IT_BANK]);
+    await query(`INSERT INTO products (id, bank_id, category, is_active) VALUES ($1, $5, 'credit_card', true), ($2, $6, 'credit_card', true), ($3, $6, 'loc_eoc', true), ($4, $7, 'credit_card', false)`, [id(61), id(62), id(63), id(64), HDFC, RBL, AU]);
+    const staff = [['IT', 41], ['HR', 42], ['hr', 43], ['Sales & Support', 44], ['Sales - hdfc', 45], ['Sales - Old Bank', 46], ['Sales - Unknown', 47], ['SPT', 48], ['spt', 49], ['Sales & Distribution', 50], ['RBL Bank', 51], ['Sales', 52], ['MIS', 53]];
     for (const [department, n] of staff) await query(`INSERT INTO employees (id, employee_id, full_name, designation, department) VALUES ($1, $2, $2, 'TC', $3)`, [id(n), `X${n}`, department]);
-    const { departments, employees } = (await plans.planOptions()).data;
-    assert.deepStrictEqual(departments.sales_banks.map((b) => [b.name, [...b.bank_ids].sort()]), [['Sales - au Small Finance Bank', [extra[1]]], ['Sales - Axis Bank', [AXIS]], ['Sales - HDFC Bank', [HDFC]], ['Sales - IT Bank', [extra[4]]], ['Sales - RBL', [extra[0], extra[3]]]]);
-    assert.deepStrictEqual(departments.teams, ['SPT']);
-    assert.deepStrictEqual(employees.filter((e) => /^spt$/i.test(e.department)).map((e) => e.name), ['X48', 'X49']);
-    assert.deepStrictEqual(departments.others, ['Backend', 'HR', 'IT', 'Sales - Old Bank', 'Sales - Unknown', 'Sales & Support']);
-    assert.deepStrictEqual(employees.find((e) => e.name === 'X45').bank_ids, [HDFC]);
-    await query('DELETE FROM employees WHERE id = ANY($1::uuid[])', [staff.map(([, n]) => id(n))]);
-    await query('DELETE FROM banks WHERE id = ANY($1::uuid[])', [extra]);
+    // A second profile of X50 names the bank
+    await query(`INSERT INTO employees (id, employee_id, full_name, designation, department, created_at) VALUES ($1, 'X50', 'X50', 'TC', 'Sales - AU Bank', '2026-01-01')`, [id(54)]);
+    const { departments, employees, banks } = (await plans.planOptions()).data;
+    assert.deepStrictEqual(departments, { teams: ['SPT'], others: ['Backend', 'HR', 'IT', 'MIS'] });
+    assert.deepStrictEqual(employees.filter((e) => e.sales).map((e) => e.name), ['Ann', 'X44', 'X45', 'X46', 'X47', 'X50', 'X51', 'X52']);
+    const bankIds = Object.fromEntries(employees.map((e) => [e.name, e.bank_ids]));
+    assert.deepStrictEqual([bankIds.X45, bankIds.X50, bankIds.X51, bankIds.X41, bankIds.X48], [[HDFC], [AU], [RBL], [], []]);
+    assert.deepStrictEqual(banks.map((b) => [b.name, b.credit_card, b.loan_on_card]), [['AU Bank', false, false], ['Axis Bank', false, false], ['HDFC Bank', true, true], ['IT Bank', false, false], ['RBL Bank', true, true]]);
+    await query('DELETE FROM employees WHERE id = ANY($1::uuid[])', [[id(54), ...staff.map(([, n]) => id(n))]]);
+    await query('DELETE FROM products WHERE id = ANY($1::uuid[])', [[61, 62, 63, 64].map(id)]);
+    await query('DELETE FROM banks WHERE id = ANY($1::uuid[])', [[RBL, AU, OLD, IT_BANK]]);
   });
 
   for (let i = 0; i < 4; i += 1) await query(`INSERT INTO applications (status, app_file_generated, employee_id, bank_id, approved_at) VALUES ('approved', 'Yes', $1, $2, '2026-12-10T10:00:00Z')`, [ANN, HDFC]);

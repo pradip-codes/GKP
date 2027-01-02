@@ -21,11 +21,11 @@ const LAST_DATE = '2099-12-31';
 const usedKey = (item) => (item.bank_id || item.insurance_type) && `${item.product_category}:${item.bank_id || item.insurance_type}`;
 
 const productLabel = (category) => PRODUCT_CATEGORIES.find(([value]) => value === category)?.[1];
-/** What a product of this category is for: [value, text] of the insurance types, or of the banks that offer it. */
-const choicesOf = (category, banks) => {
+/** What a product of this category is for: [value, text] of the insurance types, or of the banks that offer it. A saved bank (`keep`) that no longer offers it stays visible. */
+const choicesOf = (category, banks, keep) => {
   if (category === 'INSURANCE') return INSURANCE_TYPES;
-  const offering = category === 'LOAN_ON_CARD' ? banks.filter((b) => b.loan_on_card) : [];
-  return (offering.length ? offering : banks).map((b) => [b.id, b.name]);
+  const offers = (b) => (category === 'LOAN_ON_CARD' ? b.loan_on_card : b.credit_card);
+  return (banks.some(offers) ? banks.filter((b) => offers(b) || b.id === keep) : banks).map((b) => [b.id, b.name]);
 };
 const choiceField = (category) => (category === 'INSURANCE' ? 'insurance_type' : 'bank_id');
 const pickRates = (set) => ({ card_categories: textRates(set), priority_category: set[0]?.category || '' });
@@ -35,14 +35,11 @@ const choose = (category, value, banks) => ({
   ...(category === 'CREDIT_CARD' ? { target_slabs: [], ...pickRates(banks.find((b) => b.id === value)?.category_sets[0] || []) } : {})
 });
 
-// Departments are saved as "Sales - <Bank>", "SPT", "Backend", "HR", ...
+// "Sales" is every sales department: "Sales - <Bank>", "Sales & ...". The bank has its own filter.
 const ALL_DEPARTMENTS = 'ALL';
-const ALL_SALES = 'SALES';
+const SALES = 'SALES';
 const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-/** `salesBank`: the chosen "Sales - <Bank>" entry. It covers everybody of that bank, by bank assignment or by department. */
-const inDepartment = (person, department, salesBank) => department === ALL_DEPARTMENTS
-  || (salesBank ? salesBank.bank_ids.some((id) => person.bank_ids?.includes(id))
-    : department === ALL_SALES ? /^sales\b/i.test(person.department || '') : sameText(person.department, department));
+const inDepartment = (person, department) => department === ALL_DEPARTMENTS || (department === SALES ? !!person.sales : sameText(person.department, department));
 
 // In a style sheet and not inline: focus and placeholder cannot be styled inline
 const fieldCss = (C, isDark) => {
@@ -65,18 +62,19 @@ const slabStart = (slabs, index) => (index === 0 ? 0 : Number(slabs[index - 1].m
 const EXAMPLE_TARGET = 36; // a salary-based target differs per person, so its slabs are explained with an example
 /** The fixed target the slab inputs count from, so they show real card numbers. 0: they count from the target (salary-based, or no target yet). */
 const slabBase = ({ target_type: type, fixed_target: fixed }) => (type !== 'SALARY_BASED' && Number.isInteger(Number(fixed)) && Number(fixed) > 0 ? Number(fixed) : 0);
-/** "4 cards in this slab · Applies to Card 37 to 40 (₹200/card)". Null while "To card" is not valid. */
+/** "Card 25 to 34 (10 cards @ ₹100/card)" or "Card 35 and above (Unlimited @ ₹200/card)". Null while the slab is not valid. */
 const slabHelp = (slabs, index, item) => {
   const from = slabStart(slabs, index) + 1;
   const { max_target: max, incentive } = slabs[index];
   const to = max === '' ? null : Number(max);
   if (to !== null && (!Number.isInteger(to) || to < from)) return null;
-  const count = to === null ? 'Unlimited cards' : to === from ? '1 card in this slab' : `${to - from + 1} cards in this slab`;
+  const count = to === null ? 'Unlimited' : to === from ? '1 card' : `${to - from + 1} cards`;
+  const size = `(${count}${incentive === '' ? '' : ` @ ${formatINR(incentive)}/card`})`;
   const salaryBased = item.target_type === 'SALARY_BASED';
   const target = salaryBased ? EXAMPLE_TARGET : slabBase(item);
-  if (!target) return `${count} · Enter the target to see the card numbers`;
+  if (!target) return `Enter the target to see the card numbers ${size}`;
   const range = to === null ? `${target + from} and above` : to === from ? target + from : `${target + from} to ${target + to}`;
-  return `${count} · ${salaryBased ? `Example (if target = ${target}):` : 'Applies to'} Card ${range}${incentive === '' ? '' : ` (${formatINR(incentive)}/card)`}`;
+  return `${salaryBased ? `Example (if target = ${target}): ` : ''}Card ${range} ${size}`;
 };
 
 /**
@@ -165,9 +163,7 @@ function SetupFields({ id, item, banks, used, onChange, styles, C }) {
   const insurance = item.product_category === 'INSURANCE';
   const unit = unitOf(item);
   const field = choiceField(item.product_category);
-  const choices = choicesOf(item.product_category, banks);
-  // A saved bank that no longer offers the loan stays visible
-  if (!insurance && item.bank_id && !choices.some(([value]) => value === item.bank_id)) choices.push(...banks.filter((b) => b.id === item.bank_id).map((b) => [b.id, b.name]));
+  const choices = choicesOf(item.product_category, banks, item.bank_id);
   return (
     <>
       <div style={styles.grid}>
@@ -208,7 +204,7 @@ function BankRates({ id, item, banks, used, onChange, withPriority, hint, styles
           <select id={`${id}-bank`} required style={styles.field} value={item.bank_id}
             onChange={(e) => onChange(choose('CREDIT_CARD', e.target.value, banks))}>
             <option value="">Select bank</option>
-            {banks.filter((b) => b.id === item.bank_id || !used.includes(`CREDIT_CARD:${b.id}`)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {choicesOf('CREDIT_CARD', banks, item.bank_id).filter(([value]) => value === item.bank_id || !used.includes(`CREDIT_CARD:${value}`)).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
           </select>
         </div>
         {sets.length > 1 && (
@@ -255,16 +251,26 @@ function Slabs({ id, item, onChange, styles, C }) {
     <div style={{ marginTop: '14px' }}>
       {slabs.map((slab, index) => {
         const help = slabHelp(slabs, index, item);
+        const start = slabStart(slabs, index);
+        // Number of cards and "To card" are two ways to enter the same limit; `offset` is what the input counts from
+        const limit = (offset) => ({
+          type: 'number', step: '1', min: start + 1 - offset, placeholder: 'No limit', required: index < last, 'aria-describedby': help ? `${id}-help-${index}` : undefined, style: styles.field,
+          value: slab.max_target === '' ? '' : Number(slab.max_target) - offset, onChange: (e) => change(index, { max_target: e.target.value === '' ? '' : String(Number(e.target.value) + offset) })
+        });
         return (
           <div key={index} style={{ marginBottom: '14px' }}>
-            <div style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', alignItems: 'end' }}>
+            <div style={{ ...styles.grid, gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', alignItems: 'end' }}>
               <div>
                 <label htmlFor={`${id}-from-${index}`} style={styles.label}>From card{fromTarget}</label>
-                <input id={`${id}-from-${index}`} readOnly title="Filled in automatically" style={{ ...styles.field, backgroundColor: 'transparent', borderStyle: 'dashed' }} value={base + slabStart(slabs, index) + 1} />
+                <input id={`${id}-from-${index}`} readOnly title="Filled in automatically" style={{ ...styles.field, backgroundColor: 'transparent', borderStyle: 'dashed' }} value={base + start + 1} />
+              </div>
+              <div>
+                <label htmlFor={`${id}-cards-${index}`} style={styles.label}>Number of cards</label>
+                <input id={`${id}-cards-${index}`} {...limit(start)} />
               </div>
               <div>
                 <label htmlFor={`${id}-to-${index}`} style={styles.label}>To card{fromTarget}</label>
-                <input id={`${id}-to-${index}`} aria-describedby={help ? `${id}-help-${index}` : undefined} style={styles.field} type="number" step="1" min={base + slabStart(slabs, index) + 1} placeholder="No limit" required={index < slabs.length - 1} value={slab.max_target === '' ? '' : base + Number(slab.max_target)} onChange={(e) => change(index, { max_target: e.target.value === '' ? '' : String(Number(e.target.value) - base) })} />
+                <input id={`${id}-to-${index}`} {...limit(-base)} />
               </div>
               <div>
                 <label htmlFor={`${id}-slab-${index}`} style={styles.label}>₹ per card *</label>
@@ -329,12 +335,11 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
     return [...current, ...former];
   }, [options, plan, form.designation]);
 
-  const { teams = [], sales_banks: salesBanks = [], others: otherDepartments = [] } = options?.departments || {};
-  const choices = choicesOf(product, banks);
+  const { teams = [], others: otherDepartments = [] } = options?.departments || {};
+  const choices = choicesOf(product, banks, choice);
   // Insurance has no bank, so nothing is filtered by bank then
   const filterBank = product === 'INSURANCE' ? undefined : banks.find((b) => b.id === choice);
-  const salesBank = salesBanks.find((b) => b.name === department);
-  const departmentStaff = staff.filter((s) => inDepartment(s, department, salesBank));
+  const departmentStaff = staff.filter((s) => inDepartment(s, department));
   const ofBank = filterBank ? departmentStaff.filter((s) => s.bank_ids?.includes(filterBank.id.toLowerCase())) : departmentStaff;
   const matches = new Set((includeOthers ? departmentStaff : ofBank).map((s) => s.id));
   const bankFilter = filterBank ? { name: filterBank.name, others: departmentStaff.length - ofBank.length, include: includeOthers, onToggle: setIncludeOthers } : null;
@@ -445,10 +450,8 @@ export default function DesignationIncentiveModal({ plan = null, onClose, onSave
                     <label htmlFor="dir-department" style={styles.label}>Department</label>
                     <select id="dir-department" style={styles.field} value={department} onChange={(e) => setDepartment(e.target.value)}>
                       <option value={ALL_DEPARTMENTS}>All</option>
-                      <option value={ALL_SALES}>Sales – all banks</option>
-                      {teams.map((name) => <option key={name} value={name}>{name}</option>)}
-                      {salesBanks.length > 0 && <optgroup label="Sales by Bank">{salesBanks.map(({ name }) => <option key={name} value={name}>{name}</option>)}</optgroup>}
-                      {otherDepartments.length > 0 && <optgroup label="Other Departments">{otherDepartments.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>}
+                      <option value={SALES}>Sales</option>
+                      {[...teams, ...otherDepartments].map((name) => <option key={name} value={name}>{name}</option>)}
                     </select>
                   </div>
                   <div>

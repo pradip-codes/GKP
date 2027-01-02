@@ -116,7 +116,7 @@ function BankCard({ bank, C }) {
           </p>
           {/* Slabs are saved relative to the target. Employees see the real card numbers: target 40, slab 1 to 50 = card 41 to 90. */}
           <BreakdownTable C={C} headers={[target > 0 ? 'Card range' : 'Cards', 'Rate', 'Your cards', 'Amount']} rows={slabs.map((s) => ({
-            key: s.from, cells: [`${target > 0 ? 'Card ' : ''}${target + s.from} ${s.to === null ? 'and above' : `to ${target + s.to}`}`, formatINR(s.rate), s.cards, formatINR(s.amount)]
+            key: s.from, cells: [`${target > 0 ? 'Card ' : ''}${target + s.from}${s.to === null ? ' and above' : s.to === s.from ? '' : ` to ${target + s.to}`}`, formatINR(s.rate), s.cards, formatINR(s.amount)]
           }))} />
         </section>
       )}

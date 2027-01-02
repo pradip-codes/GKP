@@ -10,7 +10,7 @@
  */
 const { query, getClient } = require('../../config/database');
 const calc = require('../../utils/helpers/designationIncentiveCalc');
-const { departmentBankKey, matchBankIdsByDepartment } = require('../../utils/helpers/departmentBank');
+const { matchBankIdsByDepartment } = require('../../utils/helpers/departmentBank');
 const { markMonthsForSettlement } = require('./designation-incentive.service');
 
 /** A refusal the screen shows as it is. */
@@ -43,7 +43,7 @@ const PLANS_SQL = `
   FROM incentive_plans p WHERE p.status = 'ACTIVE'`;
 
 /**
- * Active sales staff, one entry per person: { id, ids, name, code, designation, department }. `ids` = every employee row of the person
+ * Active sales staff, one entry per person: { id, ids, name, code, designation, department, departments }. `ids` = every employee row of the person
  * (same user, code, mobile or email, like resolveLinkedIncentiveEmployeeIds). The designation is read as in the calculation.
  */
 const listSalesStaff = async (db = query) => {
@@ -82,7 +82,7 @@ const listSalesStaff = async (db = query) => {
   }
   return [...people].filter((p) => p.row.status === 'ACTIVE').map(({ row, ids, departments }) => ({
     id: String(row.id), ids, name: row.full_name, code: row.code, designation: calc.designationCode(row.designation, row.hierarchy_level),
-    department: row.department || departments[0] || null
+    department: row.department || departments[0] || null, departments
   })).filter((p) => p.designation).sort((a, b) => String(a.name).localeCompare(String(b.name)));
 };
 
@@ -101,63 +101,64 @@ const listPlans = async () => {
 
 /** Department name → ids (lower case) of the banks it names, for every department of the staff. */
 const banksByDepartment = async (staff) => {
-  const names = [...new Set(staff.map((p) => p.department).filter(Boolean))];
+  const names = [...new Set(staff.flatMap((p) => p.departments))];
   return new Map(await Promise.all(names.map(async (name) => [name, await matchBankIdsByDepartment(name)])));
-};
-
-/** Adds bank_ids (lower case): the banks assigned to any profile of the person, and the bank their department names. */
-const withBankIds = async (staff, named) => {
-  const { rows } = await query(`SELECT employee_id::text AS employee_id, LOWER(bank_id::text) AS bank_id FROM employee_bank_assignments`);
-  const assigned = new Map();
-  for (const row of rows) assigned.set(row.employee_id, [...(assigned.get(row.employee_id) || []), row.bank_id]);
-  return staff.map((p) => ({ ...p, bank_ids: [...new Set([...p.ids.flatMap((id) => assigned.get(id) || []), ...(named.get(p.department) || [])])] }));
 };
 
 /** Always offered in the department filter, also while nobody is in it. */
 const TEAM_DEPARTMENTS = ['SPT'];
+/** Never read as the name of a bank, whatever short codes the banks have. */
+const PLAIN_DEPARTMENTS = [...TEAM_DEPARTMENTS, 'Backend', 'MIS', 'IT', 'HR', 'Accounts', 'Trainer', 'Other'].map((name) => name.toLowerCase());
 
 /**
- * The department filter of the form. teams: TEAM_DEPARTMENTS. sales_banks: "Sales - <Bank>" for every active bank, also one
- * without staff. others: every other department of the staff. A "Sales - ..." department that names an active bank is not repeated there.
+ * What the form needs to filter a person. sales: the department is "Sales", "Sales - <Bank>", "Sales & ..." or only the name of a bank.
+ * bank_ids (lower case): the banks assigned to any profile of the person, and the banks their departments name.
  */
-const departmentOptions = (banks, named) => {
-  const salesBanks = new Map();
-  for (const bank of banks) {
-    const key = departmentBankKey(bank.name) || String(bank.id);
-    const entry = salesBanks.get(key) || { name: `Sales - ${bank.name.trim()}`, bank_ids: [] };
-    entry.bank_ids.push(String(bank.id).toLowerCase());
-    salesBanks.set(key, entry);
-  }
-  const active = new Set(banks.map((b) => String(b.id).toLowerCase()));
-  const others = new Map();
-  for (const [name, bankIds] of named) {
-    const listed = TEAM_DEPARTMENTS.includes(name.toUpperCase()) || (/^sales\s*-/i.test(name) && bankIds.some((id) => active.has(id)));
-    if (!listed && !others.has(name.toLowerCase())) others.set(name.toLowerCase(), name);
-  }
-  const byName = (a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' });
-  return { teams: TEAM_DEPARTMENTS, sales_banks: [...salesBanks.values()].sort((a, b) => byName(a.name, b.name)), others: [...others.values()].sort(byName) };
+const withFilters = async (staff) => {
+  const [{ rows }, named] = await Promise.all([
+    query(`SELECT employee_id::text AS employee_id, LOWER(bank_id::text) AS bank_id FROM employee_bank_assignments`), banksByDepartment(staff)
+  ]);
+  const assigned = new Map();
+  for (const row of rows) assigned.set(row.employee_id, [...(assigned.get(row.employee_id) || []), row.bank_id]);
+  const plain = (name) => PLAIN_DEPARTMENTS.includes(name.toLowerCase());
+  const banksOf = (name) => (plain(name) ? [] : named.get(name) || []);
+  return staff.map(({ departments, ...p }) => ({
+    ...p, sales: !!p.department && (/^sales\b/i.test(p.department) || banksOf(p.department).length > 0),
+    bank_ids: [...new Set([...p.ids.flatMap((id) => assigned.get(id) || []), ...departments.flatMap(banksOf)])]
+  }));
 };
 
-/** Ids of the banks that offer a Loan on Card product. */
-const loanBankIds = async () => new Set((await query(`
-  SELECT DISTINCT LOWER(p.bank_id::text) AS id FROM products p
-  WHERE p.bank_id IS NOT NULL AND to_jsonb(p)->>'category' IN ('loc_eoc', 'loan_on_credit_card', 'smart_emi', 'card_on_loan') AND COALESCE(to_jsonb(p)->>'is_active', 'true') = 'true'
-`)).rows.map((r) => r.id));
+/** The department filter of the form, next to "All" and "Sales". others: the departments of the staff outside sales. Banks have their own filter. */
+const departmentOptions = (staff) => {
+  const others = new Map();
+  for (const { department: name, sales } of staff) {
+    if (name && !sales && !TEAM_DEPARTMENTS.includes(name.toUpperCase()) && !others.has(name.toLowerCase())) others.set(name.toLowerCase(), name);
+  }
+  return { teams: TEAM_DEPARTMENTS, others: [...others.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })) };
+};
+
+/** Ids of the banks that offer a credit card, and of those that offer a Loan on Card (active products only). */
+const offeringBankIds = async () => {
+  const { rows } = await query(`
+    SELECT DISTINCT LOWER(p.bank_id::text) AS id, to_jsonb(p)->>'category' = 'credit_card' AS card FROM products p
+    WHERE p.bank_id IS NOT NULL AND to_jsonb(p)->>'category' IN ('credit_card', 'loc_eoc', 'loan_on_credit_card', 'smart_emi', 'card_on_loan') AND COALESCE(to_jsonb(p)->>'is_active', 'true') = 'true'`);
+  const ids = (card) => new Set(rows.filter((r) => r.card === card).map((r) => r.id));
+  return { cards: ids(true), loans: ids(false) };
+};
 
 const activeBanks = async () => (await query(`SELECT id, name FROM banks WHERE is_active = true ORDER BY name`)).rows;
 
 /** Everything the form offers: active banks with their card categories, the departments, and the sales staff. */
 const planOptions = async () => {
-  const [banks, staff, loanBanks] = await Promise.all([activeBanks(), listSalesStaff(), loanBankIds()]);
-  const named = await banksByDepartment(staff);
+  const [banks, staff, offering] = await Promise.all([activeBanks(), listSalesStaff().then(withFilters), offeringBankIds()]);
   return {
     data: {
       go_live_month: calc.goLiveMonth(),
       banks: banks.map((b) => ({
-        id: String(b.id), name: b.name, loan_on_card: loanBanks.has(String(b.id).toLowerCase()), category_sets: calc.bankCategorySets(b.name).map((set) => set.map(([category, rate]) => ({ category, incentive_rate: rate })))
+        id: String(b.id), name: b.name, credit_card: offering.cards.has(String(b.id).toLowerCase()), loan_on_card: offering.loans.has(String(b.id).toLowerCase()), category_sets: calc.bankCategorySets(b.name).map((set) => set.map(([category, rate]) => ({ category, incentive_rate: rate })))
       })),
-      departments: departmentOptions(banks, named),
-      employees: await withBankIds(staff, named)
+      departments: departmentOptions(staff),
+      employees: staff
     }
   };
 };
